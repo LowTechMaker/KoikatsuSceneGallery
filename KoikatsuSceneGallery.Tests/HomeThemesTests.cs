@@ -416,4 +416,51 @@ public sealed class HomeThemesTests
         _ when path.StartsWith("far") => ulong.MaxValue >> int.Parse(path[3..]),
         _ => null,
     };
+
+    // ---------------------------------------------------------------- allowed kinds (simple mode)
+
+    [Fact]
+    public void AllowedKindsKeepOnlyThoseShelves()
+    {
+        var shelves = HomeThemes.Pick(Rich(), Today, 0, 3, allowed: [ThemeKind.NeverPlayed, ThemeKind.DustyFavourites]);
+
+        Assert.NotEmpty(shelves);
+        Assert.All(shelves, s => Assert.True(s.Kind is ThemeKind.NeverPlayed or ThemeKind.DustyFavourites, s.Kind.ToString()));
+    }
+
+    [Fact]
+    public void AllowedKindsLeftNullKeepTheFullBehaviour()
+    {
+        var expected = Describe(Pick(Rich()));
+
+        Assert.Equal(expected, Describe(HomeThemes.Pick(Rich(), Today, 0, 3, allowed: null)));
+    }
+
+    [Fact]
+    public void AllowedKindsThatOfferNothingGiveNoShelves()
+    {
+        // No played cards and nothing dusty: the two usage kinds cannot qualify.
+        Assert.Empty(HomeThemes.Pick(
+            [.. Many("A", 8, i => Card($"A{i}", "A", lastUsed: Now.AddDays(-1), tags: ["海"]))],
+            Today, 0, 3, allowed: [ThemeKind.NeverPlayed, ThemeKind.DustyFavourites]));
+    }
+
+    [Fact]
+    public void AllowedKindsFollowTheChoiceAndOverlapRules()
+    {
+        var cards = Rich();
+        // The usage kinds each hold one shelf at most, and the two overlap when
+        // the dusty ones are also unplayed: the overlap rule still applies.
+        for (var day = 0; day < 30; day++)
+        {
+            var shelves = HomeThemes.Pick(cards, Today.AddDays(day), 0, 3,
+                allowed: [ThemeKind.NeverPlayed, ThemeKind.DustyFavourites]);
+            foreach (var group in shelves.GroupBy(s => s.Kind))
+                Assert.Single(group);
+            for (var i = 0; i < shelves.Count; i++)
+                for (var j = i + 1; j < shelves.Count; j++)
+                    Assert.True(shelves[i].CardPaths.Intersect(shelves[j].CardPaths).Count() * 2
+                        <= Math.Min(shelves[i].CardPaths.Count, shelves[j].CardPaths.Count));
+        }
+    }
 }

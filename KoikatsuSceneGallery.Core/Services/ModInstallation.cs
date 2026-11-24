@@ -64,7 +64,12 @@ public sealed class InstalledModIndex
         {
             if (readManifest(path) is { } manifest) found.Add(new InstalledMod(path, manifest));
         });
+        return From(found);
+    }
 
+    /// <summary>An index of mods already read, e.g. from the saved installed-mods index.</summary>
+    public static InstalledModIndex From(IEnumerable<InstalledMod> found)
+    {
         var byGuid = new Dictionary<string, List<InstalledMod>>(StringComparer.OrdinalIgnoreCase);
         foreach (var mod in found.OrderBy(mod => mod.Path, StringComparer.OrdinalIgnoreCase))
         {

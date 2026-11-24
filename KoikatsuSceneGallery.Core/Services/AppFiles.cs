@@ -30,6 +30,8 @@ internal static class AppFiles
     public const string CoordinateMetadataCache = "coord_metadata.v2.json";
     public const string ArtworkRefetchState = "artwork-refetch.json";
     public const string ArtworkRefetchGone = "artwork-refetch-gone.json";
+    /// <summary>The zipmods found in the game folders' mods folders, so a start opens no archive.</summary>
+    public const string InstalledModsIndex = "installed_mods.v1.json";
 
     public const string CrashLog = "crash.log";
     public const string PluginsLog = "plugins.log";
@@ -58,7 +60,7 @@ internal static class AppFiles
     [
         DataFolderName, PluginsFolder, ThumbnailCacheFolder, ImportStagingFolder, ImportOverwrittenFolder,
         RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, ScenePostsSnapshot, SceneMetadataCache,
-        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, CrashLog,
+        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, CrashLog,
         PluginsLog, StartupTimingLog, UsageLog, ModInstallLog, LibraryMetadataFolder, PostSidecarFolder,
         CardStates, UserRatings, CharacterAnnotations, LocalSource,
     ];

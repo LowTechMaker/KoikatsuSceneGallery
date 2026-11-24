@@ -143,6 +143,21 @@ public sealed class MetadataPanel : UserControl
         });
     }
 
+    /// <summary>
+    /// The card's zipmods that are not installed, for the CSV's MissingZipmods column; null
+    /// (column left empty) when that cannot be said: check turned off, no game folder, unreadable.
+    /// </summary>
+    private static async Task<IReadOnlyList<string>?> MissingZipmodsAsync(string path, CancellationToken token)
+    {
+        if (App.Services.GetService<InstalledModService>() is not { IsEnabled: true } installed) return null;
+        var required = await Task.Run(() => CardModRequirementsReader.TryRead(path, token), token);
+        if (required is null) return null;
+        if (required.IsEmpty) return [];
+        await installed.EnsureScannedAsync(token);
+        var result = installed.Check(required.Own.Concat(required.Embedded));
+        return result.State == ModAvailabilityState.Ready ? result.Missing : null;
+    }
+
     private void Export(bool csv) => ExportAsync(csv).Observe(App.Services.GetRequiredService<IAppLogger>(), "MetadataPanel.Export");
     private async Task ExportAsync(bool csv)
     {
@@ -162,7 +177,8 @@ public sealed class MetadataPanel : UserControl
             if (file is null || token.IsCancellationRequested || !ReferenceEquals(_vm.Document, document)) return;
             if (string.Equals(Path.GetFullPath(file.Path), document.FileName, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Cannot overwrite the source card.");
-            await CardMetadataExport.WriteAsync(document, file.Path, csv, token);
+            var missing = csv ? await MissingZipmodsAsync(document.FileName, token) : null;
+            await CardMetadataExport.WriteAsync(document, file.Path, csv, token, missing);
             if (ReferenceEquals(_vm.Document, document)) _vm.StatusText = UiText.Get("Metadata_Exported");
         }
         catch (OperationCanceledException) { }

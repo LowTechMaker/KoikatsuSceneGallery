@@ -283,8 +283,8 @@ public partial class ImportViewModel : ObservableObject
     }
 
     // The lookup found nothing to apply (no readable links, or no dropped card among the files).
-    // An address the clipboard put in the box would then sit there, hidden while no card is
-    // selected, with the import button waiting on it, so take it back and keep the answer.
+    // An address the clipboard put in the box would then sit there with the import
+    // button waiting on it, so take it back and keep the answer.
     private void TakeBackAutoFilledAddress(string input)
     {
         if (_autoFilledValue is null || _autoFilledValue != input || ReviewArtworkId?.Trim() != input) return;
@@ -576,9 +576,15 @@ public partial class ImportViewModel : ObservableObject
     {
         var value = text?.Trim();
         if (string.IsNullOrEmpty(value) || value == _lastOfferedClipboardText) return false;
-        // A box holding an address the clipboard filled earlier does not block a newer one: the
-        // editor row that holds the box is only shown while cards are selected, so a stale
-        // address could otherwise sit there unseen and stop every later copy.
+        // Only while nothing is selected (user request): the paste-and-search is
+        // a browsing act, and a match would rewrite a selection the user already
+        // made. With cards selected the box stays where it is and the copy is
+        // not offered again later, either — deliberately: only the next copy
+        // counts.
+        if (HasSelectedReviewItems) return false;
+        // A box holding an address the clipboard filled earlier does not block a
+        // newer one: the row that holds the box is always visible now, so a
+        // stale address could otherwise sit there and stop every later copy.
         var boxIsOurs = _autoFilledValue is not null && ReviewArtworkId?.Trim() == _autoFilledValue;
         if (!IsReviewWorkspaceEnabled || ReviewStates.Count == 0
             || (!string.IsNullOrWhiteSpace(ReviewArtworkId) && !boxIsOurs)) return false;
@@ -919,6 +925,10 @@ public partial class ImportViewModel : ObservableObject
             return (0, [ex.Message]);
         }
 
+        // What the details pane calls missing is read from the mods folders: look again now they changed.
+        if (outcomes.Any(outcome => outcome.Succeeded))
+            App.Services.GetService<InstalledModService>()?.RescanAsync().Observe(_logger, "Mods.Rescan");
+
         var failures = outcomes.Where(outcome => !outcome.Succeeded)
             .Select(outcome => $"{outcome.Step.Candidate.FileName}: {outcome.Error}").ToList();
         var failedSources = outcomes.Where(outcome => !outcome.Succeeded)
@@ -966,7 +976,8 @@ public partial class ImportViewModel : ObservableObject
         _pluginService = pluginService;
         _dispatcher = dispatcher;
         _logger = logger;
-        _modInstallService = new ModInstallService(settingsService.LoadConfigAsync, logger);
+        _modInstallService = new ModInstallService(settingsService.LoadConfigAsync, logger,
+            () => App.Services.GetService<InstalledModService>());
         _ = Task.Run(DeleteStaging);
 
         _postLinkLookup = new PostLinkLookup(pluginService.PostLinkInspectors, logger);

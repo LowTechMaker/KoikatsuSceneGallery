@@ -311,6 +311,18 @@ public partial class App : Application
             ShowInputDialogAsync(dispatcherQueue, title, message, placeholder, ct);
 
         authorSourceCoordinator.EnsureLoadedAsync().Observe(_logger, "AuthorSource.InitialLoad");
+        WarmUpInstalledModsAsync().Observe(_logger, "Mods.WarmUp");
+    }
+
+    /// <summary>
+    /// Reads the mods folders once the start-up work has had its turn, so the first card shown
+    /// already has an answer instead of "checking". Does nothing with the check turned off.
+    /// </summary>
+    private async Task WarmUpInstalledModsAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+        if (Services.GetService<InstalledModService>() is { IsEnabled: true } installed)
+            await installed.EnsureScannedAsync().ConfigureAwait(false);
     }
 
     /// <summary>
@@ -375,6 +387,7 @@ public partial class App : Application
             Services.GetRequiredService<LibraryRegistry>(), _pluginService, _logger));
         Services.Add(new TagDictionaryService(_pluginService, _logger));
         Services.Add(_userCardRatings);
+        Services.Add(new InstalledModService(_settingsService.LoadConfigAsync, _logger, () => settingsViewModel.ModAnalysisEnabled));
         var cardStates = new CardStateService(new CardStateStore(), settingsViewModel, _logger);
         Services.Add(cardStates);
         // The galleries hide "not for me" cards themselves; they only need to

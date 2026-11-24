@@ -66,9 +66,12 @@ internal static class HomeThemes
     private const int AuthorDraws = 2;
     private const int TagDraws = 2;
 
+    /// <param name="allowed">When given, only these kinds are offered (simple mode keeps the
+    /// usage-based ones); null offers every kind, the behaviour the page was built around.</param>
     public static IReadOnlyList<ThemeShelf> Pick(
         IReadOnlyList<ThemeCard> cards, DateOnly today, int reroll, int count,
-        Func<string, ulong?>? fingerprint = null)
+        Func<string, ulong?>? fingerprint = null,
+        IReadOnlyList<ThemeKind>? allowed = null)
     {
         if (count <= 0 || cards.Count == 0) return [];
         // The library is a set: the cards arrive in scan order, which changes
@@ -130,8 +133,10 @@ internal static class HomeThemes
         }
 
         // Each candidate's shelf as it would be shown; then a seeded order and
-        // the greedy choice under the rules.
-        var shelves = candidates
+        // the greedy choice under the rules. Simple mode's allowed kinds are
+        // filtered out first, so the choice only ever picks what is left.
+        var offered = allowed is null ? candidates : [.. candidates.Where(c => allowed.Contains(c.Kind))];
+        var shelves = offered
             .Select(c => new ThemeShelf(c.Kind, c.Subject, c.Key, Arrange(c.Cards, random)))
             .ToList();
         Shuffle(shelves, random);
@@ -139,13 +144,13 @@ internal static class HomeThemes
         var chosen = new List<ThemeShelf>();
         while (chosen.Count < count)
         {
-            var allowed = shelves.Where(s => Allowed(s, chosen)).ToList();
-            if (allowed.Count == 0) break;
+            var eligible = shelves.Where(s => Allowed(s, chosen)).ToList();
+            if (eligible.Count == 0) break;
             // The last slot must not make the page only authors and tags when another kind fits.
             if (chosen.Count == count - 1 && chosen.Count > 0 && chosen.All(s => IsAuthorOrTag(s.Kind))
-                && allowed.Any(s => !IsAuthorOrTag(s.Kind)))
-                allowed = [.. allowed.Where(s => !IsAuthorOrTag(s.Kind))];
-            var next = allowed[0];
+                && eligible.Any(s => !IsAuthorOrTag(s.Kind)))
+                eligible = [.. eligible.Where(s => !IsAuthorOrTag(s.Kind))];
+            var next = eligible[0];
             chosen.Add(next);
             shelves.Remove(next);
         }

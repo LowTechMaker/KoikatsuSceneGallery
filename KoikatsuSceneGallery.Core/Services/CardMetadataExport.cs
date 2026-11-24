@@ -15,7 +15,11 @@ public static class CardMetadataExport
     };
     public const string CsvHeader = "FileName,Size,CardType,CharacterName,Sex,Personality,CreatorID,DataID,Version,ExtendedDataCount,ExtendedSize,MissingZipmods,MissingPlugins,MissingPluginsMaybe";
 
-    public static string ToCsv(CardMetadataDocument document)
+    /// <param name="missingZipmods">
+    /// The card's zipmods that are not installed, joined with ";" as KKManager writes them.
+    /// Null when that is not known (analysis off, no game folder): the column stays empty.
+    /// </param>
+    public static string ToCsv(CardMetadataDocument document, IReadOnlyList<string>? missingZipmods = null)
     {
         var s = document.Summary;
         string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
@@ -30,17 +34,19 @@ public static class CardMetadataExport
             s.Sex switch { 0 => "Male", 1 => "Female", _ => "Unknown" },
             isClothes ? "" : PersonalityName(s.PersonalityId, s.Game),
             s.UserId ?? "", s.DataId ?? "", s.Version ?? "",
-            s.PluginGuids.Length.ToString(CultureInfo.InvariantCulture), FormatSize(s.ExtendedSize), "", "", ""];
+            s.PluginGuids.Length.ToString(CultureInfo.InvariantCulture), FormatSize(s.ExtendedSize),
+            missingZipmods is null ? "" : string.Join(";", missingZipmods), "", ""];
         return string.Join(",", CsvHeader.Split(',').Select(Quote)) + "\r\n" + string.Join(",", values.Select(Quote)) + "\r\n\r\n";
     }
 
-    public static async Task WriteAsync(CardMetadataDocument document, string destination, bool csv, CancellationToken token = default)
+    public static async Task WriteAsync(CardMetadataDocument document, string destination, bool csv, CancellationToken token = default,
+        IReadOnlyList<string>? missingZipmods = null)
     {
         string target = Path.GetFullPath(destination);
         string temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            if (csv) await File.WriteAllTextAsync(temporary, ToCsv(document), Encoding.Unicode, token);
+            if (csv) await File.WriteAllTextAsync(temporary, ToCsv(document, missingZipmods), Encoding.Unicode, token);
             else
             {
                 await using var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true);

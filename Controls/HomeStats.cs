@@ -29,6 +29,7 @@ internal sealed class HomeStats : UserControl
     private readonly Button _new;
     private readonly Button _unrated;
     private readonly Button _importLine;
+    private readonly Grid _importRow;
     private readonly ProgressRing _importRing = new() { Width = UiMetrics.RingSize, Height = UiMetrics.RingSize, IsActive = false, Visibility = Visibility.Collapsed };
     private bool _counting;
 
@@ -54,6 +55,7 @@ internal sealed class HomeStats : UserControl
         importRow.Children.Add(_importLine);
         Grid.SetColumn(_importRing, 1);
         importRow.Children.Add(_importRing);
+        _importRow = importRow;
 
         var layout = new StackPanel { Spacing = 4 };
         layout.Children.Add(heading);
@@ -75,6 +77,21 @@ internal sealed class HomeStats : UserControl
         if (_import is not null) _import.PropertyChanged += Import_Changed;
         _ratings.RatingChanged += _ => DispatcherQueue.TryEnqueue(Refresh);
         ShowImport();
+        // Simple mode: the unrated and import lines lead to pages it hides, so
+        // they go too, and the unrated count is not scanned at all.
+        _settings.SimpleModeChanged += enabled => DispatcherQueue.TryEnqueue(() => ApplySimpleMode(enabled));
+        ApplySimpleMode(_settings.SimpleModeEnabled);
+    }
+
+    private bool _simpleMode;
+
+    private void ApplySimpleMode(bool enabled)
+    {
+        _simpleMode = enabled;
+        _unrated.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        _importRow.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        // Leaving simple mode: the unrated text was not counted while hidden.
+        if (!enabled) Refresh();
     }
 
     /// <summary>Counts again (the page calls this when the library or the ratings change).</summary>
@@ -83,7 +100,7 @@ internal sealed class HomeStats : UserControl
         var cards = _gallery.Cards;
         _scenes.Text = UiText.Format("Home_StatsScenes", cards.Count.ToString("N0"));
         SetLine(_new, UiText.Format("Home_StatsNew", NewCards().Count.ToString("N0")));
-        if (_counting) return;
+        if (_simpleMode || _counting) return;
         _counting = true;
         var roots = _settings.FolderPaths.ToArray();
         var paths = cards.Select(card => card.FilePath).ToArray();

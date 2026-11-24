@@ -69,6 +69,11 @@ public sealed partial class SettingsPage : Page
 
     public bool CanScanMetadata(bool enabled, bool idle) => enabled && idle;
 
+    public string GetModAnalysisSummary(bool enabled)
+        => ResLoader.GetString(enabled ? "Settings_ModAnalysisEnabled" : "Settings_ModAnalysisDisabled");
+
+    public bool CanRescanMods(bool enabled, bool scanning) => enabled && !scanning;
+
     public SettingsPage()
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();

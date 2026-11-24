@@ -11,12 +11,16 @@ public sealed class ModInstallService
 {
     private readonly Func<Task<SettingsService.ConfigData>> _loadConfig;
     private readonly IAppLogger _logger;
+    // For the files being imported. What is already in the mods folders comes from
+    // InstalledModService's saved index instead, shared with the missing-mod check.
     private readonly ZipmodManifestCache _manifests = new();
+    private readonly Func<InstalledModService?> _installed;
 
-    public ModInstallService(Func<Task<SettingsService.ConfigData>> loadConfig, IAppLogger logger)
+    internal ModInstallService(Func<Task<SettingsService.ConfigData>> loadConfig, IAppLogger logger, Func<InstalledModService?>? installed = null)
     {
         _loadConfig = loadConfig;
         _logger = logger;
+        _installed = installed ?? (() => null);
     }
 
     public static string LogPath => Path.Combine(AppPaths.LocalFolder, AppFiles.ModInstallLog);
@@ -24,8 +28,11 @@ public sealed class ModInstallService
     private static string BackupRoot => Path.Combine(AppPaths.LocalFolder, AppFiles.ModBackupsFolder);
 
     public async Task<IReadOnlyList<ModInstallTarget>> GetTargetsAsync()
+        => TargetsFrom(await _loadConfig().ConfigureAwait(false));
+
+    /// <summary>The mods folders of the game folders the settings name (only those that exist).</summary>
+    public static IReadOnlyList<ModInstallTarget> TargetsFrom(SettingsService.ConfigData config)
     {
-        var config = await _loadConfig().ConfigureAwait(false);
         var folderName = PathSanitizer.SanitizeRelativePath(config.ModInstallFolderName?.Trim() ?? "");
         if (folderName.Length == 0) folderName = "SceneGallery";
 
@@ -49,11 +56,25 @@ public sealed class ModInstallService
     public async Task<IReadOnlyList<ModInstallStep>> PlanAsync(
         IReadOnlyList<ModInstallCandidate> candidates, IReadOnlyList<ModInstallTarget> targets, CancellationToken ct)
     {
+        IReadOnlyList<InstalledModSnapshot> snapshots = [];
+        if (_installed() is { } installed)
+        {
+            try { snapshots = await installed.ReadForInstallAsync(ct).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError("Mods.Scan", ex);
+            }
+        }
+
         return await Task.Run(() =>
         {
             var indexes = new Dictionary<ModGame, InstalledModIndex>();
             foreach (var target in targets)
             {
+                var snapshot = snapshots.FirstOrDefault(s => s.Game == target.Game
+                    && string.Equals(s.ModsDirectory, target.ModsDirectory, StringComparison.OrdinalIgnoreCase));
+                if (snapshot is not null) { indexes[target.Game] = snapshot.ToIndex(); continue; }
+                // Not in the shared index (no service, or that read failed): read the folder here.
                 try { indexes[target.Game] = InstalledModIndex.Build(target.ModsDirectory, _manifests.Read, ct); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

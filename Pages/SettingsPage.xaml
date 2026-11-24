@@ -61,6 +61,12 @@
                             QuerySubmitted="SettingsSearch_QuerySubmitted" />
             <InfoBar x:Uid="Settings_SaveError" IsOpen="{x:Bind ViewModel.HasSaveError, Mode=OneWay}"
                      IsClosable="False" Severity="Error" AutomationProperties.AutomationId="SettingsSaveError">
+                <InfoBar.Content>
+                    <!-- The failing exception and the file it could not write, so a save
+                         failure can be told apart from a permissions or disk problem. -->
+                    <TextBlock Text="{x:Bind ViewModel.SaveErrorDetail, Mode=OneWay}" TextWrapping="Wrap"
+                               IsTextSelectionEnabled="True" Margin="0,4,0,0" />
+                </InfoBar.Content>
                 <InfoBar.ActionButton>
                     <Button x:Uid="Settings_RetrySave" Command="{x:Bind ViewModel.SaveConfigCommand}" />
                 </InfoBar.ActionButton>
@@ -193,6 +199,21 @@
                             <ToggleSwitch
                                 AutomationProperties.AutomationId="SettingsAuthorLiveTilesToggle"
                                 IsOn="{x:Bind ViewModel.AuthorLiveTilesEnabled, Mode=TwoWay}" />
+                        </controls:SettingsCard>
+
+                        <!--  Browsing without the classification and online features:
+                              hides the explore, rating, usage, tags, local-source and
+                              import nav entries and narrows the home page's theme
+                              shelves to the usage-based ones. MainWindow applies it.  -->
+                        <controls:SettingsCard
+                            x:Uid="SC_SimpleMode"
+                            AutomationProperties.AutomationId="SettingsSimpleModeCard">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8EF;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch
+                                AutomationProperties.AutomationId="SettingsSimpleModeToggle"
+                                IsOn="{x:Bind ViewModel.SimpleModeEnabled, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
                         <!-- Navigation Visibility Section -->
@@ -691,6 +712,44 @@
                                         <TextBlock x:Uid="Settings_ScanProgress" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind GalleryViewModel.PendingMetadataCount, Mode=OneWay}" />
                                     </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!--  Missing-mod check: reads the games' mods folders and lists, in a
+                              card's details, the zipmods it needs that are not installed.  -->
+                        <Border Style="{StaticResource FilterCardStyle}" Margin="0,8,0,0">
+                            <StackPanel Spacing="{StaticResource Space12}">
+                                <Grid ColumnSpacing="{StaticResource Space12}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE74C;" FontSize="20" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
+                                        <TextBlock x:Uid="Settings_ModAnalysisHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind GetModAnalysisSummary(ViewModel.ModAnalysisEnabled), Mode=OneWay}"
+                                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Uid="Settings_ModAnalysisToggle" Grid.Column="2" VerticalAlignment="Center"
+                                                  IsOn="{x:Bind ViewModel.ModAnalysisEnabled, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="SettingsModAnalysisToggle" OnContent="" OffContent="" MinWidth="0" />
+                                </Grid>
+                                <TextBlock x:Uid="Settings_ModAnalysisDesc" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">
+                                    <Button
+                                        AutomationProperties.AutomationId="SettingsRescanModsButton"
+                                        Command="{x:Bind ViewModel.RescanModsCommand}"
+                                        IsEnabled="{x:Bind CanRescanMods(ViewModel.ModAnalysisEnabled, ViewModel.IsRescanningMods), Mode=OneWay}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphRefresh}" />
+                                            <TextBlock x:Uid="Settings_RescanMods" />
+                                        </StackPanel>
+                                    </Button>
+                                    <ProgressRing Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" VerticalAlignment="Center"
+                                                  IsActive="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}"
+                                                  Visibility="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>

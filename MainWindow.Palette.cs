@@ -77,8 +77,10 @@ public sealed partial class MainWindow
         })
         {
             // Wave 16 took discovery, rating, tags, local sources and usage out
-            // of the pane; the palette still offers every page there is.
+            // of the pane; the palette still offers every page there is — except
+            // the ones simple mode hides by policy.
             var tag = item.Tag as string ?? "";
+            if (_simpleMode && IsSimpleModeHiddenTag(tag)) continue;
             if (tag == "tags" && !TagsOffered) continue;
             if (tag is "home" or "authors" or "import" && item.Visibility != Visibility.Visible) continue;
             var target = item;

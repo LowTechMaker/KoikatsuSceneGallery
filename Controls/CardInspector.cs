@@ -66,6 +66,7 @@ internal sealed class CardInspector : UserControl
     private readonly CharacterVersionsPanel _character = new();
     private readonly StackPanel _facts = new() { Spacing = 8 };
     private readonly MetadataPanel _metadata = new();
+    private readonly MissingModsPanel _missingMods = new();
     private readonly Button _open = new() { Content = UiText.Get("Inspector_Open"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
 
     // Several cards.
@@ -156,7 +157,11 @@ internal sealed class CardInspector : UserControl
         ++_ratingVersion; // a rating still loading belongs to the old selection
         if (cards.Count == 1) ShowOne(cards[0]);
         else if (cards.Count > 1) ShowMany(cards);
-        else _metadata.FilePath = null;
+        else
+        {
+            _metadata.FilePath = null;
+            _missingMods.Show(null);
+        }
     }
 
     // ------------------------------------------------------------ one card
@@ -222,6 +227,7 @@ internal sealed class CardInspector : UserControl
             Style = (Style)Application.Current.Resources["SectionTitleTextBlockStyle"],
         });
         _single.Children.Add(_facts);
+        _single.Children.Add(_missingMods);
         _single.Children.Add(_metadata);
     }
 
@@ -284,6 +290,8 @@ internal sealed class CardInspector : UserControl
         var hasMetadata = card is CharacterCard or CoordinateCard;
         _metadata.Visibility = hasMetadata ? Visibility.Visible : Visibility.Collapsed;
         _metadata.FilePath = hasMetadata ? card.FilePath : null;
+        // The zipmods the card needs, for all three kinds (a scene has no metadata panel).
+        _missingMods.Show(card.FilePath);
 
         if (card is SceneCard scene)
         {

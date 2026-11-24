@@ -933,6 +933,12 @@
   <data name="SC_AuthorLiveTiles.Description" xml:space="preserve">
     <value>Show animated preview tiles on the authors page</value>
   </data>
+  <data name="SC_SimpleMode.Header" xml:space="preserve">
+    <value>Simple mode</value>
+  </data>
+  <data name="SC_SimpleMode.Description" xml:space="preserve">
+    <value>Browse only: hides the explore, rating, usage, tags, local-source and import entries and keeps the home page's theme shelves to usage-based ones</value>
+  </data>
   <data name="SC_Navigation.Header" xml:space="preserve">
     <value>Sidebar pages</value>
   </data>
@@ -1121,11 +1127,32 @@
   <data name="Settings_AnalysisEnabled" xml:space="preserve">
     <value>On · Filter scenes using plugin tags</value>
   </data>
+  <data name="Settings_ModAnalysisHeader.Text" xml:space="preserve">
+    <value>Mod Analysis</value>
+  </data>
+  <data name="Settings_ModAnalysisDesc.Text" xml:space="preserve">
+    <value>Read the game folders' mods and list, in a card's details, the zipmods it needs that are not installed. Needs a game folder (Folders tab). Rescan after adding or removing mods outside the app.</value>
+  </data>
+  <data name="Settings_ModAnalysisToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Enable mod analysis</value>
+  </data>
+  <data name="Settings_ModAnalysisEnabled" xml:space="preserve">
+    <value>On · Card details list missing zipmods</value>
+  </data>
+  <data name="Settings_ModAnalysisDisabled" xml:space="preserve">
+    <value>Off · Mods folders are not scanned and missing mods are not shown</value>
+  </data>
+  <data name="Settings_RescanMods.Text" xml:space="preserve">
+    <value>Rescan mods</value>
+  </data>
   <data name="Settings_SaveError.Title" xml:space="preserve">
     <value>Settings not saved</value>
   </data>
   <data name="Settings_SaveError.Message" xml:space="preserve">
     <value>Could not write the settings file. Your changes are kept in this session. Check that the save location is writable, then retry.</value>
+  </data>
+  <data name="Settings_SaveError_LimitedProcess" xml:space="preserve">
+    <value>This app's folder has a Low integrity label, so the app runs with low rights and Windows will not let it write to your data folder. Remove the label from the KoikatsuSceneGallery folder (see the handoff phase-130 for the icacls command), then restart the app.</value>
   </data>
   <data name="Settings_RetrySave.Content" xml:space="preserve">
     <value>Retry save</value>
@@ -2347,6 +2374,13 @@
   <data name="Inspector_Empty" xml:space="preserve"><value>Select a card to see its details. Ctrl or Shift selects several.</value></data>
   <data name="Inspector_Open" xml:space="preserve"><value>Open</value></data>
   <data name="Inspector_SelectedMany" xml:space="preserve"><value>{0} cards selected</value></data>
+  <data name="Mods_Missing" xml:space="preserve"><value>Missing mods ({0})</value></data>
+  <data name="Mods_MissingEmbedded" xml:space="preserve"><value>Missing mods of the characters inside this scene ({0})</value></data>
+  <data name="Mods_MissingHint" xml:space="preserve"><value>Their GUIDs are not among the installed zipmods.</value></data>
+  <data name="Mods_Scanning" xml:space="preserve"><value>Checking installed mods…</value></data>
+  <data name="Mods_NotConfigured" xml:space="preserve"><value>Set a game folder in Settings to check for missing mods.</value></data>
+  <data name="Mods_AllInstalled" xml:space="preserve"><value>All {0} mods this card needs are installed.</value></data>
+  <data name="Mods_Copy" xml:space="preserve"><value>Copy list</value></data>
   <data name="Inspector_Toggle" xml:space="preserve"><value>Details pane (Ctrl+I)</value></data>
   <data name="SC_SquareCorners.Header" xml:space="preserve"><value>Square corners</value></data>
   <data name="SC_SquareCorners.Description" xml:space="preserve"><value>Use square corners instead of rounded ones everywhere. Takes effect after restarting the app.</value></data>
@@ -2364,12 +2398,6 @@
   <data name="Loupe_Fit" xml:space="preserve"><value>Fit</value></data>
   <data name="Loupe_Hint" xml:space="preserve"><value>← → next card · wheel zooms · drag pans · double-click close-up · Esc back</value></data>
   <data name="Loupe_BackLabel" xml:space="preserve"><value>Back</value></data>
-  <data name="AuthorInspector_Empty" xml:space="preserve"><value>Select an author to see who it is. Double-click or press Enter to open their page.</value></data>
-  <data name="AuthorInspector_Open" xml:space="preserve"><value>Open author page</value></data>
-  <data name="AuthorInspector_Profile" xml:space="preserve"><value>Open profile online</value></data>
-  <data name="AuthorInspector_Refresh" xml:space="preserve"><value>Refresh</value></data>
-  <data name="AuthorInspector_Counts" xml:space="preserve"><value>{0} scenes · {1} characters · {2} outfits</value></data>
-  <data name="AuthorInspector_Updated" xml:space="preserve"><value>Last updated {0}</value></data>
   <data name="Record_TitleBarLabel.Text" xml:space="preserve"><value>Recording</value></data>
   <data name="Browser_More" xml:space="preserve"><value>More</value></data>
   <data name="Authors_LocalSources" xml:space="preserve"><value>Local sources</value></data>

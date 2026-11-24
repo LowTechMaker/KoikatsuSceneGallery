@@ -22,11 +22,12 @@
               picker below appears only when there is something to pick.  -->
         <DataTemplate x:Key="AuthorTabTemplate" x:DataType="viewModels:AuthorProviderTabViewModel">
             <Grid>
-                <!--  Wave 17: a click selects (the details pane beside the grid says
-                      who it is); a double click or Enter opens the author's page.  -->
+                <!--  A click opens the author's page directly (the details pane
+                      beside the grid was removed); Enter does the same for the
+                      selected tile.  -->
                 <GridView x:Name="AuthorsGrid" ItemsSource="{x:Bind GroupedAuthors.View}"
-                          IsItemClickEnabled="False" SelectionMode="Single"
-                          SelectionChanged="AuthorsGrid_SelectionChanged" DoubleTapped="AuthorsGrid_DoubleTapped"
+                          IsItemClickEnabled="True" SelectionMode="Single"
+                          ItemClick="AuthorsGrid_ItemClick"
                           PreviewKeyDown="AuthorsGrid_PreviewKeyDown"
                           Padding="{x:Bind controls:UiMetrics.GridPadding}"
                           Loaded="AuthorsGrid_Loaded" SizeChanged="AuthorsGrid_SizeChanged">
@@ -229,8 +230,6 @@
         <Grid x:Name="AuthorsContent" Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <!--  The details pane (AuthorInspector, added in code).  -->
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 

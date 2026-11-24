@@ -59,4 +59,17 @@ public sealed class CardMetadataCsvCompatibilityTests
         }
         finally { CultureInfo.CurrentCulture = previous; }
     }
+
+    [Fact]
+    public void MissingZipmodsAreJoinedWithSemicolonsAsKKManagerDoes()
+    {
+        var document = new CardMetadataDocument("card.png", 0, "【KoiKatuChara】",
+            new CardMetadataSummary { CardType = "Koikatsu", Name = "Character" }, []);
+
+        static string Column(string csv) => csv.Split("\r\n")[1].Split("\",\"")[11];
+
+        Assert.Equal("a.mod;b.mod", Column(CardMetadataExport.ToCsv(document, ["a.mod", "b.mod"])));
+        Assert.Equal("", Column(CardMetadataExport.ToCsv(document, [])));
+        Assert.Equal("", Column(CardMetadataExport.ToCsv(document)));
+    }
 }

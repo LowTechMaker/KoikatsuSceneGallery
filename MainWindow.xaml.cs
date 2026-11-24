@@ -74,6 +74,12 @@ public sealed partial class MainWindow : Window
         PlatformAccent.Apply(settings.EffectiveBrowseOrigin, Content as FrameworkElement);
         ApplyNavVisibility();
         settings.NavItemVisibilityChanged += OnNavItemVisibilityChanged;
+        // Simple mode hides whole entry groups by policy, not by the per-page
+        // choice. Applied once now and again on every change, always through
+        // SetNavItemVisibility: ApplyNavVisibility runs again on every tag-cloud
+        // or origin change and would otherwise re-show the hidden entries.
+        settings.SimpleModeChanged += enabled => DispatcherQueue.TryEnqueue(() => ApplySimpleMode(enabled));
+        ApplySimpleMode(settings.SimpleModeEnabled);
         // Which platforms carry tags is a fact about the sidecars, so it takes a
         // scan to know. Start it now rather than on the first visit: until it
         // finishes the tag entry is offered for every platform, and a platform
@@ -211,6 +217,22 @@ public sealed partial class MainWindow : Window
     private NavEntryState _authorsEntry = NavEntryState.Hidden;
     private NavEntryState _tagsEntry = NavEntryState.Hidden;
     private NavEntryState _importEntry = NavEntryState.Hidden;
+    private bool _simpleMode;
+
+    /// <summary>The entry groups simple mode hides, by policy.</summary>
+    private static bool IsSimpleModeHiddenTag(string tag)
+        => tag is "discovery" or "rating" or "usage" or "tags" or "localsources" or "import";
+
+    /// <summary>Applies simple mode to the pane and the explore header, and leaves any page it just hid.</summary>
+    private void ApplySimpleMode(bool enabled)
+    {
+        _simpleMode = enabled;
+        // NavigationViewItemHeader never collapses along with its children; set it directly.
+        ExploreNavHeader.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var tag in (string[])["discovery", "rating", "usage", "tags", "localsources", "import"])
+            SetNavItemVisibility(tag, visible: true);
+        LeaveHiddenPage();
+    }
 
     private void OnNavItemVisibilityChanged(string tag, bool visible)
     {
@@ -219,6 +241,12 @@ public sealed partial class MainWindow : Window
 
     private void SetNavItemVisibility(string tag, bool visible)
     {
+        // Simple mode is the single exit point for the policy-hidden entries:
+        // re-checking here keeps ApplyNavVisibility's later calls from showing
+        // tags or local sources again.
+        if (_simpleMode && IsSimpleModeHiddenTag(tag))
+            visible = false;
+
         var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
         switch (tag)
@@ -243,6 +271,18 @@ public sealed partial class MainWindow : Window
                 break;
             case "tags":
                 TagsNavItem.Visibility = visibility;
+                break;
+            case "discovery":
+                DiscoveryNavItem.Visibility = visibility;
+                break;
+            case "rating":
+                RatingNavItem.Visibility = visibility;
+                break;
+            case "usage":
+                UsageNavItem.Visibility = visibility;
+                break;
+            case "import":
+                ImportNavItem.Visibility = visibility;
                 break;
         }
     }
@@ -546,8 +586,13 @@ public sealed partial class MainWindow : Window
             (current == typeof(AuthorsPage) && AuthorsNavItem.Visibility != Visibility.Visible)
             || (current == typeof(LocalSourcesPage) && LocalSourcesNavItem.Visibility != Visibility.Visible)
             || (current == typeof(TagCloudPage) && TagsNavItem.Visibility != Visibility.Visible)
+            || (current == typeof(RandomDiscoveryPage) && DiscoveryNavItem.Visibility != Visibility.Visible)
+            || (current == typeof(CardRatingPage) && RatingNavItem.Visibility != Visibility.Visible)
+            || (current == typeof(UsageHistoryPage) && UsageNavItem.Visibility != Visibility.Visible)
+            || (current == typeof(ImportPage) && ImportNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "authors" } && AuthorsNavItem.Visibility != Visibility.Visible)
-            || (NavFrame?.Content is FeatureUnavailablePage { Feature: "tags" } && TagsNavItem.Visibility != Visibility.Visible);
+            || (NavFrame?.Content is FeatureUnavailablePage { Feature: "tags" } && TagsNavItem.Visibility != Visibility.Visible)
+            || (NavFrame?.Content is FeatureUnavailablePage { Feature: "import" } && ImportNavItem.Visibility != Visibility.Visible);
         if (stranded) NavigateToSelectedLibraryPage();
     }
 
@@ -897,6 +942,12 @@ public sealed partial class MainWindow : Window
     /// </summary>
     internal void NavigateToSection(string tag)
     {
+        // Simple mode: the pages are hidden by policy, and every entry point
+        // (the title bar's recording button, the home stats, the palette) funnels
+        // through here, so one guard covers them all.
+        if (_simpleMode && IsSimpleModeHiddenTag(tag))
+            return;
+
         switch (tag)
         {
             case "home":

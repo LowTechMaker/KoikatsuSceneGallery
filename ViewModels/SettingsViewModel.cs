@@ -22,6 +22,10 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasSaveError { get; set; }
 
+    /// <summary>The last save failure, in one line: what threw, why, and the file it could not write.</summary>
+    [ObservableProperty]
+    public partial string SaveErrorDetail { get; set; } = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanManageCache))]
     public partial bool IsCacheBusy { get; set; }
@@ -127,6 +131,13 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool PluginAnalysisEnabled { get; set; }
+
+    /// <summary>Missing-mod check in the card details (see <see cref="SettingsService.ConfigData.ModAnalysisEnabled"/>).</summary>
+    [ObservableProperty]
+    public partial bool ModAnalysisEnabled { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsRescanningMods { get; set; }
 
     [ObservableProperty]
     public partial string CacheFolderPath { get; set; } = string.Empty;
@@ -258,6 +269,17 @@ public partial class SettingsViewModel : ObservableObject
     public partial bool ShowCoordinatesNav { get; set; } = true;
 
     /// <summary>
+    /// Browsing without the classification and online features: the explore,
+    /// rating, usage, tags, local-source and import nav entries hide and the
+    /// home page's theme shelves keep only the usage-based ones. MainWindow
+    /// follows <see cref="SimpleModeChanged"/>; <see cref="NavItemVisibilityChanged"/>
+    /// does not fire for it, because the entries are hidden by policy, not by
+    /// the user's per-page choice.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool SimpleModeEnabled { get; set; }
+
+    /// <summary>
     /// The global online/local browse mode. Unlike the per-browser filters this
     /// one is persisted and fanned out to every gallery, so the title bar and
     /// the navigation pane agree with what the grids are showing.
@@ -327,12 +349,15 @@ public partial class SettingsViewModel : ObservableObject
     public event Action<bool>? ShowFileNamesChanged;
     public event Action<bool>? UseUserRatingsChanged;
     public event Action<bool>? PluginAnalysisEnabledChanged;
+    public event Action<bool>? ModAnalysisEnabledChanged;
     public event Action<ThumbnailSizePreference>? ThumbnailSizeChanged;
     public event Action? SceneFolderPathsChanged;
     public event Action? CharacterFolderPathsChanged;
     public event Action? CoordinateFolderPathsChanged;
     public event Action<string, bool>? NavItemVisibilityChanged;
     public event Action<CardOriginSelection>? BrowseOriginChanged;
+    /// <summary>Raised on the setter's thread when simple mode toggles; MainWindow enqueues to the UI thread.</summary>
+    public event Action<bool>? SimpleModeChanged;
     /// <summary>Raised on the UI thread when <see cref="EffectiveRatingFilter"/> or the switch changed.</summary>
     public event Action? RatingFilterChanged;
 
@@ -523,6 +548,13 @@ public partial class SettingsViewModel : ObservableObject
         PluginAnalysisEnabledChanged?.Invoke(value);
     }
 
+    partial void OnModAnalysisEnabledChanged(bool value)
+    {
+        if (_isLoading) return;
+        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ModAnalysisEnabledChanged?.Invoke(value);
+    }
+
     partial void OnSelectedLanguageChanged(string value)
     {
         OnPropertyChanged(nameof(SelectedLanguageIndex));
@@ -632,6 +664,13 @@ public partial class SettingsViewModel : ObservableObject
         SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
     }
 
+    partial void OnSimpleModeEnabledChanged(bool value)
+    {
+        if (_isLoading) return;
+        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        SimpleModeChanged?.Invoke(value);
+    }
+
     partial void OnSauceNaoApiKeyChanged(string value)
     {
         if (_isLoading)
@@ -716,6 +755,7 @@ public partial class SettingsViewModel : ObservableObject
             R18GFolderName = config.R18GFolderName;
 
             PluginAnalysisEnabled = config.PluginAnalysisEnabled;
+            ModAnalysisEnabled = config.ModAnalysisEnabled;
             SelectedLanguage = config.Language;
             CacheLength = config.CacheLength;
             ThumbnailSize = config.ThumbnailSize;
@@ -725,6 +765,7 @@ public partial class SettingsViewModel : ObservableObject
             ShowGalleryNav = !hidden.Contains("gallery");
             ShowCharactersNav = !hidden.Contains("characters");
             ShowCoordinatesNav = !hidden.Contains("coordinates");
+            SimpleModeEnabled = config.SimpleModeEnabled;
 
             BrowseOrigin = CardOriginSelection.Parse(config.BrowseOrigin);
         }
@@ -913,6 +954,18 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RescanMetadata() => _getGalleryViewModel()?.RescanAllMetadata();
 
+    /// <summary>Reads the mods folders again, for mods added or removed outside the app.</summary>
+    [RelayCommand]
+    private async Task RescanMods()
+    {
+        var installed = App.Services.GetService<InstalledModService>();
+        if (installed is null || IsRescanningMods) return;
+        IsRescanningMods = true;
+        try { await installed.RescanAsync(); }
+        catch (Exception ex) { _logger.LogError("Mods.Rescan", ex); }
+        finally { IsRescanningMods = false; }
+    }
+
     [RelayCommand]
     private async Task AddResolution(string input)
     {
@@ -1004,6 +1057,7 @@ public partial class SettingsViewModel : ObservableObject
                 CacheLength = CacheLength,
                 ThumbnailSize = ThumbnailSize,
                 PluginAnalysisEnabled = PluginAnalysisEnabled,
+                ModAnalysisEnabled = ModAnalysisEnabled,
                 CacheFolderPath = CacheFolderPath,
                 SauceNaoApiKey = SauceNaoApiKey,
                 Language = SelectedLanguage,
@@ -1016,6 +1070,7 @@ public partial class SettingsViewModel : ObservableObject
                 UseVisualSimilarity = UseVisualSimilarity,
                 AutoImportIdentifiedPosts = AutoImportIdentifiedPosts,
                 AuthorLiveTilesEnabled = AuthorLiveTilesEnabled,
+                SimpleModeEnabled = SimpleModeEnabled,
                 HiddenNavItems = GetHiddenNavItems(),
                 BrowseOrigin = BrowseOrigin.ToConfigValue(),
                 AuthorFolderFormat = AuthorFolderFormat,
@@ -1028,11 +1083,18 @@ public partial class SettingsViewModel : ObservableObject
                 R18GFolderName = R18GFolderName
             };
             await _settingsService.SaveConfigAsync(config);
+            SaveErrorDetail = string.Empty;
             HasSaveError = false;
         }
         catch (Exception ex)
         {
-            _logger.LogError("Settings.SaveConfig", ex);
+            _logger.LogError("Settings.SaveConfig", ex, _settingsService.ConfigPath);
+            var detail = $"{ex.GetType().Name}: {ex.Message} — {_settingsService.ConfigPath}";
+            // A process the user started from a sandbox cannot be fixed by retrying;
+            // say what to do in their language, keep the technical line below it.
+            SaveErrorDetail = ex is SettingsSaveException { ProcessIsLimited: true }
+                ? UiText.Get("Settings_SaveError_LimitedProcess") + Environment.NewLine + detail
+                : detail;
             HasSaveError = true;
         }
         finally

@@ -16,12 +16,17 @@ public enum ModGame
 /// the mod's identity: two files with the same GUID are two copies of one mod, and
 /// Sideloader loads only the newest of them.
 /// </summary>
+/// <param name="Migrations">
+/// The manifest's <c>migrationInfo</c>: mod ids this mod takes over, so a card saved with
+/// the old id still loads (Sideloader's Universal Auto Resolver rewrites it). Null when there is none.
+/// </param>
 public sealed record ZipmodManifest(
     string Guid,
     string? Name,
     string? Version,
     string? Author,
-    IReadOnlyList<string> Games)
+    IReadOnlyList<string> Games,
+    IReadOnlyList<ModMigration>? Migrations = null)
 {
     private static readonly HashSet<string> KoikatsuNames = new(StringComparer.Ordinal)
     {
@@ -101,9 +106,46 @@ public static class ZipmodManifestReader
             .Select(e => e.Value.Trim())
             .Where(game => game.Length > 0)
             .ToList();
-        return new ZipmodManifest(guid, Value("name"), Value("version"), Value("author"), games);
+        return new ZipmodManifest(guid, Value("name"), Value("version"), Value("author"), games, Migrations(root));
+    }
+
+    /// <summary>
+    /// <c>&lt;migrationInfo&gt;&lt;info MigrationType="Migrate|MigrateAll|StripGUID" GUIDOld=".." GUIDNew=".." .../&gt;</c>,
+    /// Sideloader's format. Only the ids matter here: a per-item <c>Migrate</c> counts as taking over
+    /// the old id, because the gallery does not track item ids and an unfounded "missing" is worse.
+    /// </summary>
+    private static IReadOnlyList<ModMigration>? Migrations(XElement root)
+    {
+        static string? Attribute(XElement element, string name)
+        {
+            var text = element.Attributes().FirstOrDefault(a => a.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value.Trim();
+            return string.IsNullOrEmpty(text) ? null : text;
+        }
+
+        var result = new List<ModMigration>();
+        foreach (var info in root.Elements()
+                     .Where(e => e.Name.LocalName.Equals("migrationInfo", StringComparison.OrdinalIgnoreCase))
+                     .SelectMany(e => e.Elements())
+                     .Where(e => e.Name.LocalName.Equals("info", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (Attribute(info, "GUIDOld") is not { } oldGuid) continue;
+            bool strip = string.Equals(Attribute(info, "MigrationType"), "StripGUID", StringComparison.OrdinalIgnoreCase);
+            var newGuid = strip ? null : Attribute(info, "GUIDNew");
+            if (!strip && newGuid is null) continue;
+            if (!result.Any(m => string.Equals(m.OldGuid, oldGuid, StringComparison.OrdinalIgnoreCase)
+                                 && string.Equals(m.NewGuid, newGuid, StringComparison.OrdinalIgnoreCase)))
+                result.Add(new ModMigration(oldGuid, newGuid));
+        }
+        return result.Count > 0 ? result : null;
     }
 }
+
+/// <summary>
+/// One id a mod takes over: cards that name <paramref name="OldGuid"/> load
+/// <paramref name="NewGuid"/> instead. A null <paramref name="NewGuid"/> is <c>StripGUID</c>:
+/// the old id is dropped and the item counts as one of the game's own.
+/// </summary>
+public sealed record ModMigration(string OldGuid, string? NewGuid);
 
 /// <summary>
 /// Orders mod versions the way people write them: "1.10" is newer than "1.9", and

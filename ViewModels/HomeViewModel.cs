@@ -127,6 +127,25 @@ internal sealed class HomeViewModel
     /// <summary>Today's themed shelves (<see cref="HomeThemes"/>), between "want to try" and the dealt hand.</summary>
     public IReadOnlyList<HomeShelf> Themes { get; }
 
+    private bool _simpleMode;
+
+    /// <summary>
+    /// Simple mode: the themes keep only the usage-based kinds (never played,
+    /// dusty favourites) instead of tags and authors. Set by the page, which
+    /// follows the settings.
+    /// </summary>
+    public bool SimpleMode
+    {
+        get => _simpleMode;
+        set
+        {
+            if (_simpleMode == value) return;
+            _simpleMode = value;
+            _themesStale = true;
+            Refresh();
+        }
+    }
+
     /// <summary>Other themes for today. The count is reset when the date changes.</summary>
     public void RerollThemes()
     {
@@ -194,7 +213,11 @@ internal sealed class HomeViewModel
 
         // SimilarToLast is not offered: the library has no fingerprints to read
         // cheaply (see the wave 5 report), so no fingerprint function is passed.
-        var chosen = HomeThemes.Pick(facts, today, _reroll, ThemeCount);
+        // Simple mode keeps only the usage-based themes: the classification
+        // (tags, authors) is what the user there opted out of.
+        var chosen = HomeThemes.Pick(
+            facts, today, _reroll, ThemeCount,
+            allowed: _simpleMode ? (IReadOnlyList<ThemeKind>?)[ThemeKind.NeverPlayed, ThemeKind.DustyFavourites] : null);
         _themePaths = [.. chosen.Select(shelf => shelf.CardPaths.ToArray())];
         for (var i = 0; i < Themes.Count; i++)
         {

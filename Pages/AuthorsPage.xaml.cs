@@ -21,8 +21,6 @@ public sealed partial class AuthorsPage : Page
     public AuthorsPage()
     {
         ViewModel = App.Services.GetRequiredService<AuthorsViewModel>();
-        // The details pane, with its hint, as soon as the page is in the tree (wave 17).
-        Loaded += (_, _) => AuthorPane();
         // Switching between two platforms that both have authors leaves this
         // page open, so the picker has to follow rather than wait for the next
         // navigation.
@@ -328,33 +326,13 @@ public sealed partial class AuthorsPage : Page
             AuthorTileLayout.Apply(grid);
     }
 
-    // ------------------------------------------------------------ select, then open (wave 17)
+    // ------------------------------------------------------------ open
 
-    private Controls.AuthorInspector? _authorInspector;
-
-    /// <summary>The details pane beside the grid, made once the page is in the tree.</summary>
-    private Controls.AuthorInspector AuthorPane()
+    /// <summary>A click opens the author's page; the details pane beside the grid is gone.</summary>
+    private void AuthorsGrid_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (_authorInspector is { } made) return made;
-        // The library's spacing: the grid's own right padding holds its scroll
-        // bar, so the pane needs only the small gap past it.
-        made = new Controls.AuthorInspector { Width = Controls.UiMetrics.AuthorPaneWidth, Margin = Controls.UiMetrics.InspectorMargin(Controls.UiMetrics.PaneGapBesideGrid) };
-        Grid.SetColumn(made, 2);
-        AuthorsContent.Children.Add(made);
-        made.OpenRequested += OpenAuthorDetail;
-        made.RefreshRequested += summary => UiEventGuard.Run(
-            App.Services.GetRequiredService<IAppLogger>(), "Authors.RefreshOne", () => ViewModel.RefreshOneAsync(summary));
-        return _authorInspector = made;
-    }
-
-    private void AuthorsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        => AuthorPane().Show((sender as GridView)?.SelectedItem as AuthorSummary);
-
-    private void AuthorsGrid_DoubleTapped(object sender, Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
-    {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is not AuthorSummary summary) return;
-        e.Handled = true;
-        OpenAuthorDetail(summary);
+        if (e.ClickedItem is AuthorSummary summary)
+            OpenAuthorDetail(summary);
     }
 
     private void AuthorsGrid_PreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)

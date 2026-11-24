@@ -933,6 +933,12 @@
   <data name="SC_AuthorLiveTiles.Description" xml:space="preserve">
     <value>在作者页面显示动态预览磁贴</value>
   </data>
+  <data name="SC_SimpleMode.Header" xml:space="preserve">
+    <value>简易模式</value>
+  </data>
+  <data name="SC_SimpleMode.Description" xml:space="preserve">
+    <value>纯浏览：隐藏探索、评分、使用记录、标签、本地收藏与导入等导航项，首页主题书架只留依使用情况挑选的</value>
+  </data>
   <data name="SC_Navigation.Header" xml:space="preserve">
     <value>侧边栏页面</value>
   </data>
@@ -1121,11 +1127,32 @@
   <data name="Settings_AnalysisEnabled" xml:space="preserve">
     <value>已启用 · 可使用场景插件标签筛选</value>
   </data>
+  <data name="Settings_ModAnalysisHeader.Text" xml:space="preserve">
+    <value>Mod 分析</value>
+  </data>
+  <data name="Settings_ModAnalysisDesc.Text" xml:space="preserve">
+    <value>读取游戏文件夹的 mods，并在卡片详细信息中列出该卡需要但尚未安装的 zipmod。需要先设置游戏文件夹（文件夹分页）。在程序外增删 Mod 后请重新扫描。</value>
+  </data>
+  <data name="Settings_ModAnalysisToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>启用 Mod 分析</value>
+  </data>
+  <data name="Settings_ModAnalysisEnabled" xml:space="preserve">
+    <value>已启用 · 卡片详细信息会列出缺少的 zipmod</value>
+  </data>
+  <data name="Settings_ModAnalysisDisabled" xml:space="preserve">
+    <value>已停用 · 不扫描 mods 文件夹，也不显示缺少的 Mod</value>
+  </data>
+  <data name="Settings_RescanMods.Text" xml:space="preserve">
+    <value>重新扫描 Mod</value>
+  </data>
   <data name="Settings_SaveError.Title" xml:space="preserve">
     <value>设置尚未保存</value>
   </data>
   <data name="Settings_SaveError.Message" xml:space="preserve">
     <value>无法写入设置文件。当前更改仍保留在此会话中，请确认保存位置可写入后重试。</value>
+  </data>
+  <data name="Settings_SaveError_LimitedProcess" xml:space="preserve">
+    <value>此应用所在的文件夹带有“低完整性”标签，程序以低权限运行，Windows 不允许它写入数据文件夹。请移除 KoikatsuSceneGallery 文件夹上的该标签（icacls 命令见交接 phase-130），然后重新启动。</value>
   </data>
   <data name="Settings_RetrySave.Content" xml:space="preserve">
     <value>重试保存</value>
@@ -2347,6 +2374,13 @@
   <data name="Inspector_Empty" xml:space="preserve"><value>选择一张卡片即可查看详细信息。按住 Ctrl 或 Shift 可多选。</value></data>
   <data name="Inspector_Open" xml:space="preserve"><value>打开</value></data>
   <data name="Inspector_SelectedMany" xml:space="preserve"><value>已选择 {0} 张卡片</value></data>
+  <data name="Mods_Missing" xml:space="preserve"><value>缺少的 Mod（{0}）</value></data>
+  <data name="Mods_MissingEmbedded" xml:space="preserve"><value>场景内角色缺少的 Mod（{0}）</value></data>
+  <data name="Mods_MissingHint" xml:space="preserve"><value>已安装的 zipmod 中找不到这些 GUID。</value></data>
+  <data name="Mods_Scanning" xml:space="preserve"><value>正在检查已安装的 Mod…</value></data>
+  <data name="Mods_NotConfigured" xml:space="preserve"><value>请在设置中指定游戏文件夹，才能检查缺少的 Mod。</value></data>
+  <data name="Mods_AllInstalled" xml:space="preserve"><value>此卡片需要的 {0} 个 Mod 都已安装。</value></data>
+  <data name="Mods_Copy" xml:space="preserve"><value>复制清单</value></data>
   <data name="Inspector_Toggle" xml:space="preserve"><value>详细信息窗格（Ctrl+I）</value></data>
   <data name="SC_SquareCorners.Header" xml:space="preserve"><value>直角</value></data>
   <data name="SC_SquareCorners.Description" xml:space="preserve"><value>全部改用直角，不使用圆角。重新启动应用后生效。</value></data>
@@ -2364,12 +2398,6 @@
   <data name="Loupe_Fit" xml:space="preserve"><value>适合</value></data>
   <data name="Loupe_Hint" xml:space="preserve"><value>← → 换卡 · 滚轮缩放 · 拖拽平移 · 双击特写 · Esc 返回</value></data>
   <data name="Loupe_BackLabel" xml:space="preserve"><value>返回</value></data>
-  <data name="AuthorInspector_Empty" xml:space="preserve"><value>选择一位作者即可查看信息。双击或按 Enter 打开作者页面。</value></data>
-  <data name="AuthorInspector_Open" xml:space="preserve"><value>打开作者页面</value></data>
-  <data name="AuthorInspector_Profile" xml:space="preserve"><value>打开在线个人页面</value></data>
-  <data name="AuthorInspector_Refresh" xml:space="preserve"><value>刷新</value></data>
-  <data name="AuthorInspector_Counts" xml:space="preserve"><value>场景 {0} · 角色 {1} · 服装 {2}</value></data>
-  <data name="AuthorInspector_Updated" xml:space="preserve"><value>最后更新 {0}</value></data>
   <data name="Record_TitleBarLabel.Text" xml:space="preserve"><value>记录中</value></data>
   <data name="Browser_More" xml:space="preserve"><value>更多</value></data>
   <data name="Authors_LocalSources" xml:space="preserve"><value>本地收藏</value></data>

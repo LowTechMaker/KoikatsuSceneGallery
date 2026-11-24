@@ -417,30 +417,63 @@
         </Grid>
 
         <StackPanel Grid.Row="3" Spacing="{StaticResource Space8}" Padding="0,0,0,16" Visibility="{x:Bind ViewModel.HasItems, Mode=OneWay}">
+            <!-- Paste and lookup: visible with or without a selection. A pasted
+                 post URL is searched (the link match) and the matching cards are
+                 selected automatically, so the bar below appears with the
+                 result; Get metadata still needs a selection, so it is off
+                 while there is none. -->
+            <Border x:Name="LookupBar" Padding="12,8" CornerRadius="{StaticResource LargeCornerRadius}"
+                    Background="{ThemeResource LayerFillColorAltBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="6">
+                    <Grid ColumnSpacing="{StaticResource Space8}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="160" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ReviewArtworkInput" x:Uid="Import_LookupInput"
+                                 Text="{x:Bind ViewModel.ReviewArtworkId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 KeyDown="ReviewArtworkInput_KeyDown" />
+                        <ComboBox Grid.Column="1" x:Uid="Import_LookupProvider" MinWidth="110"
+                                  ItemsSource="{x:Bind ViewModel.ReviewArtworkProviderIds}"
+                                  SelectedItem="{x:Bind ViewModel.ReviewArtworkProviderId, Mode=TwoWay}" />
+                        <Button Grid.Column="2" x:Uid="Import_LookupFetch" Style="{StaticResource AccentButtonStyle}"
+                                IsEnabled="{x:Bind ViewModel.HasSelectedReviewItems, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.FetchReviewArtworkCommand}" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.LinkMatchText, Mode=OneWay}"
+                               TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.LinkMatchVisibility, Mode=OneWay}"
+                               AutomationProperties.LiveSetting="Polite"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="LinkMissingBlock"
+                               TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Visibility="{x:Bind ViewModel.LinkMissingVisibility, Mode=OneWay}"
+                               Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                    <!-- Episodes of the share nothing was taken from: not missing, just not started. -->
+                    <TextBlock x:Name="LinkUnstartedBlock" TextWrapping="Wrap"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Visibility="{x:Bind ViewModel.LinkUnstartedVisibility, Mode=OneWay}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <!-- Orange rather than the caution yellow: not lost, the library has it. -->
+                    <TextBlock x:Name="LinkInLibraryBlock"
+                               TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource AttentionTextBrush}"
+                               Visibility="{x:Bind ViewModel.LinkInLibraryVisibility, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
             <!-- Appears with a selection: everything that can be done to the selected cards, in one row. -->
             <Border x:Name="SelectionBar" Padding="12,8" CornerRadius="{StaticResource LargeCornerRadius}"
                     Visibility="{x:Bind ViewModel.ReviewSelectionEditorVisibility, Mode=OneWay}"
                     Background="{ThemeResource LayerFillColorAltBrush}"
                     BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="6">
-                    <Grid ColumnSpacing="{StaticResource Space8}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" MinWidth="160" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold"
-                                   Text="{x:Bind ViewModel.SelectedReviewCountText, Mode=OneWay}" />
-                        <TextBox x:Name="ReviewArtworkInput" Grid.Column="1" x:Uid="Import_LookupInput"
-                                 Text="{x:Bind ViewModel.ReviewArtworkId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 KeyDown="ReviewArtworkInput_KeyDown" />
-                        <ComboBox Grid.Column="2" x:Uid="Import_LookupProvider" MinWidth="110"
-                                  ItemsSource="{x:Bind ViewModel.ReviewArtworkProviderIds}"
-                                  SelectedItem="{x:Bind ViewModel.ReviewArtworkProviderId, Mode=TwoWay}" />
-                        <Button Grid.Column="3" x:Uid="Import_LookupFetch" Style="{StaticResource AccentButtonStyle}"
-                                Command="{x:Bind ViewModel.FetchReviewArtworkCommand}" />
-                    </Grid>
+                    <TextBlock FontWeight="SemiBold"
+                               Text="{x:Bind ViewModel.SelectedReviewCountText, Mode=OneWay}" />
                     <!-- A command bar rather than a row of buttons: it keeps one line and folds
                          what does not fit into "More" when the window is narrow. -->
                     <CommandBar x:Name="SelectionCommands" HorizontalAlignment="Left" Background="Transparent"
@@ -499,28 +532,6 @@
                                AutomationProperties.LiveSetting="Polite"
                                Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="{x:Bind ViewModel.LinkMatchText, Mode=OneWay}"
-                               TextWrapping="Wrap"
-                               Visibility="{x:Bind ViewModel.LinkMatchVisibility, Mode=OneWay}"
-                               AutomationProperties.LiveSetting="Polite"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock x:Name="LinkMissingBlock"
-                               TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Visibility="{x:Bind ViewModel.LinkMissingVisibility, Mode=OneWay}"
-                               Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-                    <!-- Episodes of the share nothing was taken from: not missing, just not started. -->
-                    <TextBlock x:Name="LinkUnstartedBlock" TextWrapping="Wrap"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Visibility="{x:Bind ViewModel.LinkUnstartedVisibility, Mode=OneWay}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <!-- Orange rather than the caution yellow: not lost, the library has it. -->
-                    <TextBlock x:Name="LinkInLibraryBlock"
-                               TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource AttentionTextBrush}"
-                               Visibility="{x:Bind ViewModel.LinkInLibraryVisibility, Mode=OneWay}" />
                 </StackPanel>
             </Border>
 

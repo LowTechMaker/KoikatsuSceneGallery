@@ -10,6 +10,10 @@ public class SettingsService
     private readonly string _configPath;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+    // One config, one file: a load must not be reading while a save replaces it, and
+    // two saves must not take turns sharing the same .tmp file.
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
     public SettingsService()
         : this(Path.Combine(AppPaths.LocalFolder, ConfigFileName))
     {
@@ -21,31 +25,108 @@ public class SettingsService
         _configPath = configPath;
     }
 
+    /// <summary>The file saves go to, for reporting a failed save.</summary>
+    public string ConfigPath => _configPath;
+
     public async Task<ConfigData> LoadConfigAsync()
     {
-        if (!File.Exists(_configPath))
-            return new ConfigData();
-
+        await _gate.WaitAsync();
         try
         {
-            await using var stream = File.OpenRead(_configPath);
-            return await JsonSerializer.DeserializeAsync<ConfigData>(stream) ?? new ConfigData();
+            if (!File.Exists(_configPath))
+                return new ConfigData();
+
+            try
+            {
+                // Share delete so a save can replace the file while this read is open.
+                await using var stream = new FileStream(
+                    _configPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                return await JsonSerializer.DeserializeAsync<ConfigData>(stream) ?? new ConfigData();
+            }
+            catch (Exception)
+            {
+                // A corrupt or unreadable config must never take the app down — fall
+                // back to defaults rather than throwing into callers (several of
+                // which run on the UI thread during startup/navigation).
+                return new ConfigData();
+            }
         }
-        catch (Exception)
+        finally
         {
-            // A corrupt or unreadable config must never take the app down — fall
-            // back to defaults rather than throwing into callers (several of
-            // which run on the UI thread during startup/navigation).
-            return new ConfigData();
+            _gate.Release();
         }
     }
 
     public async Task SaveConfigAsync(ConfigData config)
     {
-        var tempPath = _configPath + ".tmp";
-        await using (var stream = File.Create(tempPath))
-            await JsonSerializer.SerializeAsync(stream, config, JsonOptions);
-        File.Move(tempPath, _configPath, overwrite: true);
+        await _gate.WaitAsync();
+        try
+        {
+            // A fresh name every time: a fixed "config.json.tmp" can be stuck "delete
+            // pending" behind a scanner that still holds the previous one, and Windows
+            // answers "access denied" to anyone creating it again until that handle goes.
+            var tempPath = $"{_configPath}.{Guid.NewGuid():N}.tmp";
+            Exception? tempFailure = null;
+            try
+            {
+                await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    await JsonSerializer.SerializeAsync(stream, config, JsonOptions);
+
+                if (await TryReplaceAsync(tempPath)) return;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                tempFailure = ex;
+            }
+
+            // The change must not be lost, so write straight over the config. Atomicity
+            // goes, the content stays. Sharing reads lets the write coexist with a reader
+            // that is still open.
+            try
+            {
+                await using (var target = new FileStream(_configPath, FileMode.Create, FileAccess.Write, FileShare.Read))
+                    await JsonSerializer.SerializeAsync(target, config, JsonOptions);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                throw SettingsSaveException.Create(_configPath, tempFailure, ex);
+            }
+            finally
+            {
+                TryDelete(tempPath);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Puts the new file in place. Windows answers "access denied" when the config is
+    /// open elsewhere (a reader, a syncing or scanning process) — transiently — so it is
+    /// retried briefly before giving up.
+    /// </summary>
+    private async Task<bool> TryReplaceAsync(string tempPath)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(tempPath, _configPath, overwrite: true);
+                return true;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                if (attempt >= 4) return false;
+                await Task.Delay(40 * (attempt + 1));
+            }
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { }
     }
 
     public async Task<List<string>> LoadFolderPathsAsync()
@@ -123,6 +204,13 @@ public class SettingsService
         /// </summary>
         public bool PluginAnalysisEnabled { get; set; } = false;
 
+        /// <summary>
+        /// Whether to read the games' mods folders and list the zipmods a selected card
+        /// needs but are not installed. On by default (it needs a game folder anyway);
+        /// off = no mods-folder scan and no missing-mods block in the details pane.
+        /// </summary>
+        public bool ModAnalysisEnabled { get; set; } = true;
+
         public string CacheFolderPath { get; set; } = "";
 
         /// <summary>API key used for SauceNao reverse image search during import.</summary>
@@ -176,6 +264,13 @@ public class SettingsService
         public List<string> HiddenNavItems { get; set; } = [];
 
         /// <summary>
+        /// Browsing without the classification and online features: hides the
+        /// explore, rating, usage, tags, local-source and import entries and
+        /// narrows the home page's theme shelves to usage-based ones.
+        /// </summary>
+        public bool SimpleModeEnabled { get; set; }
+
+        /// <summary>
         /// The platform the galleries are filtered to: a provider id, or empty
         /// for all of them. Values written by the previous online/local switch
         /// ("All", "ExcludeLocal", "LocalOnly") are still read; see
@@ -206,5 +301,37 @@ public class SettingsService
         public string KoikatsuSunshineGameFolder { get; set; } = "";
         /// <summary>The gallery's own folder inside each game's <c>mods</c> folder; mods it installs go only there.</summary>
         public string ModInstallFolderName { get; set; } = "SceneGallery";
+    }
+}
+
+/// <summary>
+/// A settings save that could not reach the disk by any route. Its message names each
+/// step that failed and, when this process is the kind Windows will not let write the
+/// user's files (started from a sandbox or a low-integrity launcher), says so — the one
+/// cause no retry in here can fix.
+/// </summary>
+public sealed class SettingsSaveException : IOException
+{
+    private SettingsSaveException(string message, Exception inner, bool processIsLimited)
+        : base(message, inner)
+    {
+        ProcessIsLimited = processIsLimited;
+    }
+
+    /// <summary>The process token, not the file, is what refuses the write.</summary>
+    public bool ProcessIsLimited { get; }
+
+    internal static SettingsSaveException Create(string configPath, Exception? tempFailure, Exception writeFailure)
+    {
+        var token = ProcessWriteAccess.ReadToken();
+        var folder = Path.GetDirectoryName(configPath) ?? configPath;
+        var steps = tempFailure is null
+            ? "replace refused; "
+            : $"temp file: {tempFailure.GetType().Name}: {tempFailure.Message}; ";
+        var message = steps
+            + $"write in place: {writeFailure.GetType().Name}: {writeFailure.Message}; "
+            + $"folder {ProcessWriteAccess.ProbeFolder(folder)}; "
+            + $"process {ProcessWriteAccess.Describe(token)}";
+        return new SettingsSaveException(message, writeFailure, token.IsLimited);
     }
 }

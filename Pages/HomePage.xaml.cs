@@ -63,6 +63,18 @@ public sealed partial class HomePage : Page
         }
         Dashboard.SizeChanged += (_, _) => LayOut();
         InitLoupe();
+
+        // Simple mode: the themes keep only the usage-based kinds, and the reroll
+        // button has nothing new to deal. Followed live from the settings.
+        var settings = App.Services.GetRequiredService<SettingsViewModel>();
+        settings.SimpleModeChanged += enabled => DispatcherQueue.TryEnqueue(() => ApplySimpleMode(enabled));
+        ApplySimpleMode(settings.SimpleModeEnabled);
+    }
+
+    private void ApplySimpleMode(bool enabled)
+    {
+        _viewModel.SimpleMode = enabled;
+        RerollButton.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ------------------------------------------------------------ layout

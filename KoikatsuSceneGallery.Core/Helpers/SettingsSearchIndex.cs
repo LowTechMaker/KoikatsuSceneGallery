@@ -49,6 +49,7 @@ public static class SettingsSearchIndex
         Card("SC_PokerHand", General),
         Card("SC_GroupCollapseAnimation", General),
         Card("SC_AuthorLiveTiles", General),
+        Card("SC_SimpleMode", General),
         Card("SC_Navigation", General),
         Card("SC_Language", General),
         Heading("Settings_DisplayHeader", General),
@@ -70,6 +71,7 @@ public static class SettingsSearchIndex
         Heading("Settings_CoordResolutionHeader", Filters),
         Heading("Settings_SceneTagsHeader", Filters),
         Heading("Settings_PluginHeader", Filters),
+        Heading("Settings_ModAnalysisHeader", Filters),
 
         Heading("Settings_CacheHeader", Advanced),
         Heading("Settings_AdvancedHeader", Advanced),
