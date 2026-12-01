@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.Input;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using Microsoft.UI.Dispatching;
-using Microsoft.Windows.ApplicationModel.Resources;
 using KoikatsuSceneGallery.Helpers;
 
 namespace KoikatsuSceneGallery.ViewModels;
@@ -67,7 +66,8 @@ public partial class AuthorProviderTabViewModel : ObservableObject
 
     public string ProviderId { get; }
 
-    public string DisplayName { get; }
+    [ObservableProperty]
+    public partial string DisplayName { get; set; }
 
     public ObservableCollection<AuthorSummary> Authors { get; } = [];
 
@@ -97,7 +97,6 @@ public partial class AuthorProviderTabViewModel : ObservableObject
 public partial class AuthorsViewModel : ObservableObject
 {
     private static readonly TimeSpan RebuildDebounce = AppTiming.RebuildDebounce;
-    private static readonly ResourceLoader ResLoader = new();
 
     private readonly AuthorInfoService _authorInfoService;
     private readonly SettingsViewModel _settingsViewModel;
@@ -106,6 +105,7 @@ public partial class AuthorsViewModel : ObservableObject
     private readonly CharacterGalleryViewModel _characterGalleryViewModel;
     private readonly CoordinateGalleryViewModel _coordinateGalleryViewModel;
     private readonly DispatcherQueueTimer _rebuildTimer;
+    private readonly LocalSourceRegistry? _localSourceRegistry;
     private Dictionary<AuthorDisplay, IReadOnlyList<string>>? _thumbnailCache;
 
     public ObservableCollection<AuthorProviderTabViewModel> ProviderTabs { get; } = [];
@@ -181,7 +181,8 @@ public partial class AuthorsViewModel : ObservableObject
         ThumbnailCacheService thumbnailCacheService,
         GalleryViewModel galleryViewModel,
         CharacterGalleryViewModel characterGalleryViewModel,
-        CoordinateGalleryViewModel coordinateGalleryViewModel)
+        CoordinateGalleryViewModel coordinateGalleryViewModel,
+        LocalSourceRegistry? localSourceRegistry = null)
     {
         _authorInfoService = authorInfoService;
         _settingsViewModel = settingsViewModel;
@@ -189,11 +190,9 @@ public partial class AuthorsViewModel : ObservableObject
         _galleryViewModel = galleryViewModel;
         _characterGalleryViewModel = characterGalleryViewModel;
         _coordinateGalleryViewModel = coordinateGalleryViewModel;
-        // Local sources are authors too, so they are a platform here, the last
-        // one (user request: "put the local authors in the platforms, not a
-        // button of their own"). Their own page stays for importing into them.
-        foreach (var provider in _authorInfoService.ProviderInfos
-                     .OrderBy(provider => LocalSourceIdentity.IsLocal(provider.ProviderId)))
+        _localSourceRegistry = localSourceRegistry;
+        // Local sources are authors too, so they belong directly under the local tab.
+        foreach (var provider in OrderProviders(_authorInfoService.ProviderInfos))
         {
             ProviderTabs.Add(new AuthorProviderTabViewModel(provider));
         }
@@ -203,19 +202,98 @@ public partial class AuthorsViewModel : ObservableObject
         _rebuildTimer.IsRepeating = false;
         _rebuildTimer.Tick += (_, _) => Rebuild();
 
+        _authorInfoService.ProvidersChanged += SyncProviderTabs;
         _authorInfoService.AuthorsChanged += () =>
         {
             _thumbnailCache = null;
             _rebuildTimer.Start();
         };
+        if (_localSourceRegistry is not null)
+        {
+            _localSourceRegistry.SourcesChanged += () =>
+            {
+                _thumbnailCache = null;
+                dispatcher.TryEnqueue(() => _rebuildTimer.Start());
+            };
+        }
         Rebuild();
+    }
+
+    private static IReadOnlyList<AuthorProviderInfo> OrderProviders(IEnumerable<AuthorProviderInfo> providers) =>
+        [.. providers
+            .GroupBy(p => p.ProviderId, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderBy(p => LocalSourceIdentity.IsLocal(p.ProviderId))];
+
+    private void SyncProviderTabs()
+    {
+        var ordered = OrderProviders(_authorInfoService.ProviderInfos);
+        if (ProviderTabs.Count == ordered.Count &&
+            ProviderTabs.Select(t => t.ProviderId).SequenceEqual(ordered.Select(p => p.ProviderId), StringComparer.OrdinalIgnoreCase) &&
+            ProviderTabs.Select(t => t.DisplayName).SequenceEqual(ordered.Select(p => p.DisplayName), StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        var existing = new Dictionary<string, AuthorProviderTabViewModel>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tab in ProviderTabs)
+            existing.TryAdd(tab.ProviderId, tab);
+
+        var desired = ordered
+            .Select(p =>
+            {
+                if (existing.TryGetValue(p.ProviderId, out var tab))
+                {
+                    tab.DisplayName = p.DisplayName;
+                    return tab;
+                }
+                return new AuthorProviderTabViewModel(p);
+            })
+            .ToList();
+
+        for (var i = ProviderTabs.Count - 1; i >= 0; i--)
+        {
+            if (!desired.Contains(ProviderTabs[i]))
+                ProviderTabs.RemoveAt(i);
+        }
+
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var target = desired[i];
+            if (i < ProviderTabs.Count)
+            {
+                if (ReferenceEquals(ProviderTabs[i], target))
+                    continue;
+
+                var currentIndex = ProviderTabs.IndexOf(target);
+                if (currentIndex >= 0)
+                    ProviderTabs.Move(currentIndex, i);
+                else
+                    ProviderTabs.Insert(i, target);
+            }
+            else
+            {
+                ProviderTabs.Add(target);
+            }
+        }
+
+        OnPropertyChanged(nameof(HasProviderTabs));
+        OnPropertyChanged(nameof(ProvidersWithAuthors));
     }
 
     private void Rebuild()
     {
+        SyncProviderTabs();
+
         var search = SearchText.Trim();
-        var filtered = _authorInfoService.GetSummaries()
-            .Where(s => s.TotalCount > 0)
+        var allSummaries = _authorInfoService.GetSummaries();
+        IEnumerable<AuthorSummary> localSummaries = _localSourceRegistry is not null
+            ? LocalSourceTileBuilder.Build(_localSourceRegistry.Sources, allSummaries).Select(tile => tile.Summary)
+            : allSummaries.Where(s => LocalSourceIdentity.IsLocal(s.Display.Key.ProviderId) && s.TotalCount > 0);
+        var remoteSummaries = allSummaries
+            .Where(s => !LocalSourceIdentity.IsLocal(s.Display.Key.ProviderId) && s.TotalCount > 0);
+        var filtered = remoteSummaries
+            .Concat(localSummaries)
             .Where(s => MatchesSearch(s, search));
 
         var sorted = (SortMode switch
@@ -348,8 +426,8 @@ public partial class AuthorsViewModel : ObservableObject
     private static string GetGroupHeader(string key)
         => key switch
         {
-            "&" => ResLoader.GetString("Authors_GroupSymbols"),
-            "他" => ResLoader.GetString("Authors_GroupOther"),
+            "&" => UiText.Get("Authors_GroupSymbols"),
+            "他" => UiText.Get("Authors_GroupOther"),
             _ => key,
         };
 
@@ -437,7 +515,7 @@ public partial class AuthorsViewModel : ObservableObject
     }
 
     private static string GetIndexDisplay(string key)
-        => key == "他" ? ResLoader.GetString("Authors_GroupOtherIndex") : key;
+        => key == "他" ? UiText.Get("Authors_GroupOtherIndex") : key;
 
     private static void SyncIndexItems(
         ObservableCollection<AuthorIndexItemViewModel> target,

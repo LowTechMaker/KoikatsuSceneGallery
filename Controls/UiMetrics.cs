@@ -30,8 +30,12 @@ internal static class UiMetrics
     public const double PaneBottom = 16;
     /// <summary>Inside a pane, around its content.</summary>
     public const double PanePadding = 16;
+    /// <summary>Tighter padding inside the high-density details pane.</summary>
+    public const double InspectorPadding = 12;
+    /// <summary>Spacing between sections inside the details pane.</summary>
+    public const double InspectorSectionSpacing = 10;
     /// <summary>The picture at the top of the details pane.</summary>
-    public const double InspectorPreviewHeight = 180;
+    public const double InspectorPreviewHeight = 148;
 
     public static Thickness InspectorMargin(double leftGap) => new(leftGap, 0, 0, PaneBottom);
 
@@ -129,29 +133,25 @@ internal static class UiMetrics
     /// <summary>"New this week" counts files added within this many days.</summary>
     public const int HomeNewDays = 7;
 
-    // ------------------------------------------------------------ random discovery's card holder (a hand on a three-tier rack)
+    // ------------------------------------------------------------ random discovery's card holder (a hand on a tiered rack)
 
     /// <summary>Tiers on the rack; the back one holds the most cards, as a real one does.</summary>
     public const int HolderTiers = 3;
     /// <summary>A card's height for its width (the gallery's thumbnails, 135 by 240).</summary>
     public const double HolderCardAspect = 135.0 / 240;
     /// <summary>The largest a card is drawn, however much room there is.</summary>
-    public const double HolderMaxCardWidth = 420;
-    /// <summary>Each next card's left edge, as a share of a card's width: the rest overlaps.</summary>
-    public const double HolderStep = 0.74;
-    /// <summary>How far each tier sits below the one behind it, as a share of a card's height.</summary>
-    public const double HolderTierDrop = 0.42;
-    /// <summary>The fan: degrees of turn per card away from the middle of its tier, and the dip along the arc.</summary>
-    public const double HolderFanDegrees = 2.2;
-    public const double HolderArc = 0.025;
-    /// <summary>How much of the front tier the tray hides, and how far it reaches below them.</summary>
-    public const double HolderTrayCover = 0.22;
-    public const double HolderTrayBelow = 0.16;
-    public const double HolderTrayPadding = 28;
-    public const double HolderTrayCorner = 18;
+    public const double HolderMaxCardWidth = 340;
     /// <summary>How far a card is drawn up out of the rack under the pointer or focus, as a share of its height.</summary>
     public const double HolderLift = 0.30;
-    public const double HolderCardCorner = 6;
+    /// <summary>Scale multiplier when hovering or focusing a card on the rack.</summary>
+    public const float HolderHoverScale = 1.08f;
+    /// <summary>Extra lift and scale played briefly as a card is drawn out to open details.</summary>
+    public const double HolderDrawOutLift = 0.50;
+    public const float HolderDrawOutScale = 1.16f;
+    public const double HolderCardCorner = 4;
+    public const double HolderRailCorner = 4;
+    public const double HolderBackplateCorner = 6;
+    public const double HolderDeckCorner = 4;
 
     // ------------------------------------------------------------ responsive breakpoints (all in code; there are no AdaptiveTriggers)
 
@@ -171,10 +171,10 @@ internal static class UiMetrics
     /// <summary>A progress ring beside a line of text (the Tokens.xaml RingSize, for code).</summary>
     public const double RingSize = 16;
 
-    // ------------------------------------------------------------ a selector that is the page's title (library kinds, author platforms)
+    // ------------------------------------------------------------ selector bars (library kinds, author platforms, tabs)
 
-    /// <summary>The selected entry is the title (PageTitleTextBlockStyle's size); the others small and quiet.</summary>
-    public const double SelectorTitleFontSize = 20;
+    /// <summary>Uniform Windows 8 Settings-scale typography size for SelectorBarItem labels.</summary>
+    public const double SelectorTitleFontSize = 28;
     public const double SelectorOtherFontSize = 14;
     public const double SelectorOtherOpacity = 0.6;
 }

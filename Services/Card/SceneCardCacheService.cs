@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using SceneGallery.PluginCommon;
+using SceneGallery.PluginCore;
 using KoikatsuSceneGallery.Helpers;
 
 namespace KoikatsuSceneGallery.Services;

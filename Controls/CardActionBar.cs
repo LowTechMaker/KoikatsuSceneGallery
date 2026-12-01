@@ -39,9 +39,9 @@ public sealed partial class CardActionBar : StackPanel
 
         var more = new Button
         {
-            Content = new FontIcon { Glyph = Glyphs.More, FontSize = UiMetrics.IconSize },
+            Content = new FontIcon { Glyph = Glyphs.More, FontSize = 12 },
             Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
-            Padding = new Thickness(8, 6, 8, 6),
+            Padding = new Thickness(6, 4, 6, 4),
         };
         AutomationProperties.SetName(more, UiText.Get("CardAction_More"));
         AutomationProperties.SetAutomationId(more, "CardActionMore");
@@ -76,15 +76,15 @@ public sealed partial class CardActionBar : StackPanel
         var button = new Button
         {
             Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
-            Padding = new Thickness(8, 6, 10, 6),
+            Padding = new Thickness(8, 4, 8, 4),
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 6,
+                Spacing = 5,
                 Children =
                 {
-                    new FontIcon { Glyph = glyph, FontSize = UiMetrics.IconSize },
-                    new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center },
+                    new FontIcon { Glyph = glyph, FontSize = 12 },
+                    new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
                 },
             },
         };

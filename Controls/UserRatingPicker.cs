@@ -23,7 +23,7 @@ internal sealed partial class UserRatingPicker : Grid
 
     public UserRatingPicker(bool large)
     {
-        ColumnSpacing = large ? 12 : 8;
+        ColumnSpacing = large ? 12 : 4;
         _buttons = new ToggleButton[Labels.Length];
         for (var i = 0; i < Labels.Length; i++)
         {
@@ -33,9 +33,11 @@ internal sealed partial class UserRatingPicker : Grid
             {
                 Content = Labels[i],
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                MinHeight = large ? 56 : 32,
-                FontSize = large ? 20 : 14,
+                MinHeight = large ? 56 : 26,
+                FontSize = large ? 20 : 12,
             };
+            if (!large)
+                button.Padding = new Thickness(6, 2, 6, 2);
             AutomationProperties.SetName(button, UiText.Format("UserRating_ButtonName", Labels[i]));
             AutomationProperties.SetAutomationId(button, $"UserRating{i}");
             button.Click += (_, _) =>

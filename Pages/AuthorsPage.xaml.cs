@@ -1,22 +1,33 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using KoikatsuSceneGallery.Controls;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using KoikatsuSceneGallery.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace KoikatsuSceneGallery.Pages;
 
 public sealed partial class AuthorsPage : Page
 {
     public AuthorsViewModel ViewModel { get; }
+    public LocalImportViewModel LocalImport { get; } = App.Services.GetRequiredService<LocalImportViewModel>();
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchTimer;
+    private readonly StagedCardFlightAnimator _animator;
     private AuthorProviderTabViewModel? _currentTab;
     private bool _syncing;
+    private bool _importDrawerPinned;
+    private string? _dismissedStatus;
+    private string? _requestedProviderId;
     private readonly List<AuthorProviderTabViewModel> _watched = [];
+
+    public bool IsShowingLocalTab => _currentTab is not null && LocalSourceIdentity.IsLocal(_currentTab.ProviderId);
+    public bool IsLocalImportTarget => IsShowingLocalTab;
 
     public AuthorsPage()
     {
@@ -29,6 +40,9 @@ public sealed partial class AuthorsPage : Page
         InitializeComponent();
         TitleText.Text = UiText.Get("Authors_Header.Title");
         NavigationCacheMode = NavigationCacheMode.Required;
+        _animator = new StagedCardFlightAnimator(StagedStrip, DragFolder);
+        LocalImport.DuplicatesKept += OnDuplicatesKept;
+        LocalImport.PropertyChanged += LocalImport_PropertyChanged;
         // The tabs arrive once the providers are known, which is after this
         // page may already be on screen.
         ((INotifyCollectionChanged)ViewModel.ProviderTabs).CollectionChanged += (_, _) =>
@@ -44,9 +58,14 @@ public sealed partial class AuthorsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        if (e.Parameter is string requestedProvider)
+            _requestedProviderId = requestedProvider;
+        _animator.Reset();
+        LocalImport.RevalidateStaging();
         RebuildPlatformBar();
         ApplySelectedPlatform();
         SyncSortUi();
+        UpdateLocalImportDrawerVisibility();
         // AuthorSourceCoordinator already attaches to the gallery collections at
         // startup, and folder-setting changes explicitly trigger a rebuild. Do not
         // rebuild every card here: it synchronously clears and reassigns authors
@@ -55,6 +74,13 @@ public sealed partial class AuthorsPage : Page
         var logger = App.Services.GetRequiredService<IAppLogger>();
         coordinator.EnsureLoadedAsync().Observe(logger, "Authors.EnsureLoaded");
         coordinator.ReloadChangedGalleriesAsync().Observe(logger, "Authors.FileCountCheck");
+    }
+
+    public void SelectProvider(string? providerId)
+    {
+        _requestedProviderId = providerId ?? "";
+        RebuildPlatformBar();
+        ApplySelectedPlatform();
     }
 
     private void AuthorSearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -111,6 +137,7 @@ public sealed partial class AuthorsPage : Page
     {
         if (PlatformBar.Items.Select(item => item.Tag).SequenceEqual(ViewModel.ProviderTabs))
         {
+            _platformBarRebuildPending = false;
             foreach (var item in PlatformBar.Items)
             {
                 if (item.Tag is AuthorProviderTabViewModel tab)
@@ -127,27 +154,34 @@ public sealed partial class AuthorsPage : Page
             return;
         }
 
+        _platformBarRebuildPending = false;
         _syncing = true;
-        foreach (var tab in _watched) tab.PropertyChanged -= Tab_PropertyChanged;
-        _watched.Clear();
-        PlatformBar.SelectedItem = null;
-        PlatformBar.Items.Clear();
-        foreach (var tab in ViewModel.ProviderTabs)
+        try
         {
-            // Sized per item (the bar's FontSize does not reach them) by
-            // UpdatePlatformEmphasis, as the library's selector is.
-            PlatformBar.Items.Add(new SelectorBarItem
+            foreach (var tab in _watched) tab.PropertyChanged -= Tab_PropertyChanged;
+            _watched.Clear();
+            PlatformBar.SelectedItem = null;
+            PlatformBar.Items.Clear();
+            foreach (var tab in ViewModel.ProviderTabs)
             {
-                Text = LabelFor(tab),
-                Tag = tab,
-                VerticalAlignment = VerticalAlignment.Bottom,
-            });
-            tab.PropertyChanged += Tab_PropertyChanged;
-            _watched.Add(tab);
+                PlatformBar.Items.Add(new SelectorBarItem
+                {
+                    Text = LabelFor(tab),
+                    Tag = tab,
+                    FontSize = UiMetrics.SelectorTitleFontSize,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiLight,
+                });
+                tab.PropertyChanged += Tab_PropertyChanged;
+                _watched.Add(tab);
+            }
+            PlatformBar.SelectedItem = PlatformBar.Items
+                .FirstOrDefault(item => ReferenceEquals(item.Tag, _currentTab))
+                ?? PlatformBar.Items.FirstOrDefault();
         }
-        PlatformBar.SelectedItem = PlatformBar.Items.FirstOrDefault(item => ReferenceEquals(item.Tag, _currentTab));
-        _syncing = false;
-        UpdatePlatformEmphasis();
+        finally
+        {
+            _syncing = false;
+        }
     }
 
     private bool _platformBarRebuildPending;
@@ -165,18 +199,6 @@ public sealed partial class AuthorsPage : Page
     // in the library, and the count sits beside the sort as it does there.
     private static string LabelFor(AuthorProviderTabViewModel tab) => PlatformDisplayName.For(tab.ProviderId);
 
-    /// <summary>The selected platform reads as the title, the others small and quiet (the library's selector).</summary>
-    private void UpdatePlatformEmphasis()
-    {
-        foreach (var item in PlatformBar.Items)
-        {
-            var selected = ReferenceEquals(item, PlatformBar.SelectedItem);
-            item.FontSize = selected ? Controls.UiMetrics.SelectorTitleFontSize : Controls.UiMetrics.SelectorOtherFontSize;
-            item.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-            item.Opacity = selected ? 1 : Controls.UiMetrics.SelectorOtherOpacity;
-        }
-    }
-
     /// <summary>
     /// Follows the platform the title bar names.
     /// </summary>
@@ -192,10 +214,23 @@ public sealed partial class AuthorsPage : Page
         var selected = App.Services.GetRequiredService<SettingsViewModel>().EffectiveBrowseOrigin;
         var named = !selected.IsAll;
 
-        var tab = named
-            ? ViewModel.ProviderTabs.FirstOrDefault(candidate =>
-                string.Equals(candidate.ProviderId, selected.ProviderId, StringComparison.OrdinalIgnoreCase))
-            : _currentTab;
+        AuthorProviderTabViewModel? requested = null;
+        if (_requestedProviderId is not null)
+        {
+            requested = _requestedProviderId.Length == 0
+                ? ViewModel.ProviderTabs.FirstOrDefault(candidate => !LocalSourceIdentity.IsLocal(candidate.ProviderId))
+                : ViewModel.ProviderTabs.FirstOrDefault(candidate =>
+                    string.Equals(candidate.ProviderId, _requestedProviderId, StringComparison.OrdinalIgnoreCase));
+            _requestedProviderId = null;
+        }
+
+        var tab = requested
+            ?? (named
+                ? ViewModel.ProviderTabs.FirstOrDefault(candidate =>
+                    string.Equals(candidate.ProviderId, selected.ProviderId, StringComparison.OrdinalIgnoreCase))
+                : FindExistingTab(_currentTab));
+
+        var targetTab = tab ?? ViewModel.ProviderTabs.FirstOrDefault();
 
         // With a platform named in the title bar, the bar still offers the
         // local authors beside it: they belong to no platform, so naming one
@@ -204,17 +239,25 @@ public sealed partial class AuthorsPage : Page
         foreach (var item in PlatformBar.Items)
         {
             var shown = item.Tag is AuthorProviderTabViewModel candidate
-                && (!named || LocalSourceIdentity.IsLocal(candidate.ProviderId) || ReferenceEquals(candidate, tab));
+                && (!named || LocalSourceIdentity.IsLocal(candidate.ProviderId) || ReferenceEquals(candidate, targetTab));
             item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             if (shown) offered++;
         }
         PlatformBar.Visibility = offered > 1 ? Visibility.Visible : Visibility.Collapsed;
         TitleText.Visibility = PlatformBar.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
 
-        ShowTab(tab ?? ViewModel.ProviderTabs.FirstOrDefault());
+        ShowTab(targetTab);
         // ShowTab returns early when the platform has not changed, and the
         // picker's visibility decides where the count belongs.
         UpdateCount();
+    }
+
+    private AuthorProviderTabViewModel? FindExistingTab(AuthorProviderTabViewModel? current)
+    {
+        if (current is null) return null;
+        return ViewModel.ProviderTabs.FirstOrDefault(candidate => ReferenceEquals(candidate, current))
+            ?? ViewModel.ProviderTabs.FirstOrDefault(candidate =>
+                string.Equals(candidate.ProviderId, current.ProviderId, StringComparison.OrdinalIgnoreCase));
     }
 
     private void ShowTab(AuthorProviderTabViewModel? tab)
@@ -234,8 +277,10 @@ public sealed partial class AuthorsPage : Page
         Controls.CardMotion.SwitchTab(TabHost, step);
         QuickJumpList.ItemsSource = tab?.QuickJumpItems;
         var local = tab is not null && LocalSourceIdentity.IsLocal(tab.ProviderId);
+        ImportLocalButton.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
         AddLocalButton.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
-        RefreshAllButton.Visibility = local ? Visibility.Collapsed : Visibility.Visible;
+        RefreshAllButton.Visibility = tab is not null && !local ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLocalImportDrawerVisibility();
         UpdateCount();
         SyncPlatformSelection();
     }
@@ -274,12 +319,11 @@ public sealed partial class AuthorsPage : Page
             _platformBarRebuildPending = false;
             RebuildPlatformBar();
         }
-        SyncPlatformSelection();
+        ApplySelectedPlatform();
     }
 
     private void PlatformBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        UpdatePlatformEmphasis();
         if (_syncing) return;
         if (sender.SelectedItem is { Tag: AuthorProviderTabViewModel tab })
             ShowTab(tab);
@@ -358,8 +402,303 @@ public sealed partial class AuthorsPage : Page
     private void OpenAuthorDetail(AuthorSummary summary)
         => Frame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary));
 
-    private void LocalSources_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-        => Frame.Navigate(typeof(LocalSourcesPage));
+    private void AddLocalSource_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Authors.NewLocalSource", async () =>
+        {
+            var created = await LocalSourceImportUi.CreateSourceDialogAsync(XamlRoot, LocalImport);
+            if (created is not null && LocalImport.CanAssign)
+                await LocalImport.ImportStagedToAsync(created);
+        });
+
+    private void ToggleImportDrawer_Click(object sender, RoutedEventArgs e)
+    {
+        _importDrawerPinned = LocalImportDrawer.Visibility != Visibility.Visible;
+        _dismissedStatus = LocalImport.StatusText;
+        UpdateLocalImportDrawerVisibility();
+    }
+
+    private void CloseImportDrawer_Click(object sender, RoutedEventArgs e)
+    {
+        _importDrawerPinned = false;
+        _dismissedStatus = LocalImport.StatusText;
+        UpdateLocalImportDrawerVisibility();
+    }
+
+    private void LocalImport_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LocalImportViewModel.HasStagedCards)
+            or nameof(LocalImportViewModel.StatusText)
+            or nameof(LocalImportViewModel.PendingCount))
+        {
+            if (e.PropertyName == nameof(LocalImportViewModel.StatusText) && LocalImport.StatusText != _dismissedStatus)
+                _dismissedStatus = null;
+            DispatcherQueue.TryEnqueue(UpdateLocalImportDrawerVisibility);
+        }
+    }
+
+    private void UpdateLocalImportDrawerVisibility()
+    {
+        if (LocalImportDrawer is null) return;
+        var hasStatus = !string.IsNullOrWhiteSpace(LocalImport.StatusText);
+        if (LocalImportStatusText is not null)
+        {
+            LocalImportStatusText.Visibility = hasStatus ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        var hasUnacknowledgedStatus = hasStatus
+            && !string.Equals(LocalImport.StatusText, _dismissedStatus, StringComparison.Ordinal);
+        var show = IsShowingLocalTab && (_importDrawerPinned || LocalImport.HasStagedCards || hasUnacknowledgedStatus);
+        LocalImportDrawer.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void PickFiles_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.PickFiles", async () =>
+        {
+            var paths = await LocalSourceImportUi.PickPngPathsAsync(XamlRoot);
+            if (paths.Length > 0)
+            {
+                _importDrawerPinned = true;
+                await LocalImport.StageAsync(paths);
+            }
+        });
+
+    private void ClearStaging_Click(object sender, RoutedEventArgs e) => LocalImport.ClearStaging();
+
+    private void DropZone_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(LocalSourceImportUi.StagedBatchFormat)
+            || !e.DataView.Contains(StandardDataFormats.StorageItems)
+            || InternalDrag.IsInternal(e.DataView))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.DragUIOverride.Caption = UiText.Get("LocalSources_DropZoneTitle/Text");
+        e.DragUIOverride.IsCaptionVisible = true;
+    }
+
+    private void DropZone_DragEnter(object sender, DragEventArgs e) => DropZone_DragOver(sender, e);
+
+    private void DropZone_DragLeave(object sender, DragEventArgs e) { }
+
+    private void DropZone_Drop(object sender, DragEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.Drop", async () =>
+        {
+            if (e.DataView.Contains(LocalSourceImportUi.StagedBatchFormat)
+                || !e.DataView.Contains(StandardDataFormats.StorageItems)
+                || InternalDrag.IsInternal(e.DataView))
+                return;
+
+            e.Handled = true;
+            var paths = await LocalSourceImportUi.CollectDroppedPngPathsAsync(await e.DataView.GetStorageItemsAsync());
+            if (paths.Count > 0)
+            {
+                _importDrawerPinned = true;
+                await LocalImport.StageAsync(paths);
+            }
+        });
+
+    private void PageLocal_DragOver(object sender, DragEventArgs e)
+    {
+        if (!IsShowingLocalTab
+            || e.DataView.Contains(LocalSourceImportUi.StagedBatchFormat)
+            || !e.DataView.Contains(StandardDataFormats.StorageItems)
+            || InternalDrag.IsInternal(e.DataView))
+        {
+            return;
+        }
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.DragUIOverride.Caption = UiText.Get("LocalSources_DropZoneTitle/Text");
+        e.DragUIOverride.IsCaptionVisible = true;
+        e.Handled = true;
+    }
+
+    private void PageLocal_Drop(object sender, DragEventArgs e)
+    {
+        if (!IsShowingLocalTab
+            || e.Handled
+            || e.DataView.Contains(LocalSourceImportUi.StagedBatchFormat)
+            || !e.DataView.Contains(StandardDataFormats.StorageItems)
+            || InternalDrag.IsInternal(e.DataView))
+            return;
+
+        DropZone_Drop(sender, e);
+    }
+
+    private void DragFolder_DragStarting(UIElement sender, DragStartingEventArgs args)
+    {
+        if (!LocalImport.CanAssign)
+        {
+            args.Cancel = true;
+            return;
+        }
+        args.Data.SetData(LocalSourceImportUi.StagedBatchFormat, LocalImport.StagedBatchToken);
+        args.Data.RequestedOperation = DataPackageOperation.Move;
+        _animator.FlyIn(CollectStagedThumbnails());
+    }
+
+    private void DragFolder_DropCompleted(UIElement sender, DropCompletedEventArgs args)
+    {
+        if (args.DropResult == DataPackageOperation.Move) return;
+        _animator.FlyBack();
+    }
+
+    private void DragFolder_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (!LocalImport.CanAssign) return;
+        ImportToFlyout_Opening(ImportToFlyout, EventArgs.Empty);
+        ImportToFlyout.ShowAt(DragFolder);
+    }
+
+    private List<FrameworkElement> CollectStagedThumbnails()
+    {
+        var thumbnails = new List<FrameworkElement>(LocalImportViewModel.MaxStripThumbnails);
+        foreach (var card in LocalImport.VisibleStagedCards)
+        {
+            if (StagedStripItems.ContainerFromItem(card) is FrameworkElement container)
+                thumbnails.Add(container);
+        }
+        return thumbnails;
+    }
+
+    private void ImportToFlyout_Opening(object? sender, object e)
+    {
+        ImportToFlyout.Items.Clear();
+        foreach (var tile in LocalImport.Tiles)
+        {
+            var item = new MenuFlyoutItem
+            {
+                Text = tile is LocalSourceTile source
+                    ? source.Summary.Display.Name
+                    : UiText.Get("LocalSources_AddSource/Text"),
+                Tag = tile,
+                IsEnabled = LocalImport.CanAssign,
+            };
+            item.Click += ImportToMenuItem_Click;
+            ImportToFlyout.Items.Add(item);
+        }
+    }
+
+    private void ImportToMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: { } tile })
+            AssignTile(tile);
+    }
+
+    private void AssignTile(object tile)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.Assign", async () =>
+        {
+            var target = tile switch
+            {
+                LocalSourceTile source => LocalSourceImportUi.ResolveEntry(source.Entry.Id) ?? source.Entry,
+                AddLocalSourceTile => await LocalSourceImportUi.CreateSourceDialogAsync(XamlRoot, LocalImport),
+                _ => null,
+            };
+            if (target is not null)
+                await LocalImport.ImportStagedToAsync(target);
+            if (LocalImport.HasStagedCards)
+                _animator.Reset();
+        });
+
+    private static bool TryGetLocalTile(object sender, out AuthorSummary summary)
+    {
+        if (sender is FrameworkElement { Tag: AuthorSummary s } && s.Display.IsLocalSource)
+        {
+            summary = s;
+            return true;
+        }
+        summary = null!;
+        return false;
+    }
+
+    private void AuthorTile_DragOver(object sender, DragEventArgs e)
+    {
+        if (!TryGetLocalTile(sender, out var summary))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        if (e.DataView.Contains(LocalSourceImportUi.StagedBatchFormat))
+        {
+            e.AcceptedOperation = LocalImport.CanAssign ? DataPackageOperation.Move : DataPackageOperation.None;
+        }
+        else if (e.DataView.Contains(StandardDataFormats.StorageItems) && !InternalDrag.IsInternal(e.DataView))
+        {
+            e.AcceptedOperation = LocalImport.IsImporting ? DataPackageOperation.None : DataPackageOperation.Copy;
+        }
+        else
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+        }
+
+        if (e.AcceptedOperation != DataPackageOperation.None)
+        {
+            e.DragUIOverride.Caption = UiText.Format("LocalSources_DropCaption", summary.Display.Name);
+            e.DragUIOverride.IsCaptionVisible = true;
+            e.Handled = true;
+        }
+    }
+
+    private void AuthorTile_DragEnter(object sender, DragEventArgs e)
+    {
+        AuthorTile_DragOver(sender, e);
+        SetDropHighlight(sender, e.AcceptedOperation != DataPackageOperation.None);
+    }
+
+    private void AuthorTile_DragLeave(object sender, DragEventArgs e) => SetDropHighlight(sender, false);
+
+    private void AuthorTile_Drop(object sender, DragEventArgs e)
+    {
+        SetDropHighlight(sender, false);
+        if (!TryGetLocalTile(sender, out var summary)) return;
+        var entry = LocalSourceImportUi.ResolveEntry(summary.Display.Key.Id);
+        if (entry is null) return;
+
+        if (e.DataView.Contains(LocalSourceImportUi.StagedBatchFormat))
+        {
+            if (!LocalImport.CanAssign) return;
+            e.AcceptedOperation = DataPackageOperation.Move;
+            e.Handled = true;
+            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.DropStaged", async () =>
+            {
+                await LocalImport.ImportStagedToAsync(entry);
+                if (LocalImport.HasStagedCards) _animator.Reset();
+            });
+            return;
+        }
+
+        if (e.DataView.Contains(StandardDataFormats.StorageItems) && !InternalDrag.IsInternal(e.DataView))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.Handled = true;
+            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.DropDirect", async () =>
+            {
+                var paths = await LocalSourceImportUi.CollectDroppedPngPathsAsync(await e.DataView.GetStorageItemsAsync());
+                if (paths.Count > 0)
+                    await LocalSourceImportUi.ImportFilesDirectlyToAsync(LocalImport, paths, entry);
+            });
+        }
+    }
+
+    private static void SetDropHighlight(object sender, bool visible)
+    {
+        if (sender is DependencyObject root
+            && VisualTreeSearch.FindDescendantByName<Border>(root, "DropHighlight") is { } highlight)
+        {
+            highlight.Opacity = visible ? 1 : 0;
+        }
+    }
+
+    private void OnDuplicatesKept(IReadOnlyList<string> paths)
+    {
+        if (!IsLoaded || XamlRoot is null) return;
+        UiEventGuard.Run(
+            App.Services.GetRequiredService<IAppLogger>(),
+            "LocalSources.Duplicates",
+            () => LocalSourceImportUi.ShowDuplicatesDialogAsync(XamlRoot, paths));
+    }
 
     private void EditLocal_Click(object sender, RoutedEventArgs e)
     {

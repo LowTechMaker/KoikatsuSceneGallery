@@ -8,6 +8,9 @@ namespace KoikatsuSceneGallery.Services;
 
 public class ThumbnailCacheService
 {
+    public const long DefaultMaxCacheBytes = 2L * 1024 * 1024 * 1024;
+    public static readonly TimeSpan DefaultOrphanTempMinAge = TimeSpan.FromHours(1);
+
     private const int ThumbnailWidth = 300;
     private volatile string _cacheFolder;
     private readonly IAppLogger _logger;
@@ -121,6 +124,27 @@ public class ThumbnailCacheService
         var folder = _cacheFolder;
         return Task.Run(() => ThumbnailCacheMaintenance.Clear(folder,
             (ex, file) => _logger.LogError("Thumbnail.Delete", ex, file), cancellationToken), cancellationToken);
+    }
+
+    public Task<ThumbnailCacheClearResult> SweepOrphanTempFilesAsync(CancellationToken cancellationToken = default) =>
+        SweepOrphanTempFilesAsync(DefaultOrphanTempMinAge, cancellationToken);
+
+    public Task<ThumbnailCacheClearResult> SweepOrphanTempFilesAsync(
+        TimeSpan minAge,
+        CancellationToken cancellationToken = default)
+    {
+        var folder = _cacheFolder;
+        return Task.Run(() => ThumbnailCacheMaintenance.SweepOrphanTempFiles(folder, minAge,
+            (ex, file) => _logger.LogError("Thumbnail.SweepTemp", ex, file), cancellationToken), cancellationToken);
+    }
+
+    public Task<ThumbnailCacheEvictionResult> EnforceSizeLimitAsync(
+        long maxBytes = DefaultMaxCacheBytes,
+        CancellationToken cancellationToken = default)
+    {
+        var folder = _cacheFolder;
+        return Task.Run(() => ThumbnailCacheMaintenance.EnforceSizeLimit(folder, maxBytes,
+            (ex, file) => _logger.LogError("Thumbnail.Evict", ex, file), cancellationToken), cancellationToken);
     }
 
     private string? GetUsableCachePath(string cachePath)

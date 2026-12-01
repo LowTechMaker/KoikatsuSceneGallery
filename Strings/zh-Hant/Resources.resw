@@ -680,6 +680,51 @@
   <data name="Plugins_Save" xml:space="preserve">
     <value>儲存</value>
   </data>
+  <data name="Plugins_ProfileLabel" xml:space="preserve">
+    <value>登入</value>
+  </data>
+  <data name="Plugins_ProfileLabelSlot" xml:space="preserve">
+    <value>登入（{0}）</value>
+  </data>
+  <data name="Plugins_ProfileShared" xml:space="preserve">
+    <value>{0}（與 {1} 共用）</value>
+  </data>
+  <data name="Plugins_ProfileNotShared" xml:space="preserve">
+    <value>{0}（未與其他插件共用）</value>
+  </data>
+  <data name="Plugins_ProfileOwn" xml:space="preserve">
+    <value>獨立設定檔（{0}）</value>
+  </data>
+  <data name="Plugins_ProfileNameSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="Plugins_ProfileSeparateHeader" xml:space="preserve">
+    <value>獨立登入</value>
+  </data>
+  <data name="Plugins_ProfileSeparateDesc" xml:space="preserve">
+    <value>讓此插件使用自己的瀏覽器設定檔，不與其他插件共用登入。重新啟動應用程式後生效。第一次開啟時，獨立設定檔是空的，需要在此插件中重新登入。</value>
+  </data>
+  <data name="Plugins_ProfileRestartNeeded" xml:space="preserve">
+    <value>請重新啟動應用程式以套用登入變更。</value>
+  </data>
+  <data name="Plugins_ProfileAccountChecking" xml:space="preserve">
+    <value>檢查中…</value>
+  </data>
+  <data name="Plugins_ProfileAccountSignedInAs" xml:space="preserve">
+    <value>已登入：{0}</value>
+  </data>
+  <data name="Plugins_ProfileAccountSignedIn" xml:space="preserve">
+    <value>已登入</value>
+  </data>
+  <data name="Plugins_ProfileAccountSignedOut" xml:space="preserve">
+    <value>未登入</value>
+  </data>
+  <data name="Plugins_ProfileAccountUnknown" xml:space="preserve">
+    <value>無法確認登入狀態</value>
+  </data>
+  <data name="Plugins_ProfileAccountRecheck" xml:space="preserve">
+    <value>重新檢查</value>
+  </data>
   <!-- ImportPage -->
   <data name="Nav_Import.Content" xml:space="preserve">
     <value>匯入</value>
@@ -739,9 +784,6 @@
   </data>
   <data name="Import_ScanningHint.Text" xml:space="preserve">
     <value>正在掃描檔案…</value>
-  </data>
-  <data name="Import_CookieSetup.Text" xml:space="preserve">
-    <value>設定 Cookie</value>
   </data>
   <data name="Import_RefreshLibraryIndex.Text" xml:space="preserve">
     <value>重新掃描收藏庫</value>
@@ -1417,6 +1459,8 @@
   <data name="LocalSources_FolderAutomationName" xml:space="preserve"><value>待匯入的卡片。拖到某個來源上，或開啟快捷選單選擇來源。</value></data>
   <data name="LocalSources_ImportToMenuHeader" xml:space="preserve"><value>匯入到</value></data>
   <data name="LocalSources_AddSource.Text" xml:space="preserve"><value>新增來源</value></data>
+  <data name="LocalSources_ImportFiles.Text" xml:space="preserve"><value>匯入檔案</value></data>
+  <data name="LocalSources_CloseDrawer.ToolTipService.ToolTip" xml:space="preserve"><value>收起匯入面板</value></data>
   <data name="LocalSources_DropCaption" xml:space="preserve"><value>匯入到 {0}</value></data>
   <data name="LocalSources_ImportingTo" xml:space="preserve"><value>正在匯入到 {0}…</value></data>
   <data name="LocalSources_ImportSucceeded" xml:space="preserve"><value>已匯入 {0} 張卡片到 {1}。</value></data>
@@ -1499,10 +1543,28 @@
     <value>小丑牌</value>
   </data>
   <data name="Discovery_PokerHandEnd" xml:space="preserve">
-    <value>已發牌 · 13 張</value>
+    <value>已發牌 · {0} 張</value>
   </data>
   <data name="Discovery_PokerProgress" xml:space="preserve">
     <value>第 {0} 手 · 已抽 {1} / {2} 張</value>
+  </data>
+  <data name="Discovery_PokerProgressDeck" xml:space="preserve">
+    <value>第 {0} 手 · {1} / {2} 張 · 牌堆剩餘 {3:N0} 張</value>
+  </data>
+  <data name="Discovery_DealNextHand" xml:space="preserve">
+    <value>發下一輪手牌</value>
+  </data>
+  <data name="Discovery_DeckTooltip" xml:space="preserve">
+    <value>卡牌堆（剩餘 {0:N0} 張）— 點擊發下一輪手牌</value>
+  </data>
+  <data name="Discovery_DeckNewRound" xml:space="preserve">
+    <value>牌堆已抽完 · 開啟新一輪</value>
+  </data>
+  <data name="Discovery_DeckRemainingLabel" xml:space="preserve">
+    <value>牌堆剩餘 {0:N0} 張</value>
+  </data>
+  <data name="Discovery_PokerSubtitle" xml:space="preserve">
+    <value>將場景排在牌架上抽卡探索。懸停可拿起預覽，點選放大檢視詳情。</value>
   </data>
   <data name="Gallery_SortAscending.Text" xml:space="preserve">
     <value>遞增</value>
@@ -1577,10 +1639,31 @@
     <value>關閉群組時播放動畫</value>
   </data>
   <data name="SC_PokerHand.Description" xml:space="preserve">
-    <value>一次抽 13 張，不再無限捲動。偶爾會發到小丑牌，從最大的檔案中抽出。關閉後回到原本的隨機捲動</value>
+    <value>將隨機探索改以牌架發牌模式呈現，不再無限捲動，並偶爾從最大檔案中抽出小丑牌。可在「實驗功能」調整每輪張數</value>
   </data>
   <data name="SC_PokerHand.Header" xml:space="preserve">
     <value>隨機探索改為發一手牌</value>
+  </data>
+  <data name="SC_DiscoveryHandPreset.Header" xml:space="preserve">
+    <value>隨機探索每輪發牌張數</value>
+  </data>
+  <data name="SC_DiscoveryHandPreset.Description" xml:space="preserve">
+    <value>選擇隨機探索牌架模式中每一輪發出的卡牌數量（依不同卡牌遊戲手牌數設計）。</value>
+  </data>
+  <data name="Discovery_HandPreset_FiveCard.Content" xml:space="preserve">
+    <value>5 張 — 五張梭哈／撲克牌型</value>
+  </data>
+  <data name="Discovery_HandPreset_Uno.Content" xml:space="preserve">
+    <value>7 張 — UNO／萬智牌起手</value>
+  </data>
+  <data name="Discovery_HandPreset_Rummy.Content" xml:space="preserve">
+    <value>10 張 — 拉米手牌</value>
+  </data>
+  <data name="Discovery_HandPreset_PokerSuit.Content" xml:space="preserve">
+    <value>13 張 — 撲克牌 A–K／橋牌（預設）</value>
+  </data>
+  <data name="Discovery_HandPreset_Mahjong.Content" xml:space="preserve">
+    <value>16 張 — 台灣十六張麻將</value>
   </data>
   <data name="TagCloud_ArticleLink.Content" xml:space="preserve">
     <value>在 pixiv 百科查看</value>
@@ -1596,6 +1679,15 @@
   </data>
   <data name="TagCloud_EmptyTitle.Text" xml:space="preserve">
     <value>找不到任何標籤</value>
+  </data>
+  <data name="TagCloud_Search.PlaceholderText" xml:space="preserve">
+    <value>搜尋標籤...</value>
+  </data>
+  <data name="TagCloud_NoMatchesTitle" xml:space="preserve">
+    <value>找不到符合的標籤</value>
+  </data>
+  <data name="TagCloud_NoMatchesDescription" xml:space="preserve">
+    <value>請嘗試其他關鍵字，或清除搜尋框回到標籤雲。</value>
   </data>
   <data name="TagCloud_Kind_Characters" xml:space="preserve">
     <value>角色</value>

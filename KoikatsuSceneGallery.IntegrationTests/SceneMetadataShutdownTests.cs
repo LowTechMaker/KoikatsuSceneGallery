@@ -2,7 +2,7 @@ using System.Text.Json;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using Microsoft.UI.Dispatching;
-using SceneGallery.PluginCommon;
+using SceneGallery.PluginCore;
 
 namespace KoikatsuSceneGallery.IntegrationTests;
 

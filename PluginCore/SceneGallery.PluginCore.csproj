@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!--
+      Shared runtime for plugins (ADR-005). Installed once, separately from the
+      plugins, into Plugins\SceneGallery.PluginCore\ and loaded by the host into
+      the default AssemblyLoadContext before any plugin, so every plugin uses
+      the same copy. Plugins reference the package with ExcludeAssets=runtime
+      and declare the lowest version they need in plugin.json.
+
+      Its own dependencies (WebView2, the Windows SDK projection, ProtectedData)
+      are not shipped with it: they resolve to the host's copies in the default
+      context, so the references below exclude runtime assets too. Keep their
+      versions at or below the host's.
+    -->
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>SceneGallery.PluginCore</RootNamespace>
+    <PackageId>SceneGallery.PluginCore</PackageId>
+    <Version>1.0.0</Version>
+    <!--
+      The host reads the installed Core's version from AssemblyVersion without
+      loading it, and plugins require "major.minor". Bump the minor version here
+      together with Version whenever public API is added.
+    -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Authors>LowTechMaker</Authors>
+    <Description>Shared runtime for SceneGallery plugins: WebView2 pages, disposal deadlines, rate limiting, atomic persistence, legacy settings import.</Description>
+    <PackageTags>SceneGallery;plugins;core;runtime</PackageTags>
+    <RepositoryUrl>https://github.com/LowTechMaker/KoikatsuSceneGallery</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <!-- The host builds for x86, x64 and ARM64; restore must cover all three or a platform build fails with NETSDK1047. -->
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <WebView2EnableCsWinRTProjection>true</WebView2EnableCsWinRTProjection>
+    <WebView2EnableCsWinRTProjectionExcludeCoreRef>true</WebView2EnableCsWinRTProjectionExcludeCoreRef>
+    <WebView2NeverCopyLoaderDllToOutputDirectory>true</WebView2NeverCopyLoaderDllToOutputDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\PluginPackages.README.md" Pack="true" PackagePath="README.md" />
+    <InternalsVisibleTo Include="SceneGallery.PluginCore.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Same versions as KoikatsuSceneGallery.csproj; the host supplies the runtime assemblies.
+      WebView2's compile references come from its build targets, so build assets must stay.
+      The host (a WinAppSDK app) and the 1.x Fanbox/Patreon plugins compile against the
+      C#/WinRT projection (Microsoft.Web.WebView2.Core.Projection.dll); without WinAppSDK in
+      the graph the targets would pick the unrelated COM-interop Core.dll instead, so the
+      projection is selected explicitly and its native Core.dll is not copied.
+    -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" ExcludeAssets="runtime;native" PrivateAssets="all" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.9" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -1,10 +1,35 @@
+using System.Collections.Concurrent;
 using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace KoikatsuSceneGallery.Helpers;
 
 internal static class UiText
 {
-    private static readonly ResourceLoader Resources = new();
+    private static readonly object Gate = new();
+    private static readonly ConcurrentDictionary<string, string> Cache = new();
+    private static string _languageOverride = "";
+    private static string? _priFilePath;
+    private static ResourceManager? _manager;
+    private static ResourceContext? _context;
+    private static ResourceLoader? _fallbackLoader;
+    private static bool _initialized;
+
+    public static void ConfigureLanguage(string? languageTag)
+        => ConfigureLanguage(languageTag, priFilePath: null);
+
+    internal static void ConfigureLanguage(string? languageTag, string? priFilePath)
+    {
+        lock (Gate)
+        {
+            _languageOverride = languageTag?.Trim() ?? "";
+            _priFilePath = priFilePath;
+            _manager = null;
+            _context = null;
+            _fallbackLoader = null;
+            _initialized = false;
+            Cache.Clear();
+        }
+    }
 
     /// <summary>
     /// The localized string for <paramref name="key"/>, or the key itself when
@@ -19,11 +44,67 @@ internal static class UiText
     /// harmless. This also covers the case of a running build meeting resources
     /// that were replaced underneath it.
     /// </remarks>
-    public static string Get(string key)
+    public static string Get(string key) =>
+        Cache.GetOrAdd(key, Resolve);
+
+    private static string Resolve(string key)
     {
+        ResourceManager? manager;
+        ResourceContext? context;
+        ResourceLoader? fallbackLoader;
+        lock (Gate)
+        {
+            if (!_initialized)
+            {
+                try
+                {
+                    var createdManager = _priFilePath is { Length: > 0 }
+                        ? new ResourceManager(_priFilePath)
+                        : new ResourceManager();
+                    var createdContext = createdManager.CreateResourceContext();
+                    if (!string.IsNullOrEmpty(_languageOverride))
+                        createdContext.QualifierValues["Language"] = _languageOverride;
+
+                    _manager = createdManager;
+                    _context = createdContext;
+                }
+                catch (Exception)
+                {
+                    _manager = null;
+                    _context = null;
+                    try
+                    {
+                        _fallbackLoader = new ResourceLoader();
+                    }
+                    catch (Exception)
+                    {
+                        _fallbackLoader = null;
+                    }
+                }
+                finally
+                {
+                    _initialized = true;
+                }
+            }
+
+            manager = _manager;
+            context = _context;
+            fallbackLoader = _fallbackLoader;
+        }
+
         try
         {
-            var value = Resources.GetString(key.Replace('.', '/'));
+            var normalizedKey = key.Replace('.', '/');
+            string? value = null;
+            if (manager is not null && context is not null)
+            {
+                var mapKey = "Resources/" + normalizedKey;
+                value = manager.MainResourceMap.TryGetValue(mapKey, context)?.ValueAsString;
+            }
+
+            if (string.IsNullOrEmpty(value) && fallbackLoader is not null)
+                value = fallbackLoader.GetString(normalizedKey);
+
             return string.IsNullOrEmpty(value) ? key : value;
         }
         catch (Exception)
@@ -32,7 +113,7 @@ internal static class UiText
         }
     }
 
-    public static string Format(string key, params object[] args)
+    public static string Format(string key, params object?[] args)
     {
         var format = Get(key);
         try

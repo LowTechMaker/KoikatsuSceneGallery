@@ -24,7 +24,7 @@
 | 詳細頁重載定位 | Helpers/DetailNavigationHelper.RefreshAfterReload | 頁面保留排程、前景檢查、來源圖庫、返回與場景群組刷新；共用路徑查詢及同／新實例分支 |
 | 詳細頁清單導覽 | Helpers/DetailNavigationHelper | 四頁先詢問 ViewerChrome／BrowseContext；三個卡片頁再選群組或 CardsView，截圖頁用 CardsView。索引缺失與隨機策略不得與上下文導覽混同 |
 | 詳細頁隨機索引 | Helpers/DetailNavigationHelper.ChooseRandomIndex | IList 與 CardsView 共用多張避開目前索引的重抽；空集合、取項目與型別檢查留在原多載，ViewerChrome 算法不變 |
-| 快取持久化 | PluginCommon/DebouncedDiskPersistence.cs、AtomicFileWriter.cs | metadata 與 SceneCardCacheService 各自的 dictionary、序列化及失效規則 |
+| 快取持久化 | PluginCore/DebouncedDiskPersistence.cs、AtomicFileWriter.cs | metadata 與 SceneCardCacheService 各自的 dictionary、序列化及失效規則；主程式直接編譯這兩份來源，插件經 PluginCore 套件引用 |
 | 同步操作收尾 | Core/Helpers/OperationDrain.cs | 場景與 metadata 快取共用已接受操作追蹤；停止後的回傳／拒絕政策仍由服務決定 |
 | 首次快取載入 | Core/Helpers/CacheLoadGate.cs | 場景遇缺檔／null 可重試，metadata 嘗試後即終結；JSON 與例外記錄仍由服務處理 |
 | metadata 定期刷新 | Services/GalleryMetadataRefresh.cs | 場景條件式刷新；角色／服裝無條件刷新 |
@@ -77,7 +77,7 @@ SceneCardService 不讀建立時間，MediaCardService 不讀 PNG 尺寸。這�
    媒體圖庫也已沿用 PublishScannedBatch；第四十九階段在真實 WinUI 宿主直接驗證
    基底載入、批次發布等待、交錯取消、失敗收尾與重試。各圖庫完整載入仍待驗。
 3. **metadata 持久化可靠性**：第二十階段已讓 MetadataCacheService 沿用現有
-   PluginCommon/DebouncedDiskPersistence 與 AtomicFileWriter；主程式直接編譯這兩份
+   PluginCore/DebouncedDiskPersistence 與 AtomicFileWriter；主程式直接編譯這兩份
    internal 來源。離線整合測試涵蓋失敗保留 dirty、重試成功、失效移除，以及序列化
    期間變更保留下一輪儲存。快取 schema 未改；程序關閉時的 producer 收尾與最後
    flush 已於第二十二階段串接 AppWindow.Closing，透過 ShutdownCoordinator 共用

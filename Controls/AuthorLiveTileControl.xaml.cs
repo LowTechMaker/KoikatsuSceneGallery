@@ -17,6 +17,7 @@ public sealed partial class AuthorLiveTileControl : UserControl
 {
     private static readonly TimeSpan CycleInterval = AppTiming.LiveTileCycle;
     private static readonly TimeSpan AnimationDuration = Controls.CardMotion.AmbientDuration;
+    private const int MaxImageCacheEntries = 64;
 
     private DispatcherQueueTimer? _cycleTimer;
     private int _currentIndex;
@@ -24,6 +25,7 @@ public sealed partial class AuthorLiveTileControl : UserControl
     private IReadOnlyList<string> _thumbnailPaths = [];
     private AuthorDisplay? _boundAuthor;
     private readonly Dictionary<string, BitmapImage> _imageCache = [];
+    private readonly Queue<string> _imageCacheOrder = [];
     private CompositionEasingFunction? _easing;
     private Vector3KeyFrameAnimation? _inSlide;
     private ScalarKeyFrameAnimation? _inFade;
@@ -76,6 +78,7 @@ public sealed partial class AuthorLiveTileControl : UserControl
         SubscribeAuthorChanges();
 
         _imageCache.Clear();
+        _imageCacheOrder.Clear();
         var liveTilesEnabled = App.Services.GetRequiredService<SettingsViewModel>()?.AuthorLiveTilesEnabled == true;
         _thumbnailPaths = summary.ThumbnailPaths;
         var useLiveTile = liveTilesEnabled && _thumbnailPaths.Count > 0;
@@ -200,6 +203,7 @@ public sealed partial class AuthorLiveTileControl : UserControl
         UnsubscribeAuthorChanges();
         _boundAuthor = null;
         _imageCache.Clear();
+        _imageCacheOrder.Clear();
         _easing = null;
         _inSlide = null;
         _inFade = null;
@@ -313,10 +317,16 @@ public sealed partial class AuthorLiveTileControl : UserControl
     {
         if (_imageCache.TryGetValue(path, out var cached))
             return cached;
+        if (_imageCache.Count >= MaxImageCacheEntries)
+        {
+            while (_imageCache.Count >= MaxImageCacheEntries && _imageCacheOrder.TryDequeue(out var oldest))
+                _imageCache.Remove(oldest);
+        }
         // Tiles flex with the window, so decode for the widest one rather
         // than the old fixed 280.
         var img = new BitmapImage(new Uri(path)) { DecodePixelWidth = UiMetrics.ThumbnailDecodeWidth };
         _imageCache[path] = img;
+        _imageCacheOrder.Enqueue(path);
         return img;
     }
 }

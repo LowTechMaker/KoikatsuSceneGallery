@@ -29,11 +29,11 @@ public sealed class ImportService
 
     private (string Folder, bool UsesRatingFolders) GetProviderScope(string providerId)
     {
-        var provider = FindProvider(providerId);
-        if (provider is IImportDestinationProvider dest)
-            return (PathSanitizer.SanitizeRelativePath(dest.DestinationFolderName), dest.UsesRatingFolders);
-        var name = provider?.Name ?? providerId;
-        return (PathSanitizer.SanitizeRelativePath(name), true);
+        // Every artwork source declares its destination (SDK 2.0); an id with
+        // no installed source keeps the old fallback of its own name.
+        if (FindProvider(providerId) is { } provider)
+            return (PathSanitizer.SanitizeRelativePath(provider.Destination.FolderName), provider.Destination.UsesRatingFolders);
+        return (PathSanitizer.SanitizeRelativePath(providerId), true);
     }
 
     /// <summary>
@@ -58,9 +58,9 @@ public sealed class ImportService
     private static string FormatArtworkFolder(SettingsService.ConfigData config, string? title, string artworkId)
         => ImportDestinationPolicy.FormatArtworkFolder(GetPathOptions(config), title, artworkId);
 
-    private readonly IReadOnlyList<ICardImportProvider> _importProviders;
-    private readonly IReadOnlyList<IFolderAuthorProvider> _authorProviders;
-    private readonly IReverseImageSearchProvider? _reverseImageSearchProvider;
+    private readonly IReadOnlyList<IArtworkSource> _importProviders;
+    private readonly IReadOnlyList<IAuthorSource> _authorProviders;
+    private readonly IReverseImageSearch? _reverseImageSearch;
     private readonly Func<Task<SettingsService.ConfigData>> _loadConfig;
     private readonly IAppLogger _logger;
     private readonly ImportFileExecutor _fileExecutor;
@@ -71,26 +71,26 @@ public sealed class ImportService
     private readonly FeedHandoffManifest _feedHandoff = new();
 
     public ImportService(
-        IReadOnlyList<ICardImportProvider> importProviders,
-        IReadOnlyList<IFolderAuthorProvider> authorProviders,
-        IReverseImageSearchProvider? reverseImageSearchProvider,
+        IReadOnlyList<IArtworkSource> importProviders,
+        IReadOnlyList<IAuthorSource> authorProviders,
+        IReverseImageSearch? reverseImageSearch,
         SettingsService settingsService,
         IAppLogger logger)
-        : this(importProviders, authorProviders, reverseImageSearchProvider,
+        : this(importProviders, authorProviders, reverseImageSearch,
             settingsService.LoadConfigAsync, logger, new PostMetadataStore(), new LibraryFileCache())
     {
     }
 
     internal ImportService(
-        IReadOnlyList<ICardImportProvider> importProviders,
-        IReadOnlyList<IFolderAuthorProvider> authorProviders,
-        IReverseImageSearchProvider? reverseImageSearchProvider,
+        IReadOnlyList<IArtworkSource> importProviders,
+        IReadOnlyList<IAuthorSource> authorProviders,
+        IReverseImageSearch? reverseImageSearch,
         Func<Task<SettingsService.ConfigData>> loadConfig,
         IAppLogger logger, PostMetadataStore metadataStore, LibraryFileCache libraryFileCache)
     {
         _importProviders = importProviders;
         _authorProviders = authorProviders;
-        _reverseImageSearchProvider = reverseImageSearchProvider;
+        _reverseImageSearch = reverseImageSearch;
         _loadConfig = loadConfig;
         _postMetadataStore = metadataStore;
         _libraryFileCache = libraryFileCache;
@@ -131,12 +131,23 @@ public sealed class ImportService
         return true;
     }
 
-    private ICardImportProvider? FindProvider(string providerId)
+    private IArtworkSource? FindProvider(string providerId)
         => _importProviders.FirstOrDefault(p => p.ProviderId.Equals(providerId, StringComparison.OrdinalIgnoreCase));
 
-    private IFolderAuthorProvider? FindAuthorProvider(string providerId)
-        => _authorProviders.FirstOrDefault(p => p.ProviderId.Equals(providerId, StringComparison.OrdinalIgnoreCase))
-           ?? FindProvider(providerId) as IFolderAuthorProvider;
+    // Capabilities are registered separately in SDK 2.0, so there is no
+    // "the import provider is also an author provider" fallback any more.
+    private IAuthorSource? FindAuthorProvider(string providerId)
+        => _authorProviders.FirstOrDefault(p => p.ProviderId.Equals(providerId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Import treats Gone and Failed alike, as before: the card is imported
+    /// without online metadata. The difference matters to re-fetch, not here.
+    /// </summary>
+    private static async Task<ArtworkInfo?> FetchInfoAsync(IArtworkSource provider, ArtworkId artworkId, CancellationToken ct)
+    {
+        var result = await provider.FetchAsync(artworkId, new ArtworkFetchOptions(), ct).ConfigureAwait(false);
+        return result.Status == ArtworkFetchStatus.Found ? result.Info : null;
+    }
 
     public async Task ComputeFingerprintsAsync(IReadOnlyList<ImportItem> items, CancellationToken ct)
     {
@@ -193,6 +204,7 @@ public sealed class ImportService
         return new(_importProviders[0].ProviderId, trimmed);
     }
 
+    /// <summary>The artwork's metadata, or null when it is gone, could not be fetched, or no source handles it.</summary>
     public async Task<ArtworkInfo?> FetchArtworkInfoAsync(ArtworkId artworkId, CancellationToken ct)
     {
         var provider = FindProvider(artworkId.ProviderId);
@@ -200,7 +212,7 @@ public sealed class ImportService
 
         try
         {
-            return await provider.FetchArtworkInfoAsync(artworkId, ct).ConfigureAwait(false);
+            return await FetchInfoAsync(provider, artworkId, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -223,7 +235,7 @@ public sealed class ImportService
 
         try
         {
-            return await provider.GetAuthorInfoAsync(authorKey, forceRefresh, ct).ConfigureAwait(false);
+            return await provider.GetAuthorAsync(authorKey, forceRefresh, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -236,18 +248,19 @@ public sealed class ImportService
         }
     }
 
+    /// <summary>The installed reverse image search, or null. Its own settings (API key) stay with the plugin.</summary>
+    public IReverseImageSearch? ReverseImageSearch => _reverseImageSearch;
+
     public async Task<ReverseImageSearchResult?> SearchReverseImageAsync(
         string imagePath,
-        string apiKey,
         CancellationToken ct)
     {
-        if (_reverseImageSearchProvider is null)
+        if (_reverseImageSearch is null)
             return null;
 
         try
         {
-            return await _reverseImageSearchProvider.SearchImageAsync(
-                imagePath, apiKey, ct).ConfigureAwait(false);
+            return await _reverseImageSearch.SearchAsync(imagePath, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -342,7 +355,7 @@ public sealed class ImportService
             try
             {
                 info = provider is not null
-                    ? await provider.FetchArtworkInfoAsync(artworkId, ct).ConfigureAwait(false)
+                    ? await FetchInfoAsync(provider, artworkId, ct).ConfigureAwait(false)
                     : null;
             }
             catch (OperationCanceledException)
@@ -1087,7 +1100,7 @@ public sealed class ImportService
         return ArtworkDirectoryLookup.FindFirst(candidates, artworkId.ProviderId, artworkId.Id,
             name =>
             {
-                var parsed = provider.TryParseArtworkFolderName(name);
+                var parsed = provider.TryParseFolderName(name);
                 return parsed is null ? null : (parsed.ProviderId, parsed.Id);
             });
     }

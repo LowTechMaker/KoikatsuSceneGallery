@@ -19,7 +19,7 @@
       repo root). Keep their sources out of this project's default globs or
       they would be compiled twice.
     -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;PluginSdk\**;PluginCommon\**;PluginCommon.Secrets\**;PluginCommon.Tests\**;templates\**;eng\PackageValidation\**;eng\PluginLoadProbe\**;KoikatsuSceneGallery.Core\**;KoikatsuSceneGallery.Tests\**;KoikatsuSceneGallery.IntegrationTests\**;KoikatsuSceneGallery.Avalonia\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;PluginSdk\**;PluginCore\**;PluginCore.Tests\**;PluginCommon\**;PluginCommon.Secrets\**;PluginCommon.Tests\**;templates\**;eng\PackageValidation\**;eng\PluginLoadProbe\**;KoikatsuSceneGallery.Core\**;KoikatsuSceneGallery.Tests\**;KoikatsuSceneGallery.IntegrationTests\**;KoikatsuSceneGallery.Avalonia\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!-- Keep local debugging independent of a machine-wide Windows App Runtime installation. -->
@@ -75,6 +75,8 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
     <PackageReference Include="MessagePack" Version="3.1.12" />
+    <!-- Plugin secrets (PluginSettingsStore); also the copy PluginCore binds to at run time. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.9" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
@@ -108,9 +110,17 @@
     -->
     <PublishTrimmed>False</PublishTrimmed>
   </PropertyGroup>
+  <!--
+    The host compiles these Core sources into itself instead of referencing the
+    Core assembly: Core is installed separately and loaded at run time into the
+    default context (ADR-005), and a second copy shipped with the app would
+    shadow it. Same-named types in two different assemblies do not clash.
+  -->
   <ItemGroup>
-    <Compile Include="PluginCommon\AtomicFileWriter.cs" />
-    <Compile Include="PluginCommon\DebouncedDiskPersistence.cs" />
+    <Compile Include="PluginCore\AtomicFileWriter.cs" />
+    <Compile Include="PluginCore\DebouncedDiskPersistence.cs" />
+    <Compile Include="PluginCore\DpapiSecretProtector.cs" />
+    <Compile Include="PluginCore\DisposalDeadline.cs" />
   </ItemGroup>
 
   <!-- Debug builds also build the sibling plugin repos into bin\...\Plugins. -->

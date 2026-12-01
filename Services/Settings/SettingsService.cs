@@ -57,6 +57,34 @@ public class SettingsService
         }
     }
 
+    /// <summary>
+    /// Synchronously reads the saved <c>Language</c> preference before the UI
+    /// loads resources, returning an empty string if the config is missing,
+    /// corrupt, or omits the field.
+    /// </summary>
+    public string LoadLanguageSync()
+    {
+        if (!File.Exists(_configPath))
+            return "";
+
+        try
+        {
+            using var stream = new FileStream(
+                _configPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var doc = JsonDocument.Parse(stream);
+            var root = doc.RootElement;
+            return root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("Language", out var lang)
+                && lang.ValueKind == JsonValueKind.String
+                    ? lang.GetString()?.Trim() ?? ""
+                    : "";
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
     public async Task SaveConfigAsync(ConfigData config)
     {
         await _gate.WaitAsync();
@@ -163,6 +191,9 @@ public class SettingsService
         /// behaviour the page was built around.
         /// </summary>
         public bool PokerHandEnabled { get; set; }
+
+        /// <summary>Preferred hand size preset when Random Discovery runs in rack/hand mode.</summary>
+        public DiscoveryHandPreset DiscoveryHandPreset { get; set; } = DiscoveryHandPreset.PokerSuit;
 
         /// <summary>
         /// Records the origin page of every card dragged or copied out of the

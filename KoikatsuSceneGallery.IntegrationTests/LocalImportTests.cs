@@ -28,19 +28,14 @@ public sealed class LocalImportTests
     /// Stands in for an installed provider whose file-name pattern a privately
     /// shared card happens to match, and records every fetch attempt.
     /// </summary>
-    private sealed class CountingProvider :
-        ICardImportProvider, IImportDestinationProvider, IFolderAuthorProvider
+    private sealed class CountingProvider : IArtworkSource
     {
         public int FetchCount;
         public int FilenameParseCount;
 
-        public string Name => "Counting provider";
-        public string Version => "1.0";
         public string ProviderId => "counting";
-        public string DestinationFolderName => "Counting";
-        public bool UsesRatingFolders => true;
-
-        public void Initialize(IPluginHost host) { }
+        public ImportDestination Destination => new("Counting", UsesRatingFolders: true);
+        public bool CanRefresh => false;
 
         public ArtworkId? TryParseFilename(string fileName)
         {
@@ -48,25 +43,19 @@ public sealed class LocalImportTests
             return new ArtworkId(ProviderId, Path.GetFileNameWithoutExtension(fileName));
         }
 
-        public ArtworkId? TryParseArtworkFolderName(string folderName) => null;
+        public ArtworkId? TryParseFolderName(string folderName) => null;
 
         public string GetArtworkUrl(ArtworkId id) => "https://invalid.example/" + id.Id;
 
-        public Task<ArtworkInfo?> FetchArtworkInfoAsync(
-            ArtworkId id, CancellationToken ct, bool saveToLocalCache = true)
+        public ArtworkId? TryParseUrl(string url) => null;
+
+        public Task<ArtworkFetchResult> FetchAsync(ArtworkId id, ArtworkFetchOptions options, CancellationToken ct)
         {
             Interlocked.Increment(ref FetchCount);
-            return Task.FromResult<ArtworkInfo?>(new ArtworkInfo(
+            return Task.FromResult(ArtworkFetchResult.Found(new ArtworkInfo(
                 id, "Remote author", "42", "Title", null,
-                ContentRating.R18, [], DateTimeOffset.UtcNow, false));
+                ContentRating.R18, [], DateTimeOffset.UtcNow, false)));
         }
-
-        public ParsedAuthor? TryParseFolderName(string folderName) => null;
-
-        public string GetProfileUrl(AuthorKey key) => "https://invalid.example/author/" + key.Id;
-
-        public Task<AuthorInfo?> GetAuthorInfoAsync(AuthorKey key, bool forceRefresh, CancellationToken ct)
-            => Task.FromResult<AuthorInfo?>(null);
     }
 
     private sealed class Fixture : IDisposable
@@ -87,10 +76,12 @@ public sealed class LocalImportTests
             LocalProvider = new LocalSourceProvider(Registry);
 
             // Registration order mirrors the app: installed plugins first, the
-            // built-in local provider appended last.
+            // built-in local provider appended last. CountingProvider seeds an
+            // online match only (IArtworkSource); the local provider is the
+            // author source.
             Service = new ImportService(
                 [Remote, LocalProvider],
-                [Remote, LocalProvider],
+                [LocalProvider],
                 null,
                 () => Task.FromResult(Config),
                 Logger,
@@ -291,7 +282,7 @@ public sealed class LocalImportTests
         Assert.NotNull(parsed);
         Assert.Equal(LocalSourceId, parsed.Key.Id);
 
-        var info = await f.LocalProvider.GetAuthorInfoAsync(parsed.Key, false, CancellationToken.None);
+        var info = await f.LocalProvider.GetAuthorAsync(parsed.Key, false, CancellationToken.None);
         Assert.Equal(LocalSourceName, info?.Name);
         Assert.Equal("", info?.ProfileUrl);
     }

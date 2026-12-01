@@ -12,10 +12,10 @@ internal sealed class PostLinkLookup
 {
     private static readonly TimeSpan PerLinkTimeout = AppTiming.PostLinkTimeout;
 
-    private readonly IReadOnlyList<IPostLinkInspector> _inspectors;
+    private readonly IReadOnlyList<ILinkInspector> _inspectors;
     private readonly IAppLogger _logger;
 
-    internal PostLinkLookup(IReadOnlyList<IPostLinkInspector> inspectors, IAppLogger logger)
+    internal PostLinkLookup(IReadOnlyList<ILinkInspector> inspectors, IAppLogger logger)
     {
         _inspectors = inspectors;
         _logger = logger;
@@ -39,7 +39,7 @@ internal sealed class PostLinkLookup
         return results.OfType<PostLinkInfo>().ToList();
     }
 
-    private bool SafeCanInspect(IPostLinkInspector inspector, string url)
+    private bool SafeCanInspect(ILinkInspector inspector, string url)
     {
         try { return inspector.CanInspect(url); }
         catch (Exception ex)
@@ -49,7 +49,7 @@ internal sealed class PostLinkLookup
         }
     }
 
-    private async Task<PostLinkInfo?> InspectOneAsync(IPostLinkInspector inspector, string url, CancellationToken ct)
+    private async Task<PostLinkInfo?> InspectOneAsync(ILinkInspector inspector, string url, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(PerLinkTimeout);

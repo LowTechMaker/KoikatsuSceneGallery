@@ -329,6 +329,406 @@ internal static class CardMotion
 
     /// <summary>The pause between two cards of a dealt hand.</summary>
     public static readonly TimeSpan DealStagger = TimeSpan.FromMilliseconds(35);
+    public static readonly TimeSpan DealStaggerBudget = TimeSpan.FromMilliseconds(320);
+    public static readonly TimeSpan CollectDuration = TimeSpan.FromMilliseconds(220);
+    public static readonly TimeSpan CollectStaggerBudget = TimeSpan.FromMilliseconds(110);
+    public static readonly TimeSpan DrawOutDuration = TimeSpan.FromMilliseconds(140);
+    public static readonly TimeSpan DeckPulseDuration = TimeSpan.FromMilliseconds(150);
+
+    public static TimeSpan StaggerStep(int count, TimeSpan preferred, TimeSpan budget)
+        => count <= 1
+            ? TimeSpan.Zero
+            : TimeSpan.FromTicks(Math.Min(preferred.Ticks, budget.Ticks / (count - 1)));
+
+    public static void ApplyRestPose(UIElement visualElement, float restAngle, float opacity = 1f)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(visualElement, true);
+        var visual = ElementCompositionPreview.GetElementVisual(visualElement);
+        visual.StopAnimation("Translation");
+        visual.StopAnimation("Scale");
+        visual.StopAnimation("RotationAngleInDegrees");
+        visual.StopAnimation("Opacity");
+        visual.Properties.InsertVector3("Translation", Vector3.Zero);
+        visual.Scale = Vector3.One;
+        visual.RotationAngleInDegrees = restAngle;
+        visual.Opacity = opacity;
+    }
+
+    /// <summary>
+    /// Places a card smoothly down into its rack slot from slightly above.
+    /// </summary>
+    public static void DealIntoRack(UIElement visualElement, float dropY, float targetAngle, TimeSpan delay)
+    {
+        if (!AnimationsEnabled)
+        {
+            ApplyRestPose(visualElement, targetAngle);
+            return;
+        }
+        ElementCompositionPreview.SetIsTranslationEnabled(visualElement, true);
+        var visual = ElementCompositionPreview.GetElementVisual(visualElement);
+        var compositor = visual.Compositor;
+        var ease = Decelerate(compositor);
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0, 0f);
+        fade.InsertKeyFrame(1, 1f, ease);
+        fade.Duration = FlyDuration;
+        fade.DelayTime = delay;
+        fade.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        var move = compositor.CreateVector3KeyFrameAnimation();
+        move.InsertKeyFrame(0, new Vector3(0, -dropY, 0));
+        move.InsertKeyFrame(1, Vector3.Zero, ease);
+        move.Duration = FlyDuration;
+        move.DelayTime = delay;
+        move.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0, new Vector3(1.05f, 1.05f, 1f));
+        scale.InsertKeyFrame(1, Vector3.One, ease);
+        scale.Duration = FlyDuration;
+        scale.DelayTime = delay;
+        scale.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        var rotate = compositor.CreateScalarKeyFrameAnimation();
+        rotate.InsertKeyFrame(0, targetAngle * 0.4f);
+        rotate.InsertKeyFrame(1, targetAngle, ease);
+        rotate.Duration = FlyDuration;
+        rotate.DelayTime = delay;
+        rotate.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        visual.StartAnimation("Opacity", fade);
+        visual.StartAnimation("Translation", move);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("RotationAngleInDegrees", rotate);
+    }
+
+    /// <summary>
+    /// Deals a card visibly out of the bottom deck with a subtle upward arc into its rack slot.
+    /// </summary>
+    public static void DealFromDeck(
+        UIElement visualElement,
+        Vector3 deckDelta,
+        float startScale,
+        float targetAngle,
+        TimeSpan delay)
+    {
+        if (!AnimationsEnabled)
+        {
+            ApplyRestPose(visualElement, targetAngle);
+            return;
+        }
+        ElementCompositionPreview.SetIsTranslationEnabled(visualElement, true);
+        var visual = ElementCompositionPreview.GetElementVisual(visualElement);
+        var compositor = visual.Compositor;
+        var ease = Decelerate(compositor);
+        var duration = TimeSpan.FromMilliseconds(320);
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0, 0f);
+        fade.InsertKeyFrame(0.25f, 1f, ease);
+        fade.InsertKeyFrame(1, 1f);
+        fade.Duration = duration;
+        fade.DelayTime = delay;
+        fade.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        var mid = new Vector3(deckDelta.X * 0.35f, Math.Min(deckDelta.Y * 0.25f, -26f), 0);
+        var move = compositor.CreateVector3KeyFrameAnimation();
+        move.InsertKeyFrame(0, deckDelta);
+        move.InsertKeyFrame(0.55f, mid, ease);
+        move.InsertKeyFrame(1, Vector3.Zero, ease);
+        move.Duration = duration;
+        move.DelayTime = delay;
+        move.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0, new Vector3(startScale, startScale, 1f));
+        scale.InsertKeyFrame(1, Vector3.One, ease);
+        scale.Duration = duration;
+        scale.DelayTime = delay;
+        scale.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        var rotate = compositor.CreateScalarKeyFrameAnimation();
+        rotate.InsertKeyFrame(0, 0f);
+        rotate.InsertKeyFrame(1, targetAngle, ease);
+        rotate.Duration = duration;
+        rotate.DelayTime = delay;
+        rotate.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+        visual.StartAnimation("Opacity", fade);
+        visual.StartAnimation("Translation", move);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("RotationAngleInDegrees", rotate);
+    }
+
+    /// <summary>
+    /// Collects all cards currently on the rack downward into the bottom deck before reshuffling.
+    /// </summary>
+    public static void CollectToDeck(
+        IReadOnlyList<(UIElement Visual, Vector3 DeckDelta, float EndScale)> items,
+        Action onCompleted)
+    {
+        if (!AnimationsEnabled || items.Count == 0)
+        {
+            onCompleted();
+            return;
+        }
+        var compositor = ElementCompositionPreview.GetElementVisual(items[0].Visual).Compositor;
+        var ease = Ease(compositor);
+        var step = StaggerStep(items.Count, TimeSpan.FromMilliseconds(16), CollectStaggerBudget);
+        var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var (element, deckDelta, endScale) = items[i];
+            ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+            var visual = ElementCompositionPreview.GetElementVisual(element);
+            var delay = step * i;
+
+            var move = compositor.CreateVector3KeyFrameAnimation();
+            move.InsertKeyFrame(1, deckDelta, ease);
+            move.Duration = CollectDuration;
+            move.DelayTime = delay;
+
+            var scale = compositor.CreateVector3KeyFrameAnimation();
+            scale.InsertKeyFrame(1, new Vector3(endScale, endScale, 1f), ease);
+            scale.Duration = CollectDuration;
+            scale.DelayTime = delay;
+
+            var rotate = compositor.CreateScalarKeyFrameAnimation();
+            rotate.InsertKeyFrame(1, 0f, ease);
+            rotate.Duration = CollectDuration;
+            rotate.DelayTime = delay;
+
+            var fade = compositor.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0.85f, 0.9f);
+            fade.InsertKeyFrame(1, 0f, ease);
+            fade.Duration = CollectDuration;
+            fade.DelayTime = delay;
+
+            visual.StartAnimation("Translation", move);
+            visual.StartAnimation("Scale", scale);
+            visual.StartAnimation("RotationAngleInDegrees", rotate);
+            visual.StartAnimation("Opacity", fade);
+        }
+
+        batch.End();
+        batch.Completed += (_, _) => onCompleted();
+    }
+
+    /// <summary>
+    /// Briskly sweeps the current hand down off the rack before dealing the next hand from the deck.
+    /// </summary>
+    public static void SweepOffRack(IReadOnlyList<UIElement> visuals, float dropY, Action onCompleted)
+    {
+        if (!AnimationsEnabled || visuals.Count == 0)
+        {
+            onCompleted();
+            return;
+        }
+        var compositor = ElementCompositionPreview.GetElementVisual(visuals[0]).Compositor;
+        var ease = Ease(compositor);
+        var duration = CrossfadeDuration;
+        var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+        foreach (var element in visuals)
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+            var visual = ElementCompositionPreview.GetElementVisual(element);
+
+            var move = compositor.CreateVector3KeyFrameAnimation();
+            move.InsertKeyFrame(1, new Vector3(0, dropY * 0.45f, 0), ease);
+            move.Duration = duration;
+
+            var scale = compositor.CreateVector3KeyFrameAnimation();
+            scale.InsertKeyFrame(1, new Vector3(0.94f, 0.94f, 1f), ease);
+            scale.Duration = duration;
+
+            var fade = compositor.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(1, 0f, ease);
+            fade.Duration = duration;
+
+            visual.StartAnimation("Translation", move);
+            visual.StartAnimation("Scale", scale);
+            visual.StartAnimation("Opacity", fade);
+        }
+
+        batch.End();
+        batch.Completed += (_, _) => onCompleted();
+    }
+
+    /// <summary>
+    /// Lifts a card smoothly under the pointer/focus, straightens its fan angle, and enlarges it.
+    /// </summary>
+    public static void HoverCard(
+        UIElement visualElement,
+        bool lifted,
+        float riseY,
+        float scaleFactor,
+        float restAngle,
+        Action? onSettled = null)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(visualElement, true);
+        var visual = ElementCompositionPreview.GetElementVisual(visualElement);
+        var targetMove = lifted ? new Vector3(0, -riseY, 0) : Vector3.Zero;
+        var targetScale = lifted ? new Vector3(scaleFactor, scaleFactor, 1f) : Vector3.One;
+        var targetAngle = lifted ? 0f : restAngle;
+
+        if (!AnimationsEnabled)
+        {
+            visual.StopAnimation("Translation");
+            visual.StopAnimation("Scale");
+            visual.StopAnimation("RotationAngleInDegrees");
+            visual.Properties.InsertVector3("Translation", targetMove);
+            visual.Scale = targetScale;
+            visual.RotationAngleInDegrees = targetAngle;
+            if (!lifted)
+                onSettled?.Invoke();
+            return;
+        }
+
+        var compositor = visual.Compositor;
+        var ease = lifted ? Decelerate(compositor) : Ease(compositor);
+        var duration = lifted ? ReturnDuration : FlyDuration;
+
+        var move = compositor.CreateVector3KeyFrameAnimation();
+        move.InsertKeyFrame(1, targetMove, ease);
+        move.Duration = duration;
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(1, targetScale, ease);
+        scale.Duration = duration;
+
+        var rotate = compositor.CreateScalarKeyFrameAnimation();
+        rotate.InsertKeyFrame(1, targetAngle, ease);
+        rotate.Duration = duration;
+
+        if (!lifted && onSettled is not null)
+        {
+            var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+            visual.StartAnimation("Translation", move);
+            visual.StartAnimation("Scale", scale);
+            visual.StartAnimation("RotationAngleInDegrees", rotate);
+            batch.End();
+            batch.Completed += (_, _) => onSettled();
+        }
+        else
+        {
+            visual.StartAnimation("Translation", move);
+            visual.StartAnimation("Scale", scale);
+            visual.StartAnimation("RotationAngleInDegrees", rotate);
+        }
+    }
+
+    /// <summary>
+    /// Plays a quick draw-out beat upward before handing off to the detail zoom flight.
+    /// </summary>
+    public static void DrawOutCard(UIElement visualElement, float riseY, float scaleFactor, Action onCompleted)
+    {
+        if (!AnimationsEnabled)
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(visualElement, true);
+            var v = ElementCompositionPreview.GetElementVisual(visualElement);
+            v.StopAnimation("Translation");
+            v.StopAnimation("Scale");
+            v.StopAnimation("RotationAngleInDegrees");
+            v.Properties.InsertVector3("Translation", new Vector3(0, -riseY, 0));
+            v.Scale = new Vector3(scaleFactor, scaleFactor, 1f);
+            v.RotationAngleInDegrees = 0f;
+            onCompleted();
+            return;
+        }
+
+        ElementCompositionPreview.SetIsTranslationEnabled(visualElement, true);
+        var visual = ElementCompositionPreview.GetElementVisual(visualElement);
+        var compositor = visual.Compositor;
+        var ease = Decelerate(compositor);
+        var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+        var move = compositor.CreateVector3KeyFrameAnimation();
+        move.InsertKeyFrame(1, new Vector3(0, -riseY, 0), ease);
+        move.Duration = DrawOutDuration;
+
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(1, new Vector3(scaleFactor, scaleFactor, 1f), ease);
+        scale.Duration = DrawOutDuration;
+
+        var rotate = compositor.CreateScalarKeyFrameAnimation();
+        rotate.InsertKeyFrame(1, 0f, ease);
+        rotate.Duration = DrawOutDuration;
+
+        visual.StartAnimation("Translation", move);
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("RotationAngleInDegrees", rotate);
+        batch.End();
+        batch.Completed += (_, _) => onCompleted();
+    }
+
+    /// <summary>
+    /// Animates the bottom draw deck: a brief recoil tap when dealing next hand,
+    /// or a two-card riffle pulse when reshuffling.
+    /// </summary>
+    public static void PulseDeck(
+        UIElement topCard,
+        UIElement? secondCard,
+        bool shuffleRiffle,
+        Action? onCompleted = null)
+    {
+        if (!AnimationsEnabled)
+        {
+            onCompleted?.Invoke();
+            return;
+        }
+
+        ElementCompositionPreview.SetIsTranslationEnabled(topCard, true);
+        var topVisual = ElementCompositionPreview.GetElementVisual(topCard);
+        var compositor = topVisual.Compositor;
+        var ease = Decelerate(compositor);
+        var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+        if (shuffleRiffle)
+        {
+            var topMove = compositor.CreateVector3KeyFrameAnimation();
+            topMove.InsertKeyFrame(0, Vector3.Zero);
+            topMove.InsertKeyFrame(0.45f, new Vector3(-14f, -3f, 0), ease);
+            topMove.InsertKeyFrame(1, Vector3.Zero, ease);
+            topMove.Duration = DeckPulseDuration;
+            topVisual.StartAnimation("Translation", topMove);
+
+            if (secondCard is not null)
+            {
+                ElementCompositionPreview.SetIsTranslationEnabled(secondCard, true);
+                var secondVisual = ElementCompositionPreview.GetElementVisual(secondCard);
+                var secondMove = compositor.CreateVector3KeyFrameAnimation();
+                secondMove.InsertKeyFrame(0, Vector3.Zero);
+                secondMove.InsertKeyFrame(0.45f, new Vector3(14f, 0f, 0), ease);
+                secondMove.InsertKeyFrame(1, Vector3.Zero, ease);
+                secondMove.Duration = DeckPulseDuration;
+                secondVisual.StartAnimation("Translation", secondMove);
+            }
+        }
+        else
+        {
+            var topMove = compositor.CreateVector3KeyFrameAnimation();
+            topMove.InsertKeyFrame(0, Vector3.Zero);
+            topMove.InsertKeyFrame(0.45f, new Vector3(0, 4f, 0), ease);
+            topMove.InsertKeyFrame(1, Vector3.Zero, ease);
+            topMove.Duration = TimeSpan.FromMilliseconds(130);
+
+            var topScale = compositor.CreateVector3KeyFrameAnimation();
+            topScale.InsertKeyFrame(0, Vector3.One);
+            topScale.InsertKeyFrame(0.45f, new Vector3(0.97f, 0.97f, 1f), ease);
+            topScale.InsertKeyFrame(1, Vector3.One, ease);
+            topScale.Duration = TimeSpan.FromMilliseconds(130);
+
+            topVisual.StartAnimation("Translation", topMove);
+            topVisual.StartAnimation("Scale", topScale);
+        }
+
+        batch.End();
+        if (onCompleted is not null)
+            batch.Completed += (_, _) => onCompleted();
+    }
 
     /// <summary>
     /// A card drawn up out of the holder under the pointer (<paramref name="up"/>

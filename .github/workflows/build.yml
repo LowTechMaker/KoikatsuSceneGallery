@@ -23,7 +23,7 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - name: Test shared plugin lifecycle
-        run: dotnet test PluginCommon.Tests/SceneGallery.PluginCommon.Tests.csproj -c Release --logger trx --results-directory artifacts/test-results/plugin-common
+        run: dotnet test PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release --logger trx --results-directory artifacts/test-results/plugin-core
       - name: Validate source packages in a fresh cache
         shell: pwsh
         run: ./scripts/Test-PluginPackages.ps1

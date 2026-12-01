@@ -6,9 +6,24 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);SceneGallery.Plugin.Example.Tests\**</DefaultItemExcludes>
+
+    <!--
+      The SDK's build targets turn these into plugin.json next to the DLL, which
+      is how the app lists the plugin without loading it. SceneGalleryPluginId
+      is required and must be lowercase-kebab; the id keys the plugin's data
+      folder, so it must never change.
+    -->
+    <SceneGalleryPluginId>example</SceneGalleryPluginId>
+    <SceneGalleryPluginName>Example</SceneGalleryPluginName>
+    <SceneGalleryPluginEntryType>SceneGallery.Plugin.Example.ExamplePlugin</SceneGalleryPluginEntryType>
+    <SceneGalleryPluginDescription>Sample plugin: one author source backed by fake data.</SceneGalleryPluginDescription>
+    <!-- Optional: an update source reads it; the app only shows the address. -->
+    <SceneGalleryPluginUpdateUrl></SceneGalleryPluginUpdateUrl>
+    <!-- Optional, when the plugin needs the shared Core: 1.0 means "1.0 or later, same major version". -->
+    <SceneGalleryPluginRequiresCore></SceneGalleryPluginRequiresCore>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SceneGallery.PluginSdk" Version="1.3.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="SceneGallery.PluginSdk" Version="2.1.0" ExcludeAssets="runtime" PrivateAssets="all" />
     <InternalsVisibleTo Include="SceneGallery.Plugin.Example.Tests" />
   </ItemGroup>
 </Project>

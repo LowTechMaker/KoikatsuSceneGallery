@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
+using KoikatsuSceneGallery.Services.Plugins;
 using Microsoft.UI.Dispatching;
 using SceneGallery.PluginSdk;
 
@@ -28,7 +29,7 @@ public sealed record AuthorSummary(
 public sealed record AuthorProviderInfo(string ProviderId, string DisplayName);
 
 /// <summary>
-/// Bridges loaded <see cref="IFolderAuthorProvider"/> plugins and the
+/// Bridges loaded <see cref="IAuthorSource"/> plugins and the
 /// galleries: resolves each card's folder chain to an author, assigns the
 /// shared <see cref="AuthorDisplay"/> to cards as they enter the collections,
 /// and kicks off (plugin-rate-limited) profile fetches. When no plugin is
@@ -37,14 +38,16 @@ public sealed record AuthorProviderInfo(string ProviderId, string DisplayName);
 /// All state is touched on the UI thread only: cards are added/removed inside
 /// dispatcher work items, and fetch completions are marshalled back here.
 /// </summary>
-public sealed class AuthorInfoService
+public sealed class AuthorInfoService : IDisposable
 {
-    private readonly IReadOnlyList<IFolderAuthorProvider> _providers;
+    private readonly PluginService? _pluginService;
+    private IReadOnlyList<IAuthorSource> _providers = [];
+    private IReadOnlyDictionary<string, string> _destinationFolders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherQueue _dispatcher;
     private readonly IAppLogger _logger;
 
     // Folder-chain resolution memoized per directory; cleared when the
-    // configured roots change (which also reloads the galleries).
+    // configured roots or active providers change.
     private readonly Dictionary<string, AuthorDisplay?> _directoryCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<AuthorKey, AuthorDisplay> _displays = [];
     private readonly Dictionary<AuthorCardKind, Dictionary<AuthorDisplay, int>> _counts = new()
@@ -61,30 +64,88 @@ public sealed class AuthorInfoService
     };
     private List<string> _roots = [];
     private bool _isRebuilding;
+    private bool _disposed;
 
     /// <summary>Fired (on the UI thread) whenever author assignments or counts change.</summary>
     public event Action? AuthorsChanged;
 
-    public AuthorInfoService(IReadOnlyList<IFolderAuthorProvider> providers, DispatcherQueue dispatcher, IAppLogger logger)
+    /// <summary>Fired (on the UI thread) whenever the active author provider list or destination-folder scopes change.</summary>
+    public event Action? ProvidersChanged;
+
+    public static IReadOnlyDictionary<string, string> BuildDestinationFolders(IEnumerable<IArtworkSource> artworkSources)
+        => artworkSources
+            .GroupBy(source => source.ProviderId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().Destination.FolderName, StringComparer.OrdinalIgnoreCase);
+
+    /// <param name="destinationFolders">
+    /// Library folder each platform imports into, keyed by provider id. It lives on the
+    /// platform's <see cref="IArtworkSource"/>, so the host passes it in rather than making
+    /// an author source answer for it. Missing ids simply match no folder.
+    /// </param>
+    public AuthorInfoService(
+        IReadOnlyList<IAuthorSource> providers,
+        DispatcherQueue dispatcher,
+        IAppLogger logger,
+        IReadOnlyDictionary<string, string>? destinationFolders = null)
     {
-        _providers = providers
-            .GroupBy(p => p.ProviderId, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .ToList();
-        ProviderInfos = _providers
-            .Select(p => new AuthorProviderInfo(p.ProviderId, GetDisplayName(p)))
-            .ToList();
         _dispatcher = dispatcher;
         _logger = logger;
+        ApplyProviderSnapshot(providers, destinationFolders);
+    }
+
+    public AuthorInfoService(
+        PluginService pluginService,
+        DispatcherQueue dispatcher,
+        IAppLogger logger)
+        : this(
+            pluginService.Capabilities.All<IAuthorSource>(),
+            dispatcher,
+            logger,
+            BuildDestinationFolders(pluginService.Capabilities.All<IArtworkSource>()))
+    {
+        _pluginService = pluginService;
+        _pluginService.PluginsChanged += OnPluginsChanged;
+        _pluginService.Capabilities.Changed += OnPluginsChanged;
     }
 
     public bool IsAvailable => _providers.Count > 0;
 
-    public IReadOnlyList<AuthorProviderInfo> ProviderInfos { get; }
+    public IReadOnlyList<AuthorProviderInfo> ProviderInfos { get; private set; } = [];
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_pluginService is not null)
+        {
+            _pluginService.PluginsChanged -= OnPluginsChanged;
+            _pluginService.Capabilities.Changed -= OnPluginsChanged;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the active author providers and destination-folder scopes on the UI thread,
+    /// returning false when the snapshot is identical so unrelated plugin metadata updates no-op.
+    /// </summary>
+    public bool UpdateProviders(
+        IReadOnlyList<IAuthorSource> providers,
+        IReadOnlyDictionary<string, string>? destinationFolders = null)
+    {
+        var (nextProviders, nextDestinations) = NormalizeProviders(providers, destinationFolders);
+        if (ProvidersEqual(nextProviders, nextDestinations))
+            return false;
+
+        ApplyNormalizedSnapshot(nextProviders, nextDestinations);
+        _directoryCache.Clear();
+        PruneRemovedProviderDisplays();
+
+        ProvidersChanged?.Invoke();
+        AuthorsChanged?.Invoke();
+        return true;
+    }
 
     public void UpdateRoots(IEnumerable<string> roots)
     {
-        if (_providers.Count == 0) return;
         _roots = roots
             .Where(r => !string.IsNullOrWhiteSpace(r))
             .Select(r => r.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
@@ -102,8 +163,6 @@ public sealed class AuthorInfoService
     public void Attach<TCard>(ObservableCollection<TCard> cards, AuthorCardKind kind)
         where TCard : class, IAuthorOwner
     {
-        if (_providers.Count == 0) return;
-
         cards.CollectionChanged += (_, e) =>
         {
             switch (e.Action)
@@ -153,8 +212,6 @@ public sealed class AuthorInfoService
         IEnumerable<CharacterCard> characters,
         IEnumerable<CoordinateCard> coordinates)
     {
-        if (_providers.Count == 0) return;
-
         _isRebuilding = true;
         try
         {
@@ -165,22 +222,23 @@ public sealed class AuthorInfoService
             foreach (var updatedTimes in _updatedTimes.Values)
                 updatedTimes.Clear();
 
+            var hasProviders = _providers.Count > 0;
             foreach (var card in scenes)
             {
                 card.Author = null;
-                AssignAuthor(card, AuthorCardKind.Scene);
+                if (hasProviders) AssignAuthor(card, AuthorCardKind.Scene);
             }
 
             foreach (var card in characters)
             {
                 card.Author = null;
-                AssignAuthor(card, AuthorCardKind.Character);
+                if (hasProviders) AssignAuthor(card, AuthorCardKind.Character);
             }
 
             foreach (var card in coordinates)
             {
                 card.Author = null;
-                AssignAuthor(card, AuthorCardKind.Coordinate);
+                if (hasProviders) AssignAuthor(card, AuthorCardKind.Coordinate);
             }
         }
         finally
@@ -196,13 +254,15 @@ public sealed class AuthorInfoService
     {
         var provider = FindProvider(key.ProviderId);
         if (provider is null) return;
-        var info = await provider.GetAuthorInfoAsync(key, forceRefresh: true, ct);
+        var info = await provider.GetAuthorAsync(key, forceRefresh: true, ct);
         if (info is not null)
             ApplyInfo(info);
     }
 
     private void AssignAuthor(IAuthorOwner card, AuthorCardKind kind)
     {
+        if (_providers.Count == 0) return;
+
         var directory = Path.GetDirectoryName(card.FilePath);
         if (directory is null) return;
 
@@ -318,7 +378,15 @@ public sealed class AuthorInfoService
             if (result is null)
             {
                 var folderName = Path.GetFileName(directory);
-                foreach (var provider in GetCandidateProviders(directory))
+                // A local source folder keeps its identity in the name
+                // ("Name (local-abc234)"), and only the local provider knows
+                // that shape. Remote providers match looser patterns — Fanbox
+                // accepts any alphanumeric id inside parentheses — so for a
+                // folder outside every provider scope they would claim it and
+                // the author would show up as a platform author while the
+                // local tab stayed empty. Local claims settle first.
+                foreach (var provider in GetCandidateProviders(directory)
+                             .OrderBy(p => !LocalSourceIdentity.IsLocal(p.ProviderId)))
                 {
                     var parsed = provider.TryParseFolderName(folderName);
                     if (parsed is null) continue;
@@ -363,7 +431,7 @@ public sealed class AuthorInfoService
         return display;
     }
 
-    private AuthorDisplay GetOrCreateDisplay(IFolderAuthorProvider provider, ParsedAuthor parsed)
+    private AuthorDisplay GetOrCreateDisplay(IAuthorSource provider, ParsedAuthor parsed)
     {
         if (_displays.TryGetValue(parsed.Key, out var existing))
             return existing;
@@ -385,7 +453,7 @@ public sealed class AuthorInfoService
             var provider = FindProvider(key.ProviderId);
             if (provider is null) return;
 
-            var info = await provider.GetAuthorInfoAsync(key, forceRefresh: false, CancellationToken.None);
+            var info = await provider.GetAuthorAsync(key, forceRefresh: false, CancellationToken.None);
             if (info is not null)
                 ApplyInfo(info);
         }
@@ -398,13 +466,120 @@ public sealed class AuthorInfoService
 
     private void ApplyInfo(AuthorInfo info)
     {
-        _dispatcher.TryEnqueue(() =>
+        void Apply()
         {
             if (!_displays.TryGetValue(info.Key, out var display)) return;
             display.Name = info.Name;
             display.AvatarPath = info.AvatarFilePath;
             NotifyAuthorsChanged();
-        });
+        }
+
+        if (_dispatcher is null || _dispatcher.HasThreadAccess)
+            Apply();
+        else
+            _dispatcher.TryEnqueue(Apply);
+    }
+
+    private void OnPluginsChanged()
+    {
+        if (_disposed || _pluginService is null) return;
+
+        void Apply()
+        {
+            if (_disposed || _pluginService is null) return;
+            var capabilities = _pluginService.Capabilities;
+            UpdateProviders(
+                capabilities.All<IAuthorSource>(),
+                BuildDestinationFolders(capabilities.All<IArtworkSource>()));
+        }
+
+        if (_dispatcher is null || _dispatcher.HasThreadAccess)
+            Apply();
+        else
+            _dispatcher.TryEnqueue(Apply);
+    }
+
+    private void ApplyProviderSnapshot(
+        IReadOnlyList<IAuthorSource> providers,
+        IReadOnlyDictionary<string, string>? destinationFolders)
+    {
+        var (nextProviders, nextDestinations) = NormalizeProviders(providers, destinationFolders);
+        ApplyNormalizedSnapshot(nextProviders, nextDestinations);
+    }
+
+    private static (IReadOnlyList<IAuthorSource> Providers, IReadOnlyDictionary<string, string> Destinations) NormalizeProviders(
+        IReadOnlyList<IAuthorSource> providers,
+        IReadOnlyDictionary<string, string>? destinationFolders)
+    {
+        var nextProviders = providers
+            .GroupBy(p => p.ProviderId, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+        var nextDestinations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (destinationFolders is not null)
+        {
+            foreach (var (key, value) in destinationFolders)
+                nextDestinations.TryAdd(key, value);
+        }
+        return (nextProviders, nextDestinations);
+    }
+
+    private bool ProvidersEqual(
+        IReadOnlyList<IAuthorSource> nextProviders,
+        IReadOnlyDictionary<string, string> nextDestinations)
+    {
+        if (_providers.Count != nextProviders.Count)
+            return false;
+
+        for (var i = 0; i < _providers.Count; i++)
+        {
+            var current = _providers[i];
+            var next = nextProviders[i];
+            if (!ReferenceEquals(current, next))
+                return false;
+
+            var currentFolder = _destinationFolders.GetValueOrDefault(current.ProviderId) ?? "";
+            var nextFolder = nextDestinations.GetValueOrDefault(next.ProviderId) ?? "";
+            if (!string.Equals(currentFolder, nextFolder, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return true;
+    }
+
+    private void ApplyNormalizedSnapshot(
+        IReadOnlyList<IAuthorSource> nextProviders,
+        IReadOnlyDictionary<string, string> nextDestinations)
+    {
+        _providers = nextProviders;
+        _destinationFolders = nextDestinations;
+        ProviderInfos = _providers
+            .Select(p => new AuthorProviderInfo(p.ProviderId, GetDisplayName(p)))
+            .ToList();
+    }
+
+    private void PruneRemovedProviderDisplays()
+    {
+        var activeIds = new HashSet<string>(_providers.Select(p => p.ProviderId), StringComparer.OrdinalIgnoreCase);
+        List<AuthorKey>? toRemove = null;
+        foreach (var key in _displays.Keys)
+        {
+            if (!activeIds.Contains(key.ProviderId))
+                (toRemove ??= []).Add(key);
+        }
+        if (toRemove is null) return;
+
+        foreach (var key in toRemove)
+        {
+            if (_displays.TryGetValue(key, out var display))
+            {
+                foreach (var counts in _counts.Values)
+                    counts.Remove(display);
+                foreach (var updatedTimes in _updatedTimes.Values)
+                    updatedTimes.Remove(display);
+            }
+            _displays.Remove(key);
+        }
     }
 
     private void NotifyAuthorsChanged()
@@ -413,10 +588,10 @@ public sealed class AuthorInfoService
             AuthorsChanged?.Invoke();
     }
 
-    private IFolderAuthorProvider? FindProvider(string providerId)
+    private IAuthorSource? FindProvider(string providerId)
         => _providers.FirstOrDefault(p => p.ProviderId.Equals(providerId, StringComparison.OrdinalIgnoreCase));
 
-    private IReadOnlyList<IFolderAuthorProvider> GetCandidateProviders(string directory)
+    private IReadOnlyList<IAuthorSource> GetCandidateProviders(string directory)
     {
         var scoped = _providers
             .Where(p => IsInsideProviderScope(directory, p))
@@ -424,12 +599,9 @@ public sealed class AuthorInfoService
         return scoped.Count > 0 ? scoped : _providers;
     }
 
-    private bool IsInsideProviderScope(string directory, IFolderAuthorProvider provider)
+    private bool IsInsideProviderScope(string directory, IAuthorSource provider)
     {
-        if (provider is not IImportDestinationProvider destinationProvider)
-            return false;
-
-        var providerFolder = PathSanitizer.SanitizeRelativePath(destinationProvider.DestinationFolderName);
+        var providerFolder = PathSanitizer.SanitizeRelativePath(DestinationFolder(provider));
         if (string.IsNullOrEmpty(providerFolder))
             return false;
 
@@ -486,15 +658,12 @@ public sealed class AuthorInfoService
         => path.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
             StringSplitOptions.RemoveEmptyEntries);
 
-    private static string GetDisplayName(IFolderAuthorProvider provider)
+    private string GetDisplayName(IAuthorSource provider)
     {
-        if (provider is IImportDestinationProvider destinationProvider)
-        {
-            var providerFolder = PathSanitizer.SanitizeRelativePath(destinationProvider.DestinationFolderName);
-            if (!string.IsNullOrEmpty(providerFolder))
-                return Path.GetFileName(providerFolder);
-        }
-
-        return string.IsNullOrWhiteSpace(provider.Name) ? provider.ProviderId : provider.Name;
+        var providerFolder = PathSanitizer.SanitizeRelativePath(DestinationFolder(provider));
+        return !string.IsNullOrEmpty(providerFolder) ? Path.GetFileName(providerFolder) : provider.ProviderId;
     }
+
+    private string DestinationFolder(IAuthorSource provider)
+        => _destinationFolders.GetValueOrDefault(provider.ProviderId) ?? "";
 }

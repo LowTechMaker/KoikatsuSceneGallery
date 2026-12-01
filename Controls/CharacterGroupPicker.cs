@@ -1,7 +1,6 @@
 using KoikatsuSceneGallery.Helpers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace KoikatsuSceneGallery.Controls;
 
@@ -15,8 +14,6 @@ namespace KoikatsuSceneGallery.Controls;
 /// </remarks>
 internal static class CharacterGroupPicker
 {
-    private static readonly ResourceLoader ResLoader = new();
-
     private sealed record Choice(string Key, int Count, bool SameAuthor)
     {
         public string Display => UiText.Format("Detail_GroupEntry", Key, Count);
@@ -53,12 +50,12 @@ internal static class CharacterGroupPicker
         };
         var search = new AutoSuggestBox
         {
-            PlaceholderText = ResLoader.GetString("Detail_GroupDialog_SearchPlaceholder"),
+            PlaceholderText = UiText.Get("Detail_GroupDialog_SearchPlaceholder"),
             QueryIcon = new SymbolIcon(Symbol.Find),
         };
         var allAuthors = new CheckBox
         {
-            Content = ResLoader.GetString("Detail_GroupDialog_AllAuthors"),
+            Content = UiText.Get("Detail_GroupDialog_AllAuthors"),
             IsChecked = !canScope,
             IsEnabled = canScope,
         };
@@ -88,11 +85,11 @@ internal static class CharacterGroupPicker
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
-            Title = ResLoader.GetString("Detail_GroupDialog_Title"),
+            Title = UiText.Get("Detail_GroupDialog_Title"),
             Content = panel,
             // Secondary clears the override rather than choosing a character.
-            SecondaryButtonText = ResLoader.GetString("Detail_GroupDialog_Clear"),
-            CloseButtonText = ResLoader.GetString("Detail_GroupDialog_Cancel"),
+            SecondaryButtonText = UiText.Get("Detail_GroupDialog_Clear"),
+            CloseButtonText = UiText.Get("Detail_GroupDialog_Cancel"),
         };
 
         list.DoubleTapped += (_, _) =>

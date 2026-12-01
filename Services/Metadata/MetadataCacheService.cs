@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using KoikatsuSceneGallery.Models;
-using SceneGallery.PluginCommon;
+using SceneGallery.PluginCore;
 using KoikatsuSceneGallery.Helpers;
 
 namespace KoikatsuSceneGallery.Services;
@@ -97,6 +97,29 @@ public abstract class MetadataCacheService<TCard, TMetadata>
             if (_cache.TryRemove(key, out _))
                 ScheduleSave();
         });
+    }
+
+    public int Prune(IEnumerable<TCard> liveCards)
+    {
+        ArgumentNullException.ThrowIfNull(liveCards);
+        var removed = 0;
+        _operations.TryRun(() =>
+        {
+            EnsureLoaded();
+            var liveKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var card in liveCards)
+                liveKeys.Add(FileVersionCacheKey.Compute(card.FilePath, card.DateModified));
+
+            foreach (var key in _cache.Keys)
+            {
+                if (!liveKeys.Contains(key) && _cache.TryRemove(key, out _))
+                    removed++;
+            }
+
+            if (removed > 0)
+                ScheduleSave();
+        });
+        return removed;
     }
 
     private void ScheduleSave() => _persistence.MarkDirty();

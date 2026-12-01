@@ -3,9 +3,14 @@
     x:Class="KoikatsuSceneGallery.Pages.TagCloudPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:appControls="using:KoikatsuSceneGallery.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Search_Invoked" />
+    </Page.KeyboardAccelerators>
 
     <Grid Padding="{StaticResource PageContentPadding}" RowSpacing="{StaticResource Space12}">
         <Grid.RowDefinitions>
@@ -14,29 +19,60 @@
         </Grid.RowDefinitions>
 
         <StackPanel Spacing="{StaticResource Space8}">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">
-                <Button
-                    x:Name="BackButton"
-                    x:Uid="TagCloud_Back"
-                    AutomationProperties.AutomationId="TagCloudBackButton"
-                    Click="Back_Click"
-                    Style="{StaticResource SubtleButtonStyle}"
-                    Visibility="Collapsed" />
-                <TextBlock
-                    x:Name="Heading"
-                    x:Uid="TagCloud_Title"
-                    Style="{StaticResource PageTitleTextBlockStyle}"
-                    TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <SelectorBar
-                x:Name="ProviderBar"
-                AutomationProperties.AutomationId="TagCloudProviderBar"
-                SelectionChanged="Provider_Changed" />
+            <Grid x:Name="HeaderBar" ColumnSpacing="{StaticResource Space12}" RowSpacing="{StaticResource Space8}" SizeChanged="HeaderBar_SizeChanged">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}" VerticalAlignment="Center">
+                    <Button
+                        x:Name="BackButton"
+                        x:Uid="TagCloud_Back"
+                        AutomationProperties.AutomationId="TagCloudBackButton"
+                        Click="Back_Click"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        Visibility="Collapsed" />
+                    <TextBlock
+                        x:Name="Heading"
+                        x:Uid="TagCloud_Title"
+                        Style="{StaticResource PageTitleTextBlockStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel
+                    x:Name="HeaderActions"
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="{StaticResource Space12}"
+                    VerticalAlignment="Center">
+                    <controls:Segmented
+                        x:Name="ProviderSwitcher"
+                        AutomationProperties.AutomationId="TagCloudProviderBar"
+                        SelectionMode="Single"
+                        SelectionChanged="Provider_Changed"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed" />
+                    <AutoSuggestBox
+                        x:Name="TagSearchBox"
+                        x:Uid="TagCloud_Search"
+                        Width="240"
+                        AutomationProperties.AutomationId="TagCloudSearchBox"
+                        QueryIcon="Find"
+                        QuerySubmitted="Search_Submitted"
+                        TextChanged="Search_Changed"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
             <!--  Offered, not applied: re-placing the cloud under someone who is
                   reading it moves every word they were looking at.  -->
             <InfoBar
                 x:Name="CloudStaleBar"
                 x:Uid="TagCloud_Stale"
+                x:Load="False"
                 AutomationProperties.AutomationId="TagCloudStaleBar"
                 IsClosable="True"
                 IsOpen="False"
@@ -54,6 +90,17 @@
                   full-width rows.  -->
             <Canvas x:Name="CloudPanel" />
         </Grid>
+
+        <ScrollViewer
+            x:Name="SearchResultsHost"
+            Grid.Row="1"
+            VerticalScrollBarVisibility="Auto"
+            Visibility="Collapsed">
+            <StackPanel
+                x:Name="SearchResultsPanel"
+                Padding="0,4,16,24"
+                Spacing="20" />
+        </ScrollViewer>
 
         <Grid
             x:Name="ResultsHost"

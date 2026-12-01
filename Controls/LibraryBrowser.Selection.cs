@@ -24,22 +24,43 @@ public sealed partial class LibraryBrowser
     private const double InspectorMinBrowserWidth = UiMetrics.InspectorMinHostWidth;
     private const double InspectorWidth = UiMetrics.InspectorWidth;
 
-    private CardInspector _inspector = null!;
-    private CardLoupe _loupe = null!;
+    private CardInspector? _inspector;
+    private CardLoupe? _loupe;
     private bool _restoringSelection;
     private bool _wideEnoughForInspector = true;
 
+    private void InitInspectorHost()
+    {
+        var tip = UiText.Get("Inspector_Toggle");
+        ToolTipService.SetToolTip(InspectorToggle, tip);
+        AutomationProperties.SetName(InspectorToggle, tip);
+        InspectorToggle.IsChecked = _settings.InspectorVisible;
+        _settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(_settings.InspectorVisible)) UpdateInspectorVisibility();
+        };
+        SizeChanged += (_, e) =>
+        {
+            var wide = e.NewSize.Width >= InspectorMinBrowserWidth;
+            if (wide == _wideEnoughForInspector) return;
+            _wideEnoughForInspector = wide;
+            UpdateInspectorVisibility();
+        };
+    }
+
     private void InitInspector()
     {
+        if (_inspector is not null) return;
         _inspector = new CardInspector
         {
             Width = InspectorWidth,
             // Top flush with the grid (it sat 4 px lower). The gap on the left
             // is narrow because the grid's own right padding holds its scroll bar.
-            Margin = UiMetrics.InspectorMargin(UiMetrics.PaneGapBesideGrid),
+            Margin = UiMetrics.InspectorMargin(_loupeLayout ? UiMetrics.PaneGap : UiMetrics.PaneGapBesideGrid),
             Frame = () => _frame,
         };
-        Grid.SetRow(_inspector, 2);
+        Grid.SetRow(_inspector, _loupeLayout ? 0 : 2);
+        Grid.SetRowSpan(_inspector, _loupeLayout ? 3 : 1);
         Grid.SetColumn(_inspector, 1);
         RootLayout.Children.Add(_inspector);
         _inspector.OpenRequested += card => OpenInLoupe(card);
@@ -47,15 +68,21 @@ public sealed partial class LibraryBrowser
         // otherwise in the pane only (the grid shows one tile per character).
         _inspector.CardRequested += card =>
         {
-            if (_loupe.IsOpen) _loupe.Replace(card);
+            if (_loupe?.IsOpen == true) _loupe.Replace(card);
             else _inspector.Show([card]);
         };
         _inspector.CardGone += () =>
         {
-            _loupe.Close(animate: false);
+            _loupe?.Close(animate: false);
             _inspector.Show([]);
         };
+        if (GalleryGrid.SelectedItems.Count > 0)
+            _inspector.Show(SelectedCards());
+    }
 
+    private void InitLoupe()
+    {
+        if (_loupe is not null) return;
         // The loupe covers the browser's whole content column, toolbar and
         // search included (they cluttered the view above the picture); the
         // details pane stays beside it and grows to the same height.
@@ -75,32 +102,19 @@ public sealed partial class LibraryBrowser
             if (CardKeys.IsModifierDown()) return;
             if (_loupe.HandleKey(e.Key)) { e.Handled = true; return; }
             if (e.KeyStatus.WasKeyDown) return;
-            if (CardKeys.Flag(e.Key) is { } flag) { e.Handled = true; _inspector.Toggle(flag); }
-            else if (CardKeys.Rating(e.Key) is { } rating) { e.Handled = true; _inspector.RateFromKey(rating); }
+            if (CardKeys.Flag(e.Key) is { } flag) { e.Handled = true; InitInspector(); _inspector!.Toggle(flag); }
+            else if (CardKeys.Rating(e.Key) is { } rating) { e.Handled = true; InitInspector(); _inspector!.RateFromKey(rating); }
         };
-
-        var tip = UiText.Get("Inspector_Toggle");
-        ToolTipService.SetToolTip(InspectorToggle, tip);
-        AutomationProperties.SetName(InspectorToggle, tip);
-        _settings.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(_settings.InspectorVisible)) UpdateInspectorVisibility();
-        };
-        SizeChanged += (_, e) =>
-        {
-            var wide = e.NewSize.Width >= InspectorMinBrowserWidth;
-            if (wide == _wideEnoughForInspector) return;
-            _wideEnoughForInspector = wide;
-            UpdateInspectorVisibility();
-        };
-        UpdateInspectorVisibility();
     }
 
     private void UpdateInspectorVisibility()
     {
         InspectorToggle.IsChecked = _settings.InspectorVisible;
-        _inspector.Visibility = _settings.InspectorVisible && _wideEnoughForInspector
-            ? Visibility.Visible : Visibility.Collapsed;
+        var visible = _settings.InspectorVisible && _wideEnoughForInspector;
+        if (visible && _active && _inspector is null)
+            InitInspector();
+        if (_inspector is not null)
+            _inspector.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void InspectorToggle_Click(object sender, RoutedEventArgs e)
@@ -127,7 +141,7 @@ public sealed partial class LibraryBrowser
         foreach (var removed in e.RemovedItems.OfType<GalleryEntry>()) removed.IsSelected = false;
         foreach (var added in e.AddedItems.OfType<GalleryEntry>()) added.IsSelected = true;
         if (_restoringSelection) return;
-        _inspector.Show(SelectedCards());
+        _inspector?.Show(SelectedCards());
     }
 
     /// <summary>The selected cards' paths, so Refresh can select them again after rebuilding the tiles.</summary>
@@ -151,7 +165,7 @@ public sealed partial class LibraryBrowser
             }
         }
         finally { _restoringSelection = false; }
-        _inspector.Show(SelectedCards());
+        _inspector?.Show(SelectedCards());
     }
 
     /// <summary>Selects one tile (the one holding <paramref name="path"/>) and shows it.</summary>
@@ -164,7 +178,7 @@ public sealed partial class LibraryBrowser
             GalleryGrid.SelectedItems.Add(entry);
         }
         finally { _restoringSelection = false; }
-        _inspector.Show(SelectedCards());
+        _inspector?.Show(SelectedCards());
     }
 
     private void Grid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
@@ -193,12 +207,14 @@ public sealed partial class LibraryBrowser
         if (CardKeys.Flag(e.Key) is { } flag)
         {
             e.Handled = true;
-            _inspector.Toggle(flag);
+            InitInspector();
+            _inspector!.Toggle(flag);
         }
         else if (CardKeys.Rating(e.Key) is { } rating)
         {
             e.Handled = true;
-            _inspector.RateFromKey(rating);
+            InitInspector();
+            _inspector!.RateFromKey(rating);
         }
     }
 
@@ -223,10 +239,12 @@ public sealed partial class LibraryBrowser
         // A card the grid does not show (a character's other version, from the pane): on its own.
         if (index < 0) { cards = [card]; index = 0; }
         OpeningDetail?.Invoke();
+        InitInspector();
+        InitLoupe();
         // The picture is large on the left now; the pane keeps the facts and actions.
-        _inspector.ShowPreview = false;
+        _inspector!.ShowPreview = false;
         SetLoupeLayout(open: true);
-        _loupe.Open(cards, index);
+        _loupe!.Open(cards, index);
     }
 
     /// <summary>
@@ -248,9 +266,12 @@ public sealed partial class LibraryBrowser
         EmptyPanel.Opacity = open ? 0 : 1;
         // Beside the loupe panel the pane needs its own gap; beside the grid the
         // grid's scroll-bar gutter is the gap.
-        _inspector.Margin = UiMetrics.InspectorMargin(open ? UiMetrics.PaneGap : UiMetrics.PaneGapBesideGrid);
-        Grid.SetRow(_inspector, open ? 0 : 2);
-        Grid.SetRowSpan(_inspector, open ? 3 : 1);
+        if (_inspector is not null)
+        {
+            _inspector.Margin = UiMetrics.InspectorMargin(open ? UiMetrics.PaneGap : UiMetrics.PaneGapBesideGrid);
+            Grid.SetRow(_inspector, open ? 0 : 2);
+            Grid.SetRowSpan(_inspector, open ? 3 : 1);
+        }
         if (_scope is null) MainWindow.Instance?.SetLibraryHeadingHidden(open);
         UpdateHeaderLayout(RootLayout.ActualWidth);
     }
@@ -290,10 +311,10 @@ public sealed partial class LibraryBrowser
         // keep marking the card shown before (user report).
         if (EntryOf(card) is not { } entry)
         {
-            _inspector.Show([card]);
+            _inspector?.Show([card]);
             return;
         }
-        if (GalleryGrid.SelectedItems.Count == 1 && ReferenceEquals(GalleryGrid.SelectedItems[0], entry) && _inspector.Cards is [var shown] && ReferenceEquals(shown, card))
+        if (GalleryGrid.SelectedItems.Count == 1 && ReferenceEquals(GalleryGrid.SelectedItems[0], entry) && _inspector?.Cards is [var shown] && ReferenceEquals(shown, card))
             return;
         _restoringSelection = true;
         try
@@ -303,12 +324,13 @@ public sealed partial class LibraryBrowser
         }
         finally { _restoringSelection = false; }
         // A group's tile stands for all its cards, but the pane shows the one on show.
-        _inspector.Show([card]);
+        _inspector?.Show([card]);
     }
 
     private void Loupe_Closed(CardBase? card)
     {
-        _inspector.ShowPreview = true;
+        if (_inspector is not null)
+            _inspector.ShowPreview = true;
         SetLoupeLayout(open: false);
         if (card is null || EntryOf(card) is not { } entry) return;
         GalleryGrid.ScrollIntoView(entry);

@@ -8,14 +8,14 @@
         <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Search_Invoked" />
         <KeyboardAccelerator Key="Home" Modifiers="Control" Invoked="Top_Invoked" />
     </Page.KeyboardAccelerators>
-    <Grid Padding="{StaticResource PageContentPadding}" RowSpacing="{StaticResource PageRowSpacing}">
+    <Grid x:Name="PageRoot" Padding="{StaticResource PageContentPadding}" RowSpacing="{StaticResource PageRowSpacing}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <controls:PageHeader x:Uid="Discovery_Header" />
+        <controls:PageHeader x:Name="PageHeaderControl" x:Uid="Discovery_Header" />
         <Grid x:Name="Toolbar" Grid.Row="1" ColumnSpacing="{StaticResource Space8}" RowSpacing="{StaticResource Space8}" SizeChanged="Toolbar_SizeChanged">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -40,14 +40,14 @@
                 <Button x:Name="ResetButton" x:Uid="Discovery_Reset" Click="Reset_Click" MinHeight="36" />
             </StackPanel>
         </Grid>
-        <StackPanel Grid.Row="2" Spacing="{StaticResource Space8}">
+        <StackPanel x:Name="StatusPanel" Grid.Row="2" Spacing="{StaticResource Space8}">
             <TextBlock x:Name="ProgressText" Style="{StaticResource CaptionTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
             <StackPanel x:Name="BusyPanel" Orientation="Horizontal" Spacing="{StaticResource Space8}" Visibility="Collapsed">
                 <ProgressRing x:Name="BusyRing" Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" IsActive="False" />
                 <TextBlock x:Name="BusyText" Style="{StaticResource CaptionTextBlockStyle}" />
             </StackPanel>
-            <InfoBar x:Name="ErrorBar" x:Uid="Discovery_Error" Severity="Error" IsOpen="False" IsClosable="False">
+            <InfoBar x:Name="ErrorBar" x:Uid="Discovery_Error" x:Load="False" Severity="Error" IsOpen="False" IsClosable="False">
                 <InfoBar.ActionButton><Button x:Uid="Discovery_Retry" Click="Retry_Click" /></InfoBar.ActionButton>
             </InfoBar>
         </StackPanel>
@@ -110,16 +110,8 @@
         </GridView>
         <!--  Poker mode: the hand stands in a card rack (user request, after a photo
               of a poker card holder); the grid above is the classic endless round.  -->
-        <Grid x:Name="HandArea" Grid.Row="3" Visibility="Collapsed" RowSpacing="{StaticResource Space12}">
-            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid x:Name="HandArea" Grid.Row="3" Visibility="Collapsed">
             <controls:CardHolder x:Name="Holder" />
-            <StackPanel x:Name="HandFooter" Grid.Row="1" Spacing="{StaticResource Space8}" HorizontalAlignment="Center"
-                        Visibility="Collapsed" Padding="0,0,0,8">
-                <TextBlock x:Name="HandEndText" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <Button x:Name="HandContinueButton" x:Uid="Discovery_Continue" Click="Continue_Click"
-                        Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" MinHeight="36" />
-            </StackPanel>
         </Grid>
         <StackPanel x:Name="EmptyPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center"
                     MaxWidth="420" Padding="16" Spacing="{StaticResource Space12}" Visibility="Collapsed">
@@ -129,5 +121,11 @@
             <Button x:Name="ClearButton" x:Uid="Discovery_Clear" Click="Clear_Click" HorizontalAlignment="Center" />
             <HyperlinkButton x:Uid="SceneGallery_FilterSettings" Click="Settings_Click" HorizontalAlignment="Center" />
         </StackPanel>
+        <Grid x:Name="DetailOverlay" Grid.Row="0" Grid.RowSpan="4" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+        </Grid>
     </Grid>
 </Page>

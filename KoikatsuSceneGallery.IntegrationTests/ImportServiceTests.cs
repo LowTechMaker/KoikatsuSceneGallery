@@ -46,28 +46,28 @@ public sealed class ImportServiceTests
         }
     }
 
-    private sealed class Provider : ICardImportProvider, IImportDestinationProvider, IFolderAuthorProvider
+    private sealed class Provider : IArtworkSource, IAuthorSource
     {
-        public string Name => "Test provider";
-        public string Version => "1.0";
         public string ProviderId => "test";
-        public string DestinationFolderName => "test";
-        public bool UsesRatingFolders => true;
+        public ImportDestination Destination => new("test", UsesRatingFolders: true);
+        public bool CanRefresh => false;
         public Func<ArtworkId, CancellationToken, Task<ArtworkInfo?>> Fetch { get; set; } =
             (id, _) => Task.FromResult<ArtworkInfo?>(Info(id));
-        public void Initialize(IPluginHost host) { }
         public Func<string, ArtworkId?> Parse { get; set; } = name => new("test", Path.GetFileNameWithoutExtension(name));
         public ArtworkId? TryParseFilename(string fileName) => Parse(fileName);
         public Func<string, ArtworkId?> ParseArtworkFolder { get; set; } = name =>
             name.EndsWith(")") && name.Contains('(') ? new("test", name[(name.LastIndexOf('(') + 1)..^1]) : null;
-        public ArtworkId? TryParseArtworkFolderName(string name) => ParseArtworkFolder(name);
+        // Explicit: IAuthorSource has a TryParseFolderName of its own.
+        ArtworkId? IArtworkSource.TryParseFolderName(string name) => ParseArtworkFolder(name);
+        public ArtworkId? TryParseUrl(string url) => null;
         public string GetArtworkUrl(ArtworkId id) => "https://invalid.example/" + id.Id;
+        public async Task<ArtworkFetchResult> FetchAsync(ArtworkId id, ArtworkFetchOptions options, CancellationToken token)
+            => await Fetch(id, token) is { } info ? ArtworkFetchResult.Found(info) : ArtworkFetchResult.Gone;
         public ParsedAuthor? TryParseFolderName(string name) =>
             name.EndsWith("(42)") ? new(new(ProviderId, "42"), name) : null;
         public string GetProfileUrl(AuthorKey key) => "https://invalid.example/author/" + key.Id;
-        public Task<AuthorInfo?> GetAuthorInfoAsync(AuthorKey key, bool forceRefresh, CancellationToken ct) =>
+        public Task<AuthorInfo?> GetAuthorAsync(AuthorKey key, bool forceRefresh, CancellationToken ct) =>
             Task.FromResult<AuthorInfo?>(null);
-        public Task<ArtworkInfo?> FetchArtworkInfoAsync(ArtworkId id, CancellationToken token, bool saveToLocalCache = true) => Fetch(id, token);
     }
 
     private sealed class Logger : IAppLogger

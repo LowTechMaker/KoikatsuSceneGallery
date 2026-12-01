@@ -369,7 +369,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject
             {
                 cts.Token.ThrowIfCancellationRequested();
 
-                ArtworkRefreshStatus status;
+                ArtworkFetchStatus status;
                 try
                 {
                     status = await _posts.RefreshArtworkDetailAsync(post, cts.Token).ConfigureAwait(false);
@@ -381,14 +381,14 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                 catch (Exception ex)
                 {
                     _logger.LogError("ArtworkRefetch.Artwork", ex, post.ArtworkId.Id);
-                    status = ArtworkRefreshStatus.Failed;
+                    status = ArtworkFetchStatus.Failed;
                 }
 
                 // Only a request that got no answer counts towards stopping. A
                 // deleted artwork is an answer — it shows the connection works.
                 switch (status)
                 {
-                    case ArtworkRefreshStatus.Found:
+                    case ArtworkFetchStatus.Found:
                         updated++;
                         consecutiveFailures = 0;
                         // A run lasts hours; what it has written so far should
@@ -396,7 +396,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                         if (updated % ArtworkRefetchPolicy.TagCloudRefreshEvery == 0)
                             Publish(_onCompleted);
                         break;
-                    case ArtworkRefreshStatus.Gone:
+                    case ArtworkFetchStatus.Gone:
                         gone++;
                         consecutiveFailures = 0;
                         MarkGone(providerId, post.ArtworkId.Id, save: gone % 25 == 0);

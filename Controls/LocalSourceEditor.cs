@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace KoikatsuSceneGallery.Controls;
 
@@ -33,8 +32,6 @@ internal sealed record LocalSourceEdit(string DisplayName)
 /// </remarks>
 internal static class LocalSourceEditor
 {
-    private static readonly ResourceLoader ResLoader = new();
-
     /// <summary>How many candidate pictures a picker lists.</summary>
     private const int MaxCandidates = AppLimits.SourceCoverCandidates;
 
@@ -117,10 +114,10 @@ internal static class LocalSourceEditor
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
-            Title = ResLoader.GetString("LocalSources_Edit_Title"),
+            Title = UiText.Get("LocalSources_Edit_Title"),
             Content = host,
-            PrimaryButtonText = ResLoader.GetString("LocalSources_Edit_Save"),
-            CloseButtonText = ResLoader.GetString("LocalSources_Cancel"),
+            PrimaryButtonText = UiText.Get("LocalSources_Edit_Save"),
+            CloseButtonText = UiText.Get("LocalSources_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
 
@@ -222,7 +219,7 @@ internal static class LocalSourceEditor
         bar.Children.Add(back);
         bar.Children.Add(new TextBlock
         {
-            Text = ResLoader.GetString(titleKey),
+            Text = UiText.Get(titleKey),
             VerticalAlignment = VerticalAlignment.Center,
         });
 
@@ -258,12 +255,12 @@ internal static class LocalSourceEditor
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), operation, action);
 
     private static Button MakeButton(string key)
-        => new() { Content = ResLoader.GetString(key) };
+        => new() { Content = UiText.Get(key) };
 
     private static TextBlock Caption(string key, bool wrap = false)
         => new()
         {
-            Text = ResLoader.GetString(key),
+            Text = UiText.Get(key),
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             Opacity = 0.8,
             FontSize = 12,

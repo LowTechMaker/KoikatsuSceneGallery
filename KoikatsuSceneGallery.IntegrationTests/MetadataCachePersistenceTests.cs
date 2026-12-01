@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Json;
+using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
-using SceneGallery.PluginCommon;
+using SceneGallery.PluginCore;
 
 namespace KoikatsuSceneGallery.IntegrationTests;
 
@@ -175,6 +177,80 @@ public sealed class MetadataCachePersistenceTests
         h.Persistence.Flush();
         Assert.False(h.Persistence.IsDirty);
         Assert.Equal(2, JsonSerializer.Deserialize<Dictionary<string, Metadata>>(h.Json!)!.Count);
+    }
+
+    [Fact]
+    public async Task PruneRemovesStaleEntriesPreservesLiveEntriesAndSchedulesSaveOnlyWhenModified()
+    {
+        using var h = new Harness();
+        var live = new CharacterCard { FilePath = @"C:\Cards\live.png", DateModified = new DateTime(2026, 1, 2) };
+        var stalePath = new CharacterCard { FilePath = @"C:\Cards\deleted.png", DateModified = new DateTime(2026, 1, 2) };
+        var staleVersion = new CharacterCard { FilePath = @"C:\Cards\live.png", DateModified = new DateTime(2026, 1, 1) };
+
+        h.Service.ParseAndCache(live);
+        h.Service.ParseAndCache(stalePath);
+        h.Service.ParseAndCache(staleVersion);
+        h.Persistence!.Flush();
+        Assert.False(h.Persistence.IsDirty);
+
+        var removed = h.Service.Prune([live]);
+        Assert.Equal(2, removed);
+        Assert.True(h.Persistence.IsDirty);
+        Assert.True(h.Service.TryGetCached(live, out _));
+        Assert.False(h.Service.TryGetCached(stalePath, out _));
+        Assert.False(h.Service.TryGetCached(staleVersion, out _));
+
+        h.Persistence.Flush();
+        Assert.False(h.Persistence.IsDirty);
+        var persisted = JsonSerializer.Deserialize<Dictionary<string, Metadata>>(h.Json!)!;
+        Assert.Equal(FileVersionCacheKey.Compute(live.FilePath, live.DateModified), Assert.Single(persisted).Key);
+
+        Assert.Equal(0, h.Service.Prune([live]));
+        Assert.False(h.Persistence.IsDirty);
+
+        await h.Service.StopAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(0, h.Service.Prune([]));
+        Assert.True(h.Service.TryGetCached(live, out _));
+    }
+
+    [Fact]
+    public void CrashLogTrimsToLastMegabyteAlignedToNewlineWhenExceedingTwoMegabytes()
+    {
+        var logPath = Path.Combine(Path.GetTempPath(), "crash-cap-" + Guid.NewGuid().ToString("N") + ".log");
+        try
+        {
+            var sb = new StringBuilder((int)CrashLog.MaxLogBytes + 65536);
+            var lineIndex = 0;
+            while (sb.Length <= CrashLog.MaxLogBytes + 32768)
+            {
+                sb.Append("LINE-")
+                    .Append(lineIndex.ToString("D6"))
+                    .Append(' ')
+                    .Append('x', 110)
+                    .Append('\n');
+                lineIndex++;
+            }
+
+            File.WriteAllText(logPath, sb.ToString());
+            Assert.True(new FileInfo(logPath).Length > CrashLog.MaxLogBytes);
+
+            CrashLog.Write(logPath, "CrashLog.CapTest", new InvalidOperationException("latest-crash-entry"));
+
+            var finalBytes = new FileInfo(logPath).Length;
+            Assert.True(finalBytes <= CrashLog.TrimTargetBytes + 4096, $"Expected trimmed size near 1 MiB, got {finalBytes} bytes.");
+
+            var content = File.ReadAllText(logPath);
+            Assert.StartsWith("LINE-", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("LINE-000000 ", content, StringComparison.Ordinal);
+            Assert.Contains($"LINE-{(lineIndex - 1):D6} ", content, StringComparison.Ordinal);
+            Assert.Contains("[CrashLog.CapTest]", content, StringComparison.Ordinal);
+            Assert.Contains("latest-crash-entry", content, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(logPath))
+                File.Delete(logPath);
+        }
     }
 
     public sealed record Metadata(string Name);

@@ -15,6 +15,7 @@ using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Pages;
 using KoikatsuSceneGallery.Services;
 using KoikatsuSceneGallery.ViewModels;
+using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery;
 
@@ -68,7 +69,6 @@ public sealed partial class MainWindow : Window
         BuildOriginSelector(platforms);
         UpdateOriginSelectorLayout();
 
-        UpdateLibrarySelectorEmphasis();
         SelectOriginItem(settings.EffectiveBrowseOrigin);
         ApplyBrowseOrigin(settings.EffectiveBrowseOrigin);
         PlatformAccent.Apply(settings.EffectiveBrowseOrigin, Content as FrameworkElement);
@@ -184,12 +184,12 @@ public sealed partial class MainWindow : Window
         // actually there.
         // Without the plugin at all, the entry stays and explains itself
         // instead (CardOriginNavPolicy.Authors).
-        var plugins = App.Services.GetRequiredService<PluginService>();
+        var capabilities = App.Services.GetRequiredService<PluginService>().Capabilities;
         var tagCloud = App.Services.GetRequiredService<TagCloudService>();
         var authors = App.Services.GetRequiredService<AuthorsViewModel>().ProvidersWithAuthors;
         _authorsEntry = CardOriginNavPolicy.Authors(
             vm.EffectiveBrowseOrigin,
-            PlatformAvailability.HasAny(plugins.AuthorProviders.Select(provider => provider.ProviderId)),
+            PlatformAvailability.HasAny(capabilities.All<IAuthorSource>().Select(provider => provider.ProviderId)),
             authors);
         _tagsEntry = CardOriginNavPolicy.Tags(
             vm.EffectiveBrowseOrigin, tagCloud.HasAnyPlatform, tagCloud.PlatformsOfferingTags);
@@ -221,7 +221,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The entry groups simple mode hides, by policy.</summary>
     private static bool IsSimpleModeHiddenTag(string tag)
-        => tag is "discovery" or "rating" or "usage" or "tags" or "localsources" or "import";
+        => tag is "discovery" or "rating" or "usage" or "tags" or "import";
 
     /// <summary>Applies simple mode to the pane and the explore header, and leaves any page it just hid.</summary>
     private void ApplySimpleMode(bool enabled)
@@ -229,7 +229,7 @@ public sealed partial class MainWindow : Window
         _simpleMode = enabled;
         // NavigationViewItemHeader never collapses along with its children; set it directly.
         ExploreNavHeader.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var tag in (string[])["discovery", "rating", "usage", "tags", "localsources", "import"])
+        foreach (var tag in (string[])["discovery", "rating", "usage", "tags", "import"])
             SetNavItemVisibility(tag, visible: true);
         LeaveHiddenPage();
     }
@@ -243,7 +243,7 @@ public sealed partial class MainWindow : Window
     {
         // Simple mode is the single exit point for the policy-hidden entries:
         // re-checking here keeps ApplyNavVisibility's later calls from showing
-        // tags or local sources again.
+        // tags again.
         if (_simpleMode && IsSimpleModeHiddenTag(tag))
             visible = false;
 
@@ -265,9 +265,6 @@ public sealed partial class MainWindow : Window
                 break;
             case "authors":
                 AuthorsNavItem.Visibility = visibility;
-                break;
-            case "localsources":
-                LocalSourcesNavItem.Visibility = visibility;
                 break;
             case "tags":
                 TagsNavItem.Visibility = visibility;
@@ -472,14 +469,16 @@ public sealed partial class MainWindow : Window
     private void ShapeRatingSegments()
     {
         var frame = (CornerRadius)Application.Current.Resources["ControlCornerRadius"];
-        var inner = Math.Max(0, frame.TopLeft - RatingFilterFrame.BorderThickness.Left);
+        var inner = Math.Max(0, frame.TopLeft - RatingFilterBorder.BorderThickness.Left);
         var toggles = RatingToggles;
         for (var i = 0; i < toggles.Length; i++)
         {
             var left = i == 0 ? inner : 0;
             var right = i == toggles.Length - 1 ? inner : 0;
-            if (toggles[i].On is Border on) on.CornerRadius = new CornerRadius(left, right, right, left);
-            if (toggles[i].Off is Border off) off.CornerRadius = new CornerRadius(left, right, right, left);
+            var radius = new CornerRadius(left, right, right, left);
+            toggles[i].Button.CornerRadius = radius;
+            if (toggles[i].On is Border on) on.CornerRadius = radius;
+            if (toggles[i].Off is Border off) off.CornerRadius = radius;
         }
     }
 
@@ -584,7 +583,6 @@ public sealed partial class MainWindow : Window
         var current = NavFrame?.CurrentSourcePageType;
         var stranded =
             (current == typeof(AuthorsPage) && AuthorsNavItem.Visibility != Visibility.Visible)
-            || (current == typeof(LocalSourcesPage) && LocalSourcesNavItem.Visibility != Visibility.Visible)
             || (current == typeof(TagCloudPage) && TagsNavItem.Visibility != Visibility.Visible)
             || (current == typeof(RandomDiscoveryPage) && DiscoveryNavItem.Visibility != Visibility.Visible)
             || (current == typeof(CardRatingPage) && RatingNavItem.Visibility != Visibility.Visible)
@@ -761,14 +759,9 @@ public sealed partial class MainWindow : Window
             NavView.SelectedItem = AuthorsNavItem;
         else if (e.SourcePageType == typeof(ImportPage))
             NavView.SelectedItem = ImportNavItem;
-        // The explore section's pages select their own entry; the local sources
-        // the authors entry (they are authors too).
+        // The explore section's pages select their own entry.
         else if (e.SourcePageType == typeof(RandomDiscoveryPage))
             NavView.SelectedItem = DiscoveryNavItem;
-        // Both pages navigate to AuthorDetailPage, so returning from one has to
-        // restore the item the user actually came from.
-        else if (e.SourcePageType == typeof(LocalSourcesPage))
-            NavView.SelectedItem = AuthorsNavItem;
         // The tag cloud hosts a scoped browser that navigates on to a detail
         // page, so coming back has to reselect this entry.
         else if (e.SourcePageType == typeof(TagCloudPage))
@@ -799,85 +792,7 @@ public sealed partial class MainWindow : Window
             _suppressLibrarySelectionChanged = false;
         }
 
-        UpdateLibrarySelectorEmphasis();
         NavView.SelectedItem = LibraryNavItem;
-    }
-
-    /// <summary>
-    /// Type sizes for the library selector: the selected entry is the page's
-    /// title, the rest are small and quiet.
-    /// </summary>
-    /// <remarks>
-    /// The browser below used to print the same word as a heading two rows
-    /// down. Rather than drop one of the two, the selector became the heading —
-    /// so the size difference is not decoration, it is what tells the reader
-    /// which of these three words is the title of what they are looking at.
-    /// </remarks>
-    // The page title size (PageTitleTextBlockStyle, wave 11): at 28 the
-    // heading was a phone screen's big title.
-    private const double SelectedLibraryFontSize = UiMetrics.SelectorTitleFontSize;
-    private const double UnselectedLibraryFontSize = UiMetrics.SelectorOtherFontSize;
-
-    private void UpdateLibrarySelectorEmphasis()
-    {
-        foreach (var item in LibrarySelectorBar.Items)
-        {
-            var selected = ReferenceEquals(item, LibrarySelectorBar.SelectedItem);
-            // Keep the selected page legible as a heading without animating
-            // FontSize, which would force a layout pass on every frame.
-            item.FontWeight = selected
-                ? Microsoft.UI.Text.FontWeights.SemiBold
-                : Microsoft.UI.Text.FontWeights.Normal;
-            // Bottom, not centre: mixed type sizes on one line read as a
-            // heading only when they share a baseline. Centred, the small
-            // words float half a line above the big one.
-            item.VerticalAlignment = VerticalAlignment.Bottom;
-            SetSelectorEmphasis(item, selected ? SelectedLibraryFontSize : UnselectedLibraryFontSize, selected ? 1 : UiMetrics.SelectorOtherOpacity);
-        }
-    }
-
-    /// <summary>The independent opacity transition currently running on each entry.</summary>
-    private readonly Dictionary<Control, Storyboard> _emphasisTransitions = [];
-
-    private void SetSelectorEmphasis(Control item, double fontSize, double opacity)
-    {
-        if (_emphasisTransitions.Remove(item, out var running)) running.Stop();
-        item.FontSize = fontSize;
-
-        if (!CardMotion.AnimationsEnabled || Math.Abs(item.Opacity - opacity) < 0.01)
-        {
-            item.Opacity = opacity;
-            return;
-        }
-
-        var storyboard = new Storyboard();
-        storyboard.Children.Add(Track(item, "Opacity", opacity));
-        storyboard.Completed += (_, _) =>
-        {
-            if (!_emphasisTransitions.TryGetValue(item, out var current) || !ReferenceEquals(current, storyboard)) return;
-            _emphasisTransitions.Remove(item);
-            item.Opacity = opacity;
-        };
-        _emphasisTransitions[item] = storyboard;
-        storyboard.Begin();
-    }
-
-    private static Timeline Track(DependencyObject target, string property, double to)
-    {
-        var frames = new DoubleAnimationUsingKeyFrames();
-        frames.KeyFrames.Add(new SplineDoubleKeyFrame
-        {
-            KeyTime = KeyTime.FromTimeSpan(CardMotion.FlyDuration),
-            Value = to,
-            KeySpline = new KeySpline
-            {
-                ControlPoint1 = new Windows.Foundation.Point(0.4, 0),
-                ControlPoint2 = new Windows.Foundation.Point(0.2, 1),
-            },
-        });
-        Storyboard.SetTarget(frames, target);
-        Storyboard.SetTargetProperty(frames, property);
-        return frames;
     }
 
     private static bool IsLibraryPage(Type? pageType) =>
@@ -965,22 +880,19 @@ public sealed partial class MainWindow : Window
             case "library":
                 NavigateToSelectedLibraryPage();
                 break;
-            case "authors" when App.Services.GetRequiredService<AuthorsViewModel>().HasProviderTabs:
+            case "authors":
                 if (NavFrame.CurrentSourcePageType != typeof(AuthorsPage))
                     NavFrame.Navigate(typeof(AuthorsPage));
-                break;
-            // No platform authors to list: the local sources are the authors there are.
-            case "authors":
-                if (NavFrame.CurrentSourcePageType != typeof(LocalSourcesPage))
-                    NavFrame.Navigate(typeof(LocalSourcesPage));
                 break;
             case "tags" when _tagsEntry == NavEntryState.NeedsPlugin:
             case "import" when _importEntry == NavEntryState.NeedsPlugin:
                 ShowFeatureUnavailable(tag);
                 break;
             case "localsources":
-                if (NavFrame.CurrentSourcePageType != typeof(LocalSourcesPage))
-                    NavFrame.Navigate(typeof(LocalSourcesPage));
+                if (NavFrame.Content is AuthorsPage localPage)
+                    localPage.SelectProvider(LocalSourceIdentity.ProviderId);
+                else
+                    NavFrame.Navigate(typeof(AuthorsPage), LocalSourceIdentity.ProviderId);
                 break;
             case "usage":
                 if (NavFrame.CurrentSourcePageType != typeof(UsageHistoryPage))

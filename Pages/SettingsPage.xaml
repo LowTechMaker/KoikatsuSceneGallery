@@ -59,7 +59,8 @@
                             DisplayMemberPath="Display" TextMemberPath="Label"
                             TextChanged="SettingsSearch_TextChanged"
                             QuerySubmitted="SettingsSearch_QuerySubmitted" />
-            <InfoBar x:Uid="Settings_SaveError" IsOpen="{x:Bind ViewModel.HasSaveError, Mode=OneWay}"
+            <InfoBar x:Name="SaveErrorInfoBar" x:Uid="Settings_SaveError" IsOpen="{x:Bind ViewModel.HasSaveError, Mode=OneWay}"
+                     x:Load="{x:Bind ViewModel.HasSaveError, Mode=OneWay}"
                      IsClosable="False" Severity="Error" AutomationProperties.AutomationId="SettingsSaveError">
                 <InfoBar.Content>
                     <!-- The failing exception and the file it could not write, so a save
@@ -266,7 +267,9 @@
                         </controls:SettingsCard>
 
                         <InfoBar
+                            x:Name="RestartInfoBar"
                             x:Uid="Settings_RestartInfo"
+                            x:Load="{x:Bind ViewModel.ShowRestartHint, Mode=OneWay}"
                             Margin="0,4,0,0"
                             IsClosable="False"
                             IsOpen="{x:Bind ViewModel.ShowRestartHint, Mode=OneWay}"
@@ -704,9 +707,11 @@
                                         </Button>
                                     </appControls:WrapPanel>
                                     <StackPanel
+                                        x:Name="MetadataScanProgressPanel"
                                         Orientation="Horizontal"
                                         Spacing="{StaticResource Space8}"
                                         VerticalAlignment="Center"
+                                        x:Load="{x:Bind GalleryViewModel.IsParsingMetadata, Mode=OneWay}"
                                         Visibility="{x:Bind GalleryViewModel.IsParsingMetadata, Mode=OneWay}">
                                         <ProgressRing Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" IsActive="True" />
                                         <TextBlock x:Uid="Settings_ScanProgress" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -747,7 +752,8 @@
                                             <TextBlock x:Uid="Settings_RescanMods" />
                                         </StackPanel>
                                     </Button>
-                                    <ProgressRing Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" VerticalAlignment="Center"
+                                    <ProgressRing x:Name="ModRescanProgressRing" Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" VerticalAlignment="Center"
+                                                  x:Load="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}"
                                                   IsActive="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}"
                                                   Visibility="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}" />
                                 </StackPanel>
@@ -824,9 +830,11 @@
                             </appControls:WrapPanel>
                         </controls:SettingsCard>
 
-                        <ProgressBar IsIndeterminate="True"
+                        <ProgressBar x:Name="CacheBusyProgressBar" IsIndeterminate="True"
+                                     x:Load="{x:Bind ViewModel.IsCacheBusy, Mode=OneWay}"
                                      Visibility="{x:Bind ViewModel.IsCacheBusy, Mode=OneWay}" />
-                        <InfoBar IsOpen="{x:Bind ViewModel.HasCacheResult, Mode=OneWay}" IsClosable="False"
+                        <InfoBar x:Name="CacheResultInfoBar" IsOpen="{x:Bind ViewModel.HasCacheResult, Mode=OneWay}" IsClosable="False"
+                                 x:Load="{x:Bind ViewModel.HasCacheResult, Mode=OneWay}"
                                  Severity="{x:Bind ViewModel.CacheResultSeverity, Mode=OneWay}"
                                  Message="{x:Bind ViewModel.CacheResultMessage, Mode=OneWay}"
                                  AutomationProperties.AutomationId="SettingsCacheResult" />
@@ -987,8 +995,9 @@
                         </StackPanel>
 
                         <!-- Install Instructions -->
-                        <Expander x:Uid="Plugins_InstallHelp" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="False">
-                            <StackPanel Spacing="{StaticResource Space8}">
+                        <Expander x:Name="PluginsInstallHelpExpander" x:Uid="Plugins_InstallHelp" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="False">
+                            <StackPanel x:Name="PluginsInstallHelpContent" Spacing="{StaticResource Space8}"
+                                        x:Load="{x:Bind PluginsInstallHelpExpander.IsExpanded, Mode=OneWay}">
                                 <TextBlock
                                     x:Uid="Plugins_InstallStepDownload"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -1061,6 +1070,24 @@
                             <ToggleSwitch
                                 AutomationProperties.AutomationId="SettingsSquareCornersToggle"
                                 IsOn="{x:Bind ViewModel.SquareCorners, Mode=TwoWay}" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard
+                            x:Uid="SC_DiscoveryHandPreset"
+                            AutomationProperties.AutomationId="SettingsDiscoveryHandPresetCard">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="{StaticResource GlyphShuffle}" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ComboBox
+                                MinWidth="240"
+                                AutomationProperties.AutomationId="SettingsDiscoveryHandPresetCombo"
+                                SelectedIndex="{x:Bind ViewModel.DiscoveryHandPresetIndex, Mode=TwoWay}">
+                                <ComboBoxItem x:Uid="Discovery_HandPreset_FiveCard" />
+                                <ComboBoxItem x:Uid="Discovery_HandPreset_Uno" />
+                                <ComboBoxItem x:Uid="Discovery_HandPreset_Rummy" />
+                                <ComboBoxItem x:Uid="Discovery_HandPreset_PokerSuit" />
+                                <ComboBoxItem x:Uid="Discovery_HandPreset_Mahjong" />
+                            </ComboBox>
                         </controls:SettingsCard>
 
                     </StackPanel>

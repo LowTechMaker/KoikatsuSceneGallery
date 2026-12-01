@@ -251,7 +251,7 @@ internal static class ReidentifyDialog
             busy.Visibility = Visibility.Visible;
             try
             {
-                var result = await importService.SearchReverseImageAsync(filePath, settings.SauceNaoApiKey, CancellationToken.None);
+                var result = await importService.SearchReverseImageAsync(filePath, CancellationToken.None);
                 if (result?.ArtworkId is { } found)
                 {
                     artwork = found;

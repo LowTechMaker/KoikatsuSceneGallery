@@ -30,7 +30,9 @@ public sealed partial class MainWindow
 
     private bool AcceptsWindowDrop(DragEventArgs e) =>
         App.Services.GetService<ImportViewModel>() is not null
-        && NavFrame.Content is not (ImportPage or LocalSourcesPage)
+        && NavFrame.Content is not ImportPage
+        && NavFrame.Content is not AuthorsPage { IsLocalImportTarget: true }
+        && NavFrame.Content is not AuthorDetailPage { IsLocalDropTarget: true }
         && !Palette.IsOpen
         && e.DataView.Contains(StandardDataFormats.StorageItems)
         && !InternalDrag.IsInternal(e.DataView);

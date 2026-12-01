@@ -2,9 +2,9 @@
 
 ## 工作區與交接入口
 
-四個插件各有獨立 Git repo、版本、測試與發佈；主程式擁有 SDK 契約、Common 原始碼套件與工作區整合工具。新 agent 先讀當前 repo 的 AGENTS／ARCHITECTURE／HANDOFF，不以其他 repo 的歷史交接推論目前狀態。
+六個插件（Bepis、Pixiv、Fanbox、GitHubReleaseUpdate、Patreon、MegaLinks）各有獨立工作目錄、版本、測試與發佈；Patreon 尚無 commit，MegaLinks 不是 git repo。主程式擁有 SDK 契約、Common 原始碼套件與工作區整合工具。新 agent 先讀當前 repo 的 AGENTS／ARCHITECTURE／HANDOFF，不以其他 repo 的歷史交接推論目前狀態。
 
-目前套件驗證基線為 SDK 1.3.0／AssemblyVersion 1.0.0.0；ADR-004 記錄 2026-09-26 接受的版本更新。ADR-001 保留當時的 1.0.0 決策，不代表目前套件版本。
+套件版本：ADR-004（2026-09-26）接受 SDK 1.3.0；目前 `PluginSdk/SceneGallery.PluginSdk.csproj` 已是 1.7.0（AssemblyVersion 1.0.0.0），此文件的 ADR-001～004 記錄的是各自當時的決策與版本，不代表目前套件版本。2026-11-25 起進行 SDK 2.0 與共用 Core 的重寫，見 ADR-005；該重寫完成前，下方各 ADR 的「source-only Common」與「SDK 1.x」描述仍是目前出貨狀態。
 
 | 元件 | 改動責任 |
 | --- | --- |
@@ -54,11 +54,43 @@ Dispose: close admission → cancel → drain within one deadline → begin exec
 
 SDK 的 `AssemblyVersion` 仍為 1.0.0.0，`Language` 有預設實作，新增 tag 能力為可選介面。套件驗證從 fresh local feed 編譯新增 API、檢查 restore graph 的精確版本；範例測試鎖定 public capability 及 assembly identity，各插件驗證須確認相同版本且正式輸出不複製 SDK DLL。這些檢查支援本機相容性評估；遠端 GitHub Packages 和 CI 尚須發布後驗證。
 
+## ADR-005：SDK 2.0、獨立安裝的 Core、宿主擁有 profile（2026-11-25，已接受；M1 於 2026-11-25 驗收通過）
+
+動機：ADR-001～004 之後，插件平台累積了歷史補丁。宿主 `PluginService` 以 11 個 `is` 分支分派能力，關閉為無期限的同步 `Dispose`，插件描述與更新網址靠 `AssemblyMetadata` 字串；Fanbox 與 Patreon 各帶一份約 380 行、去名稱後只差 3 行的 WebView2 host；三個插件各有一份 `PluginSettings.Load/Save`；宿主的 Cloudflare 挑戰流程把 `cf_clearance` 寫死。使用者決定不為這些保留相容層，改為整體重寫。
+
+決定（使用者於 2026-11-25 確認）：
+
+1. **Core 取代 source-only Common**：新增獨立安裝的共用 DLL，放 WebView2 host／shutdown、`PluginOperationDrain`、`DisposalDeadline`、`RateLimiter` 與磁碟快取持久化原語。宿主在 default context 先載入它，`PluginLoadContext.Load` 對 Core 與 SDK 一樣回傳 null 以維持唯一型別身分。插件宣告所需最低 Core 與 SDK 版本，缺少或過舊時顯示明確錯誤，不嘗試部分載入。這推翻 ADR-001 的「所有型別 internal、不含 runtime DLL」；原因是共用 WebView2 host 必須有單一實例與單一 profile 擁有者，不能再被編進各插件。
+2. **SDK 2.0 為破壞性變更**：全部插件與範本同步重寫，宿主遇到 SDK 1.x 插件只顯示「請更新插件」，不保留轉接層。使用者資料不丟：設定檔與快取由一次性遷移讀取。
+3. **宿主擁有 WebView2 profile**：profile 以 id 管理。Pixiv 與 Fanbox 預設共用 `pixiv-account`（Fanbox 本來就以 Pixiv 帳號登入），使用者可替某插件選獨立登入；Patreon、Bepis 各自獨立。
+4. **邊界不變**：站點政策（解析、分級、tags、TTL、key）仍留在插件，Core 是服務庫，不是繼承基底；不讓插件參考宿主或其他插件的專案。
+
+本 ADR 不改變：ADR-002 的完整 producer 生命週期與 ADR-003 的可失敗架構檢查，它們的規則改由 Core 與新的驗證 gate 延續。
+
+待驗證／未決定：Pixiv 登入後要抓什麼額外資料；設定遷移失敗時的處理；profile 搬移的實機行為。這些在 M1 設計與 M3 以證據確認，不能以本 ADR 視為已決。
+
+### M1 實作記錄（宿主側，2026-11-25）
+
+M1 只落地宿主與契約，尚未改動任何插件；第 1 節的「缺少或過舊時顯示明確錯誤」在 M1 已可運作，因為 SDK 2.0 宿主會把安裝中的 SDK 1.x 插件標成「請更新插件」。
+
+- **契約**：`PluginSdk/` 2.0.0（`AssemblyVersion` 2.0.0.0）。`IPlugin : IAsyncDisposable` 只有 `InitializeAsync(IPluginContext, CancellationToken)`，10 秒期限、期間不做 I/O。能力介面改為 `IArtworkSource`、`IAuthorSource`、`IAuthorPostSource`、`ITagDictionary`、`IReverseImageSearch`、`ILinkInspector`、`IUpdateSource`，共用 `IProviderCapability.ProviderId`。設定改為 `IPluginSettings.Define/ImportLegacy/Get/Set`，`PluginAction` 放進 context。刪除 `ICookieSetupProvider` 與 `IArtworkMetadataRefresher`。
+- **plugin.json**：`PluginSdk/build/SceneGallery.PluginSdk.targets` 在插件建置時產生，內容為 id、name、version、assembly、entryType、requires（sdk／core）、description、update，以及 browserProfiles 與 legacyStorageNames。宿主只讀這個檔案，不再解 `AssemblyMetadata` 字串；缺 manifest 的舊插件以 metadata 判斷 SDK 版本並顯示原因。
+- **Core**：`PluginCore/` 1.0.0，`net10.0-windows10.0.26100.0`，原語 `AtomicFileWriter`、`DebouncedDiskPersistence`、`DisposalDeadline`、`PluginOperationDrain`、`RateLimiter`、`DpapiSecretProtector`、`LegacyPluginSettingsReader`，加上 `WebViewPage`／`WebViewShutdown`（由 Fanbox 的 host 原樣搬入）。宿主自行編譯其中四個原語的原始碼而不參考 Core 組件，Core 執行時由 default ALC 載入；`PluginLoadContext.Load` 對 SDK 與 Core 都回傳 null。
+- **宿主**：`Services/Plugins/` 拆成 `PluginCatalog`（探索與 manifest）、`CoreLoader`、`CapabilityRegistry`（`All<T>`／`ForProvider<T>`／`ForPlugin<T>`，拒絕重複 `ProviderId`，內建來源一律排在最後）、`PluginSettingsStore`（`host-settings.json`，Secret 以 DPAPI 儲存，`ImportLegacy` 只在宿主尚無設定檔時讀舊檔，讀取失敗保留舊檔並用預設值）、`BrowserProfileService`（`<appData>\Profiles\<id>`，lease 計數，`legacyFolder` 一次性搬移，搬不動就沿用舊資料夾）、`PluginContext`、`PluginLifecycle`（初始化與關閉各 10 秒期限）。`PluginService` 只留 UI 需要的清單、狀態、更新與 `PluginsChanged`。
+- **移除**：`Services/CookieSetupDialogService.cs`、匯入頁的 cookie 前置檢查、三個語系的 `Import_CookieSetup` 資源。Bepis 的挑戰改由插件在自己的抓取流程內觸發登入視窗（M2 實作）。
+
+### M3：SDK 2.1 登入狀態（2026-11-27）
+
+- **契約（純新增）**：`PluginSdk/IAccountStatus.cs` 新增 `AccountSignInState { SignedIn, SignedOut, Unknown }`、`AccountStatus(State, DisplayName?)` 與 `IAccountStatus : IPluginCapability { string Slot; Task<AccountStatus> GetStatusAsync(CancellationToken) }`。每個 browser-profile slot 註冊一個；`DisplayName` 只供顯示，可為 null；無法判斷（無 WebView2 runtime、錯誤）回 `Unknown`。既有型別一律不變。
+- **版本**：套件 `2.1.0`，`AssemblyVersion` 維持 `2.0.0.0`（整個 2.x 固定，見 [plugin-conventions](plugin-conventions.md) 的 SDK package consumption），所以 2.0 與 2.1 插件都綁到宿主唯一一份 SDK。小版本由 `plugin.json` 的 `requires.sdk` 對宿主 informational version 比較（`PluginService.CheckSdk`）：同 major 且 minor ≤ 宿主即載入，2.2 在 2.1 宿主被拒並說明「Update the app」。SDK 2.1 的建置目標寫入 `requires.sdk` `2.1`。
+- **宿主**：`PluginService.AccountStatusSlotsFor`／`GetAccountStatusAsync`（經 `CapabilityRegistry.ForPlugin<IAccountStatus>` 依 Slot 比對，執行緒池呼叫、20 秒期限，例外、null、逾時都成為 `Unknown`，記錄只寫例外型別；呼叫端取消才拋 `OperationCanceledException`）。設定頁插件對話框在每個有回報者的 profile 列下顯示登入狀態與「重新檢查」，開啟時檢查、關閉時取消，插件動作按鈕執行完後重新檢查。
+- **未驗證**：實際插件的 `IAccountStatus` 實作（Pixiv／Fanbox 等 sibling repo）與實機 UI 由後續工作處理。
+
 ## 新增插件與驗證
 
-從 [MinimalPlugin](../templates/MinimalPlugin/ARCHITECTURE.md) 複製獨立 repo 骨架。它包含假來源、SDK adapter、純 parser、離線測試、CI、驗證腳本及繁中文件，不在主程式 compile glob 或正式發佈清單。HTTP、快取、Common、WebView2 只在需求出現時加入。
+從 [MinimalPlugin](../templates/MinimalPlugin/ARCHITECTURE.md) 複製獨立 repo 骨架。它包含假來源、SDK adapter、純 parser、離線測試、CI、驗證腳本及繁中文件，不在主程式 compile glob 或正式發佈清單。HTTP、快取、Core、WebView2 只在需求出現時加入。SDK 2.0 起，插件必須設定 `SceneGalleryPluginId` 等屬性讓建置產生 `plugin.json`，且執行時需要宿主旁安裝 `Plugins\SceneGallery.PluginCore\`；`eng/Verify-Plugin.ps1` 兩者都會檢查。
 
-單 repo：執行該 repo 的 `eng/Verify-Plugin.ps1`。五 repo 本地整合：在主程式執行 [Verify-PluginWorkspace](../eng/Verify-PluginWorkspace.ps1)。此工具只做 local-feed 打包、各 repo fresh restore/test/產物驗證、範例與正式 loader probe；不改 Git、不部署、不發布。
+單 repo：執行該 repo 的 `eng/Verify-Plugin.ps1`。多 repo 本地整合：在主程式執行 [Verify-PluginWorkspace](../eng/Verify-PluginWorkspace.ps1)。此工具只做 local-feed 打包、各 repo fresh restore/test/產物驗證、範例與正式 loader probe；不改 Git、不部署、不發布。它目前仍只列四個插件 repo，等 M2 把六個插件改到 SDK 2.0 後再一併更新。
 
 Loader probe 使用正式 PluginLoadContext，檢查 reflection discovery、capabilities、default-context SDK identity 和無參數建立/Dispose；不代表已驗證登入、API、真實 browser challenge 或 UI。
 

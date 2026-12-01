@@ -2,6 +2,8 @@
 
 交接版本 v3，2026-09-27。先讀 [架構與決策](plugin-architecture.md) 和 [工程規範](plugin-conventions.md)。
 
+> **目前狀態（2026-11-25）**：本文件記錄的是 2026-09-27 那一輪（SDK 1.3、source-only Common）的結果，仍適用於已發布的宿主 v0.4.0、SDK 1.3.0 與 Common 0.2.0。下一輪是 [ADR-005](plugin-architecture.md) 的 SDK 2.0／獨立 Core／宿主擁有 profile 重寫：M0（基線與 ADR）見 [handoffs/phase-133](handoffs/phase-133.md)，M1（宿主與契約）見 [handoffs/phase-134](handoffs/phase-134.md)。那一輪完成前，本文件下方的 Common／SDK 1.x 敘述是已發布狀態，不是工作樹狀態。
+
 ## 結果與責任
 
 四插件維持獨立 repo／原 settings/cache schemas。最初計畫固定 SDK1.0.0；使用者在 2026-09-26 選擇保留工作樹中較新的 SDK 套件 1.3.0 與 Pixiv tag 功能，AssemblyVersion 仍為 1.0.0.0，宿主提供唯一 runtime assembly。Bepis 的 cookie lifetime、Pixiv 的 force-refresh cache/avatar、Fanbox 的 preview persistence 與 dispatcher cleanup 已以失敗優先測試修正；GitHub updater 等價拆分 client/policy。這次重構沒有新增宿主 UI 改動、沒有通用 plugin base。
@@ -33,7 +35,7 @@
 pwsh -NoProfile -File eng/Verify-PluginWorkspace.ps1
 
 # 只有主程式 checkout 時可獨立驗證共用基礎
-dotnet test PluginCommon.Tests/SceneGallery.PluginCommon.Tests.csproj -c Release
+dotnet test PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release
 pwsh -NoProfile -File scripts/Test-PluginPackages.ps1
 ```
 

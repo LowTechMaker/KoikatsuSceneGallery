@@ -47,10 +47,23 @@
         One level down only: a plugin repo's main project sits at its root,
         while its test project lives one folder deeper and must not be built
         into the app.
+
+        Only SDK 2.0 projects are built (ADR-005): they are the ones that
+        declare `SceneGalleryPluginId`, because the SDK 2.0 build targets
+        require it to generate plugin.json. An SDK 1.x plugin repo left in the
+        workspace is a real repo, but this app can no longer load it, so
+        building it here would only produce a confusing failure.
       -->
-      <LocalPluginProject Include="$(LocalPluginSearchRoot)\*\SceneGallery.Plugin.*.csproj" />
+      <_AllLocalPluginProject Include="$(LocalPluginSearchRoot)\*\SceneGallery.Plugin.*.csproj" />
+      <LocalPluginProject Include="@(_AllLocalPluginProject)"
+                          Condition="$([System.IO.File]::ReadAllText('%(_AllLocalPluginProject.Identity)').Contains('SceneGalleryPluginId'))" />
+      <_SkippedLocalPluginProject Include="@(_AllLocalPluginProject)" Exclude="@(LocalPluginProject)" />
       <LocalPluginFeedPackage Include="$(LocalPluginFeedDir)\*.nupkg" />
     </ItemGroup>
+
+    <Message Importance="high"
+             Text="Local plugins: skipping @(_SkippedLocalPluginProject->'%(Filename)', ', ') - not an SDK 2.0 plugin, so this app cannot load it."
+             Condition="'@(_SkippedLocalPluginProject)' != ''" />
 
     <PropertyGroup>
       <_LocalPluginConfigArg Condition="'$(LocalPluginRestoreConfig)' != '' and '@(LocalPluginFeedPackage)' != ''"> -p:RestoreConfigFile=&quot;$(LocalPluginRestoreConfig)&quot;</_LocalPluginConfigArg>
@@ -61,7 +74,7 @@
              Text="Local plugins: building @(LocalPluginProject->'%(Filename)', ', ') -&gt; $(_LocalPluginTargetDir)"
              Condition="'@(LocalPluginProject)' != ''" />
     <Message Importance="high"
-             Text="Local plugins: no sibling plugin projects under $(LocalPluginSearchRoot)."
+             Text="Local plugins: no sibling SDK 2.0 plugin projects under $(LocalPluginSearchRoot)."
              Condition="'@(LocalPluginProject)' == ''" />
 
     <!--
@@ -107,6 +120,47 @@
     <Message Importance="high"
              Text="Local plugins ready: @(_DeployedPluginAssembly->'%(Filename)'->Distinct(), ', ')"
              Condition="'@(_DeployedPluginAssembly)' != ''" />
+  </Target>
+
+  <!--
+    The shared Core (SceneGallery.PluginCore, ADR-005) is installed next to the
+    plugins, not referenced by the app: the host compiles the few Core sources it
+    needs (`AtomicFileWriter`, `DebouncedDiskPersistence`, ...) and loads the real
+    assembly at runtime from Plugins\SceneGallery.PluginCore\, so plugins and the
+    host share one copy. A Debug build has to put it there itself, or every
+    plugin that needs Core reports it as missing on launch.
+  -->
+  <Target Name="DeployLocalPluginCore"
+          AfterTargets="Build"
+          Condition="'$(BuildLocalPlugins)' == 'true'">
+
+    <PropertyGroup>
+      <_LocalPluginCoreProject>$(MSBuildThisFileDirectory)..\PluginCore\SceneGallery.PluginCore.csproj</_LocalPluginCoreProject>
+      <_LocalPluginCoreFolder>$(MSBuildProjectDirectory)\$(OutDir)Plugins\SceneGallery.PluginCore</_LocalPluginCoreFolder>
+    </PropertyGroup>
+
+    <MSBuild Projects="$(_LocalPluginCoreProject)"
+             Targets="Build"
+             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier)"
+             ContinueOnError="WarnAndContinue"
+             Condition="Exists('$(_LocalPluginCoreProject)')">
+      <Output TaskParameter="TargetOutputs" ItemName="_LocalPluginCoreAssembly" />
+    </MSBuild>
+
+    <ItemGroup Condition="'@(_LocalPluginCoreAssembly)' != ''">
+      <_LocalPluginCoreFile Include="@(_LocalPluginCoreAssembly)" />
+      <_LocalPluginCoreDeps Include="%(RootDir)%(Directory)SceneGallery.PluginCore.deps.json"
+                            Condition="Exists('%(RootDir)%(Directory)SceneGallery.PluginCore.deps.json')" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(_LocalPluginCoreFile);@(_LocalPluginCoreDeps)"
+          DestinationFolder="$(_LocalPluginCoreFolder)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_LocalPluginCoreFile)' != ''" />
+
+    <Message Importance="high"
+             Text="Local plugin Core: $(_LocalPluginCoreFolder)"
+             Condition="'@(_LocalPluginCoreFile)' != ''" />
   </Target>
 
 </Project>

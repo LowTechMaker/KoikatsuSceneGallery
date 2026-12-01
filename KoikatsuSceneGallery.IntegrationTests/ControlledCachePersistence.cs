@@ -1,5 +1,5 @@
 using KoikatsuSceneGallery.Services;
-using SceneGallery.PluginCommon;
+using SceneGallery.PluginCore;
 
 namespace KoikatsuSceneGallery.IntegrationTests;
 

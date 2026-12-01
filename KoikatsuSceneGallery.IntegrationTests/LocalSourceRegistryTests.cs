@@ -150,7 +150,7 @@ public sealed class LocalSourceRegistryTests
 
         Assert.Equal("小明", registry.Find("local-k7f3q9")?.DisplayName);
 
-        var info = await provider.GetAuthorInfoAsync(
+        var info = await provider.GetAuthorAsync(
             new AuthorKey(LocalSourceIdentity.ProviderId, "local-k7f3q9"),
             forceRefresh: false,
             CancellationToken.None);
@@ -369,7 +369,7 @@ public sealed class LocalSourceRegistryTests
         Assert.Null(registry.Find("local-aaabbb"));
         Assert.True(Directory.Exists(second));
 
-        var info = await provider.GetAuthorInfoAsync(
+        var info = await provider.GetAuthorAsync(
             new AuthorKey(LocalSourceIdentity.ProviderId, "local-k7f3q9"),
             forceRefresh: true,
             CancellationToken.None);
@@ -413,9 +413,10 @@ public sealed class LocalSourceRegistryTests
         var artworkId = new ArtworkId(LocalSourceIdentity.ProviderId, "whatever");
 
         Assert.Null(provider.TryParseFilename("card_12345678.png"));
-        Assert.Null(provider.TryParseArtworkFolderName("Title (12345678)"));
+        Assert.Null(((IArtworkSource)provider).TryParseFolderName("Title (12345678)"));
         Assert.Null(provider.TryParseUrl("https://www.pixiv.net/artworks/12345678"));
-        Assert.Null(await provider.FetchArtworkInfoAsync(artworkId, CancellationToken.None));
+        Assert.Equal(ArtworkFetchStatus.Failed,
+            (await provider.FetchAsync(artworkId, new ArtworkFetchOptions(), CancellationToken.None)).Status);
         Assert.Equal("", provider.GetArtworkUrl(artworkId));
         Assert.Equal("", provider.GetProfileUrl(new AuthorKey(LocalSourceIdentity.ProviderId, "local-k7f3q9")));
     }
@@ -425,9 +426,9 @@ public sealed class LocalSourceRegistryTests
     {
         var (_, provider, _) = Build();
 
-        Assert.Null(await provider.GetAuthorInfoAsync(
+        Assert.Null(await provider.GetAuthorAsync(
             new AuthorKey(LocalSourceIdentity.ProviderId, "local-zzzzzz"), false, CancellationToken.None));
-        Assert.Null(await provider.GetAuthorInfoAsync(
+        Assert.Null(await provider.GetAuthorAsync(
             new AuthorKey("pixiv", "12345678"), false, CancellationToken.None));
     }
 
@@ -438,11 +439,11 @@ public sealed class LocalSourceRegistryTests
     {
         var (registry, provider, _) = Build();
 
-        Assert.True(provider.UsesRatingFolders);
-        Assert.Equal(LocalFolderName, provider.DestinationFolderName);
+        Assert.True(provider.Destination.UsesRatingFolders);
+        Assert.Equal(LocalFolderName, provider.Destination.FolderName);
 
         registry.UpdateConfiguration([], ImportSubfolder, "本地");
-        Assert.Equal("本地", provider.DestinationFolderName);
+        Assert.Equal("本地", provider.Destination.FolderName);
     }
 
     // A source owns one folder per library root, because a card lands under the

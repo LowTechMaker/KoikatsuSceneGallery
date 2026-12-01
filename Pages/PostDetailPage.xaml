@@ -38,7 +38,6 @@
                     Orientation="Horizontal"
                     Spacing="{StaticResource Space8}">
                     <Button
-                        x:Uid="PostDetail_OpenInBrowser"
                         AutomationProperties.AutomationId="PostOpenInBrowserButton"
                         Click="OpenInBrowser_Click">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
@@ -48,7 +47,6 @@
                     </Button>
                     <Button
                         x:Name="SaveButton"
-                        x:Uid="PostDetail_Save"
                         AutomationProperties.AutomationId="PostSaveButton"
                         Click="Save_Click"
                         IsEnabled="{x:Bind ViewModel.CanSave, Mode=OneWay}">

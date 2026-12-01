@@ -533,6 +533,8 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
                 : cachedRatings;
             finalRatings.Observe(_logger, "Gallery.ReloadRatings");
             _sceneCardService.StartWatching(paths);
+            var liveCards = Cards.ToArray();
+            Task.Run(() => _metadataService.Prune(liveCards)).Observe(_logger, "Gallery.PruneMetadata");
             if (_pluginAnalysisEnabled)
                 StartMetadataScan();
 

@@ -156,7 +156,7 @@ public sealed partial class ArtworkRefetchScanTests : IDisposable
         _provider.Answer = id => Info(id, "New title", "戀活！");
 
         var post = Assert.Single((await _service.ScanProviderPostDataAsync("pixiv", default)).Posts);
-        Assert.Equal(ArtworkRefreshStatus.Found, await _service.RefreshArtworkDetailAsync(post, default));
+        Assert.Equal(ArtworkFetchStatus.Found, await _service.RefreshArtworkDetailAsync(post, default));
 
         var written = new PostMetadataStore().Read(_author, "pixiv", "1001")!;
         Assert.Equal("New title", written.Title);
@@ -176,7 +176,7 @@ public sealed partial class ArtworkRefetchScanTests : IDisposable
         _provider.Answer = _ => null;
 
         var post = Assert.Single((await _service.ScanProviderPostDataAsync("pixiv", default)).Posts);
-        Assert.Equal(ArtworkRefreshStatus.Gone, await _service.RefreshArtworkDetailAsync(post, default));
+        Assert.Equal(ArtworkFetchStatus.Gone, await _service.RefreshArtworkDetailAsync(post, default));
 
         Assert.Equal(before, File.ReadAllText(sidecar));
     }
@@ -352,21 +352,21 @@ public sealed partial class ArtworkRefetchScanTests : IDisposable
     [GeneratedRegex(@"^(?<id>\d+)_p\d+")]
     private static partial Regex IdInFileName();
 
-    private class PlainProvider : ICardImportProvider, IFolderAuthorProvider, IImportDestinationProvider
+    private class PlainProvider : IArtworkSource, IAuthorSource
     {
-        public string Name => "Fake pixiv";
-        public string Version => "1.0";
         public string ProviderId => "pixiv";
-        public string DestinationFolderName => "Pixiv";
-        public bool UsesRatingFolders => true;
-        public void Initialize(IPluginHost host) { }
+
+        public ImportDestination Destination => new("Pixiv", UsesRatingFolders: true);
+
+        /// <summary>A plain provider does not opt into the bulk re-fetch.</summary>
+        public virtual bool CanRefresh => false;
 
         public ParsedAuthor? TryParseFolderName(string folderName)
             => NameWithId().Match(folderName) is { Success: true } m
                 ? new ParsedAuthor(new AuthorKey(ProviderId, m.Groups["id"].Value), m.Groups["name"].Value)
                 : null;
 
-        public Task<AuthorInfo?> GetAuthorInfoAsync(AuthorKey key, bool forceRefresh, CancellationToken ct)
+        public Task<AuthorInfo?> GetAuthorAsync(AuthorKey key, bool forceRefresh, CancellationToken ct)
             => Task.FromResult<AuthorInfo?>(null);
 
         public string GetProfileUrl(AuthorKey key) => "";
@@ -374,16 +374,19 @@ public sealed partial class ArtworkRefetchScanTests : IDisposable
         public ArtworkId? TryParseFilename(string fileName)
             => IdInFileName().Match(fileName) is { Success: true } m ? new ArtworkId(ProviderId, m.Groups["id"].Value) : null;
 
-        public ArtworkId? TryParseArtworkFolderName(string folderName)
+        // Explicit: IAuthorSource has a TryParseFolderName of its own.
+        ArtworkId? IArtworkSource.TryParseFolderName(string folderName)
             => NameWithId().Match(folderName) is { Success: true } m ? new ArtworkId(ProviderId, m.Groups["id"].Value) : null;
 
-        public Task<ArtworkInfo?> FetchArtworkInfoAsync(ArtworkId id, CancellationToken ct, bool saveToLocalCache = true)
-            => Task.FromResult<ArtworkInfo?>(null);
+        public ArtworkId? TryParseUrl(string url) => null;
+
+        public virtual Task<ArtworkFetchResult> FetchAsync(ArtworkId id, ArtworkFetchOptions options, CancellationToken ct)
+            => Task.FromResult(ArtworkFetchResult.Failed);
 
         public string GetArtworkUrl(ArtworkId id) => "";
     }
 
-    private sealed class Provider : PlainProvider, IArtworkMetadataRefresher
+    private sealed class Provider : PlainProvider
     {
         /// <summary>The artwork, or null for "deleted or private".</summary>
         public Func<ArtworkId, ArtworkInfo?> Answer { get; set; } = _ => null;
@@ -391,10 +394,12 @@ public sealed partial class ArtworkRefetchScanTests : IDisposable
         /// <summary>When set, every request fails instead of being answered.</summary>
         public bool Fail { get; set; }
 
-        public Task<ArtworkRefreshResult> RefreshArtworkAsync(ArtworkId id, CancellationToken ct)
+        public override bool CanRefresh => true;
+
+        public override Task<ArtworkFetchResult> FetchAsync(ArtworkId id, ArtworkFetchOptions options, CancellationToken ct)
             => Task.FromResult(Fail
-                ? ArtworkRefreshResult.Failed
-                : Answer(id) is { } info ? ArtworkRefreshResult.Found(info) : ArtworkRefreshResult.Gone);
+                ? ArtworkFetchResult.Failed
+                : Answer(id) is { } info ? ArtworkFetchResult.Found(info) : ArtworkFetchResult.Gone);
     }
 
     private sealed class Logger : IAppLogger

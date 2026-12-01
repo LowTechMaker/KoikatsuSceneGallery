@@ -680,6 +680,51 @@
   <data name="Plugins_Save" xml:space="preserve">
     <value>Save</value>
   </data>
+  <data name="Plugins_ProfileLabel" xml:space="preserve">
+    <value>Sign-in</value>
+  </data>
+  <data name="Plugins_ProfileLabelSlot" xml:space="preserve">
+    <value>Sign-in ({0})</value>
+  </data>
+  <data name="Plugins_ProfileShared" xml:space="preserve">
+    <value>{0} (shared with {1})</value>
+  </data>
+  <data name="Plugins_ProfileNotShared" xml:space="preserve">
+    <value>{0} (not shared with other plugins)</value>
+  </data>
+  <data name="Plugins_ProfileOwn" xml:space="preserve">
+    <value>Own profile ({0})</value>
+  </data>
+  <data name="Plugins_ProfileNameSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="Plugins_ProfileSeparateHeader" xml:space="preserve">
+    <value>Separate sign-in</value>
+  </data>
+  <data name="Plugins_ProfileSeparateDesc" xml:space="preserve">
+    <value>Give this plugin its own browser profile instead of sharing a sign-in with other plugins. Takes effect after you restart the app. The first time you turn it on, the separate profile is empty, so you must sign in again in this plugin.</value>
+  </data>
+  <data name="Plugins_ProfileRestartNeeded" xml:space="preserve">
+    <value>Restart the app to apply the sign-in change.</value>
+  </data>
+  <data name="Plugins_ProfileAccountChecking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="Plugins_ProfileAccountSignedInAs" xml:space="preserve">
+    <value>Signed in: {0}</value>
+  </data>
+  <data name="Plugins_ProfileAccountSignedIn" xml:space="preserve">
+    <value>Signed in</value>
+  </data>
+  <data name="Plugins_ProfileAccountSignedOut" xml:space="preserve">
+    <value>Not signed in</value>
+  </data>
+  <data name="Plugins_ProfileAccountUnknown" xml:space="preserve">
+    <value>Could not check the sign-in</value>
+  </data>
+  <data name="Plugins_ProfileAccountRecheck" xml:space="preserve">
+    <value>Check again</value>
+  </data>
   <!-- ImportPage -->
   <data name="Nav_Import.Content" xml:space="preserve">
     <value>Import</value>
@@ -739,9 +784,6 @@
   </data>
   <data name="Import_ScanningHint.Text" xml:space="preserve">
     <value>Scanning files…</value>
-  </data>
-  <data name="Import_CookieSetup.Text" xml:space="preserve">
-    <value>Setup cookies</value>
   </data>
   <data name="Import_RefreshLibraryIndex.Text" xml:space="preserve">
     <value>Rescan library</value>
@@ -1417,6 +1459,8 @@
   <data name="LocalSources_FolderAutomationName" xml:space="preserve"><value>Staged cards. Drag onto a source, or open the context menu to choose one.</value></data>
   <data name="LocalSources_ImportToMenuHeader" xml:space="preserve"><value>Import to</value></data>
   <data name="LocalSources_AddSource.Text" xml:space="preserve"><value>New source</value></data>
+  <data name="LocalSources_ImportFiles.Text" xml:space="preserve"><value>Import files</value></data>
+  <data name="LocalSources_CloseDrawer.ToolTipService.ToolTip" xml:space="preserve"><value>Hide import panel</value></data>
   <data name="LocalSources_DropCaption" xml:space="preserve"><value>Import to {0}</value></data>
   <data name="LocalSources_ImportingTo" xml:space="preserve"><value>Importing to {0}…</value></data>
   <data name="LocalSources_ImportSucceeded" xml:space="preserve"><value>Imported {0} card(s) to {1}.</value></data>
@@ -1499,10 +1543,28 @@
     <value>Joker</value>
   </data>
   <data name="Discovery_PokerHandEnd" xml:space="preserve">
-    <value>Hand dealt · 13 cards</value>
+    <value>Hand dealt · {0} cards</value>
   </data>
   <data name="Discovery_PokerProgress" xml:space="preserve">
     <value>Hand {0} · {1} of {2} cards drawn</value>
+  </data>
+  <data name="Discovery_PokerProgressDeck" xml:space="preserve">
+    <value>Hand {0} · {1} / {2} cards · {3:N0} left in deck</value>
+  </data>
+  <data name="Discovery_DealNextHand" xml:space="preserve">
+    <value>Deal next hand</value>
+  </data>
+  <data name="Discovery_DeckTooltip" xml:space="preserve">
+    <value>Draw deck ({0:N0} left) — click to deal next hand</value>
+  </data>
+  <data name="Discovery_DeckNewRound" xml:space="preserve">
+    <value>Deck empty · Start new round</value>
+  </data>
+  <data name="Discovery_DeckRemainingLabel" xml:space="preserve">
+    <value>{0:N0} left in deck</value>
+  </data>
+  <data name="Discovery_PokerSubtitle" xml:space="preserve">
+    <value>Explore your library as a hand of cards on a rack. Hover to peek, click to inspect.</value>
   </data>
   <data name="Gallery_SortAscending.Text" xml:space="preserve">
     <value>Ascending</value>
@@ -1577,10 +1639,31 @@
     <value>Animate closing a group</value>
   </data>
   <data name="SC_PokerHand.Description" xml:space="preserve">
-    <value>Draw 13 cards at a time instead of scrolling endlessly. Now and then one is a joker, pulled from the largest files. Turn this off for the classic random scroll</value>
+    <value>Deal a hand onto the card rack instead of scrolling endlessly. Occasionally includes a joker from your largest files. Hand size can be customized under Experimental settings</value>
   </data>
   <data name="SC_PokerHand.Header" xml:space="preserve">
     <value>Deal discovery as a hand of cards</value>
+  </data>
+  <data name="SC_DiscoveryHandPreset.Header" xml:space="preserve">
+    <value>Discovery hand size</value>
+  </data>
+  <data name="SC_DiscoveryHandPreset.Description" xml:space="preserve">
+    <value>Choose how many cards are dealt onto the rack per hand in Random Discovery.</value>
+  </data>
+  <data name="Discovery_HandPreset_FiveCard.Content" xml:space="preserve">
+    <value>5 cards — Five-Card Poker</value>
+  </data>
+  <data name="Discovery_HandPreset_Uno.Content" xml:space="preserve">
+    <value>7 cards — UNO / Magic starting hand</value>
+  </data>
+  <data name="Discovery_HandPreset_Rummy.Content" xml:space="preserve">
+    <value>10 cards — Gin Rummy</value>
+  </data>
+  <data name="Discovery_HandPreset_PokerSuit.Content" xml:space="preserve">
+    <value>13 cards — Poker A–K / Bridge (Default)</value>
+  </data>
+  <data name="Discovery_HandPreset_Mahjong.Content" xml:space="preserve">
+    <value>16 cards — Taiwanese Mahjong</value>
   </data>
   <data name="TagCloud_ArticleLink.Content" xml:space="preserve">
     <value>Read on pixiv encyclopedia</value>
@@ -1596,6 +1679,15 @@
   </data>
   <data name="TagCloud_EmptyTitle.Text" xml:space="preserve">
     <value>No tags found</value>
+  </data>
+  <data name="TagCloud_Search.PlaceholderText" xml:space="preserve">
+    <value>Search tags...</value>
+  </data>
+  <data name="TagCloud_NoMatchesTitle" xml:space="preserve">
+    <value>No matching tags</value>
+  </data>
+  <data name="TagCloud_NoMatchesDescription" xml:space="preserve">
+    <value>Try a different keyword, or clear the search box to return to the tag cloud.</value>
   </data>
   <data name="TagCloud_Kind_Characters" xml:space="preserve">
     <value>Characters</value>

@@ -11,7 +11,6 @@ namespace KoikatsuSceneGallery.ViewModels;
 
 public partial class SettingsViewModel : ObservableObject
 {
-    private static readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader ResLoader = new();
     private readonly SettingsService _settingsService;
     private readonly IAppLogger _logger;
     private readonly ThumbnailCacheService _thumbnailCacheService;
@@ -97,6 +96,15 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool PokerHandEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial DiscoveryHandPreset DiscoveryHandPreset { get; set; } = DiscoveryHandPreset.PokerSuit;
+
+    public int DiscoveryHandPresetIndex
+    {
+        get => (int)DiscoveryHandPreset;
+        set { if (value >= 0) DiscoveryHandPreset = DiscoveryHandPresetExtensions.FromIndex(value); }
+    }
 
     /// <summary>
     /// Also surfaced in the title bar, so it can be flipped mid-session without
@@ -201,15 +209,15 @@ public partial class SettingsViewModel : ObservableObject
     public string KoikatsuSunshineGameFolderStatus => GameFolderStatus(KoikatsuSunshineGameFolder);
 
     private static string GameFolderDisplay(string folder)
-        => string.IsNullOrWhiteSpace(folder) ? ResLoader.GetString("Settings_Mods_NotSet") : folder;
+        => string.IsNullOrWhiteSpace(folder) ? UiText.Get("Settings_Mods_NotSet") : folder;
 
     // A folder without mods or BepInEx is most likely one level off; said, not refused.
     private static string GameFolderStatus(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return string.Empty;
-        if (!Directory.Exists(folder)) return ResLoader.GetString("Settings_Mods_FolderMissing");
+        if (!Directory.Exists(folder)) return UiText.Get("Settings_Mods_FolderMissing");
         if (!Directory.Exists(Path.Combine(folder, "mods")) && !Directory.Exists(Path.Combine(folder, "BepInEx")))
-            return ResLoader.GetString("Settings_Mods_NotAGameFolder");
+            return UiText.Get("Settings_Mods_NotAGameFolder");
         return string.Empty;
     }
 
@@ -470,6 +478,7 @@ public partial class SettingsViewModel : ObservableObject
     // Unlike the spread toggle this one changes how many cards a draw yields, so
     // the page has to restart rather than pick it up on the next append.
     public event Action? PokerHandEnabledChanged;
+    public event Action? DiscoveryHandPresetChanged;
 
     partial void OnPokerHandEnabledChanged(bool value)
     {
@@ -478,6 +487,16 @@ public partial class SettingsViewModel : ObservableObject
 
         SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
         PokerHandEnabledChanged?.Invoke();
+    }
+
+    partial void OnDiscoveryHandPresetChanged(DiscoveryHandPreset value)
+    {
+        OnPropertyChanged(nameof(DiscoveryHandPresetIndex));
+        if (_isLoading)
+            return;
+
+        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        DiscoveryHandPresetChanged?.Invoke();
     }
 
     // The title bar and the settings page both bind this, so each needs to see
@@ -729,6 +748,7 @@ public partial class SettingsViewModel : ObservableObject
             ScrollToTopOnSort = config.ScrollToTopOnSort;
             DiscoverySpreadEnabled = config.DiscoverySpreadEnabled;
             PokerHandEnabled = config.PokerHandEnabled;
+            DiscoveryHandPreset = config.DiscoveryHandPreset;
             RecordModeEnabled = config.RecordModeEnabled;
             GroupCollapseAnimationEnabled = config.GroupCollapseAnimationEnabled;
             InspectorVisible = config.InspectorVisible;
@@ -902,14 +922,14 @@ public partial class SettingsViewModel : ObservableObject
                 ? Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success
                 : Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning;
             CacheResultMessage = result.FailedCount == 0
-                ? string.Format(ResLoader.GetString("Settings_CacheCleared"), result.DeletedCount)
-                : string.Format(ResLoader.GetString("Settings_CachePartiallyCleared"), result.DeletedCount, result.FailedCount);
+                ? UiText.Format("Settings_CacheCleared", result.DeletedCount)
+                : UiText.Format("Settings_CachePartiallyCleared", result.DeletedCount, result.FailedCount);
         }
         catch (Exception ex)
         {
             _logger.LogError("Settings.ClearCache", ex);
             CacheResultSeverity = Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error;
-            CacheResultMessage = ResLoader.GetString("Settings_CacheClearFailed");
+            CacheResultMessage = UiText.Get("Settings_CacheClearFailed");
         }
         finally
         {
@@ -930,7 +950,7 @@ public partial class SettingsViewModel : ObservableObject
 
     private async Task UpdateCacheUsageAsync()
     {
-        CacheUsageText = ResLoader.GetString("Settings_CacheCalculating");
+        CacheUsageText = UiText.Get("Settings_CacheCalculating");
         try
         {
             var usage = await _thumbnailCacheService.GetCacheUsageAsync();
@@ -938,13 +958,13 @@ public partial class SettingsViewModel : ObservableObject
             double size = usage.Bytes;
             int unit = 0;
             while (size >= 1024 && unit < units.Length - 1) { size /= 1024; unit++; }
-            CacheUsageText = string.Format(ResLoader.GetString("Settings_CacheUsage"),
+            CacheUsageText = UiText.Format("Settings_CacheUsage",
                 $"{size:0.##} {units[unit]}", usage.FileCount);
         }
         catch (Exception ex)
         {
             _logger.LogError("Settings.MeasureCache", ex);
-            CacheUsageText = ResLoader.GetString("Settings_CacheUsageFailed");
+            CacheUsageText = UiText.Get("Settings_CacheUsageFailed");
         }
     }
 
@@ -1050,6 +1070,7 @@ public partial class SettingsViewModel : ObservableObject
                 ScrollToTopOnSort = ScrollToTopOnSort,
                 DiscoverySpreadEnabled = DiscoverySpreadEnabled,
                 PokerHandEnabled = PokerHandEnabled,
+                DiscoveryHandPreset = DiscoveryHandPreset,
                 RecordModeEnabled = RecordModeEnabled,
                 GroupCollapseAnimationEnabled = GroupCollapseAnimationEnabled,
                 InspectorVisible = InspectorVisible,

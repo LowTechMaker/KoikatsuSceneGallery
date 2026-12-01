@@ -1,21 +1,22 @@
 using KoikatsuSceneGallery.Helpers;
+using KoikatsuSceneGallery.Services.Plugins;
 using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.Services;
 
 /// <summary>
-/// The app's side of <see cref="ITagDictionaryProvider"/>: it asks, the plugin
+/// The app's side of <see cref="ITagDictionary"/>: it asks, the plugin
 /// answers. No network access, no parsing and no cache live here — a platform
 /// without a plugin simply has no dictionary, and that is the whole rule.
 /// </summary>
-internal sealed class TagDictionaryService(PluginService plugins, IAppLogger logger)
+internal sealed class TagDictionaryService(CapabilityRegistry capabilities, IAppLogger logger)
 {
     /// <summary>
     /// Whether this platform can describe its own tags. False for every
     /// platform whose plugin is missing, and for plugins that have no
     /// encyclopedia to offer.
     /// </summary>
-    public bool IsAvailableFor(string providerId) => plugins.TagDictionaryFor(providerId) is not null;
+    public bool IsAvailableFor(string providerId) => capabilities.ForProvider<ITagDictionary>(providerId) is not null;
 
     /// <summary>
     /// The language to ask for: the one the UI actually resolved to, not the
@@ -37,7 +38,7 @@ internal sealed class TagDictionaryService(PluginService plugins, IAppLogger log
     /// </summary>
     public TagArticle? Cached(string providerId, string tag)
     {
-        var provider = plugins.TagDictionaryFor(providerId);
+        var provider = capabilities.ForProvider<ITagDictionary>(providerId);
         if (provider is null) return null;
         try
         {
@@ -56,11 +57,11 @@ internal sealed class TagDictionaryService(PluginService plugins, IAppLogger log
     /// </summary>
     public async Task<TagArticle?> FetchAsync(string providerId, string tag, CancellationToken token)
     {
-        var provider = plugins.TagDictionaryFor(providerId);
+        var provider = capabilities.ForProvider<ITagDictionary>(providerId);
         if (provider is null) return null;
         try
         {
-            return await provider.FetchTagAsync(tag, Language, token);
+            return await provider.FetchAsync(tag, Language, token);
         }
         catch (OperationCanceledException)
         {
@@ -93,7 +94,7 @@ internal sealed class TagDictionaryService(PluginService plugins, IAppLogger log
         Action<string, TagArticle> onResolved,
         CancellationToken token)
     {
-        if (plugins.TagDictionaryFor(providerId) is null) return;
+        if (capabilities.ForProvider<ITagDictionary>(providerId) is null) return;
 
         foreach (var tag in tags)
         {

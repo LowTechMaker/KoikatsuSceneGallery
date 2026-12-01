@@ -85,6 +85,7 @@ public static class SettingsSearchIndex
         Card("SC_VisualSimilarity", Experimental),
         Card("SC_ThumbnailSize", Experimental),
         Card("SC_SquareCorners", Experimental),
+        Card("SC_DiscoveryHandPreset", Experimental),
     ];
 
     private static SettingsSearchEntry Card(string uid, int tab) => new(uid, tab, IsCard: true);

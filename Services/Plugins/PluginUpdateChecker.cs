@@ -22,40 +22,40 @@ internal sealed class PluginUpdateChecker
 
     public async Task<Dictionary<string, PluginUpdateInfo>> CheckUpdatesAsync(
         IReadOnlyList<LoadedPluginInfo> plugins,
-        IReadOnlyList<IPluginUpdateProvider> updateProviders,
+        IReadOnlyList<IUpdateSource> updateSources,
         CancellationToken ct)
     {
         var candidates = plugins
-            .Where(p => p.UpdateUrl is { Length: > 0 })
+            .Where(p => p.Status == PluginStatus.Loaded && p.UpdateUrl is { Length: > 0 })
             .ToList();
 
         if (candidates.Count == 0)
             return [];
 
-        var tasks = candidates.Select(p => CheckOneAsync(p, updateProviders, ct));
+        var tasks = candidates.Select(p => CheckOneAsync(p, updateSources, ct));
         var pairs = await Task.WhenAll(tasks).ConfigureAwait(false);
         return pairs
             .Where(p => p.Info is not null)
-            .ToDictionary(p => p.Name, p => p.Info!);
+            .ToDictionary(p => p.Id, p => p.Info!);
     }
 
-    private async Task<(string Name, PluginUpdateInfo? Info)> CheckOneAsync(
+    private async Task<(string Id, PluginUpdateInfo? Info)> CheckOneAsync(
         LoadedPluginInfo plugin,
-        IReadOnlyList<IPluginUpdateProvider> updateProviders,
+        IReadOnlyList<IUpdateSource> updateSources,
         CancellationToken ct)
     {
         try
         {
             var request = new PluginUpdateRequest(plugin.Name, plugin.Version, plugin.UpdateUrl!);
-            foreach (var provider in updateProviders)
+            foreach (var source in updateSources)
             {
-                if (!provider.CanCheckUpdate(request))
+                if (!source.CanCheck(request))
                     continue;
 
-                var result = await provider.CheckUpdateAsync(request, ct).ConfigureAwait(false);
+                var result = await source.CheckAsync(request, ct).ConfigureAwait(false);
                 if (result is not null && IsNewer(result.Version, plugin.Version))
                 {
-                    return (plugin.Name, new PluginUpdateInfo
+                    return (plugin.Id, new PluginUpdateInfo
                     {
                         Version = result.Version,
                         DownloadUrl = result.DownloadUrl,
@@ -63,18 +63,18 @@ internal sealed class PluginUpdateChecker
                     });
                 }
 
-                return (plugin.Name, null);
+                return (plugin.Id, null);
             }
 
             var json = await Http.GetStringAsync(plugin.UpdateUrl!, ct).ConfigureAwait(false);
             var info = JsonSerializer.Deserialize<PluginUpdateInfo>(json, JsonOptions);
             if (info?.Version is not null && IsNewer(info.Version, plugin.Version))
             {
-                return (plugin.Name, info);
+                return (plugin.Id, info);
             }
         }
         catch (Exception ex) { _logger.LogError("PluginUpdate.Check", ex, plugin.UpdateUrl); }
-        return (plugin.Name, null);
+        return (plugin.Id, null);
     }
 
     private static bool IsNewer(string remoteVersion, string localVersion)

@@ -58,7 +58,7 @@ public sealed partial class LibraryBrowser : UserControl
     private System.Numerics.Vector2 _drillOrigin;
     private bool _leavingGroup;
     private Frame? _frame;
-    private bool _active, _reload, _syncing, _entriesDetached;
+    private bool _active, _reload, _syncing;
     private string? _groupKey, _groupTitle, _returnPath;
     private double _returnOffset;
     private int _returnIndex;
@@ -74,7 +74,7 @@ public sealed partial class LibraryBrowser : UserControl
         _refresh.Tick += (_, _) => Refresh();
         _search = DispatcherQueue.CreateTimer(); _search.Interval = AppTiming.SearchDebounce; _search.IsRepeating = false;
         _search.Tick += (_, _) => ApplySearch();
-        InitInspector();
+        InitInspectorHost();
         Loaded += (_, _) => _layout?.OnLoaded(RequestVisible);
     }
     /// <summary>The card grid, for hosts that animate its containers on entry.</summary>
@@ -110,6 +110,7 @@ public sealed partial class LibraryBrowser : UserControl
     public void Activate(Frame frame)
     {
         _frame = frame; _active = true;
+        UpdateInspectorVisibility();
         SetScopedMetadataSubscriptions(true);
         SetScopedRatingSubscriptions(true);
         if (_scope is null || VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) VM.Activate();
@@ -141,12 +142,11 @@ public sealed partial class LibraryBrowser : UserControl
         // The control is reused across navigations, so half-finished state must not survive.
         _leavingGroup = false;
         CardMotion.Reset(GalleryGrid);
-        _loupe.Close();
+        _loupe?.Close();
         SetScopedMetadataSubscriptions(false);
         SetScopedRatingSubscriptions(false);
         if (_scope is null || VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) VM.CancelPendingWork();
-        foreach (var item in _items) { _adapter?.Thumbnail(item.Card, true); item.Dispose(); }
-        _entriesDetached = true;
+        foreach (var item in _items) _adapter?.Thumbnail(item.Card, true);
     }
     private void Load()
     {
@@ -177,7 +177,7 @@ public sealed partial class LibraryBrowser : UserControl
         if (_keys.TryGetValue(cacheKey, out var key)) return key;
         // Shared with the tag page through CardGroupKey; only the cache is local.
         key = CardGroupKey.For(card,
-            App.Services.GetRequiredService<PluginService>(),
+            App.Services.GetRequiredService<PluginService>().Capabilities,
             App.Services.GetRequiredService<IAppLogger>());
         return _keys[cacheKey] = key;
     }
@@ -194,14 +194,13 @@ public sealed partial class LibraryBrowser : UserControl
         }
         var groups = _groupKey is null && _adapter.GroupingEnabled ? GalleryGrouping.Create(visible, Key)
             : visible.Select(c => new GalleryGroup<CardBase>(Key(c), [c])).ToArray();
-        bool changed = _entriesDetached || groups.Count != _items.Count || groups.Where((g, i) =>
+        bool changed = groups.Count != _items.Count || groups.Where((g, i) =>
             g.Key != _items[i].Key || !_items[i].Members.SequenceEqual(g.Members) || _items[i].ShowTitle != VM.ShowFileNames).Any();
         if (changed)
         {
             // The tiles are rebuilt, which drops the selection; the cards that
             // are still shown are selected again (LibraryBrowser.Selection.cs).
             var selected = RememberSelection();
-            _entriesDetached = false;
             using (_view.DeferRefresh())
             {
                 foreach (var item in _items) item.Dispose();
@@ -209,7 +208,7 @@ public sealed partial class LibraryBrowser : UserControl
                 foreach (var group in groups) _items.Add(new(group.Key, group.Members, VM.ShowFileNames));
             }
             RestoreSelection(selected);
-            _loupe.UpdateCards(VisibleCards());
+            _loupe?.UpdateCards(VisibleCards());
         }
         Heading.Text = _groupKey is null ? _adapter.Title : _groupTitle;
         // Three cases, and only the middle one is the host's business:

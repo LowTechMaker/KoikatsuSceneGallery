@@ -1,4 +1,5 @@
-﻿using KoikatsuSceneGallery.Helpers;
+﻿using KoikatsuSceneGallery.Controls;
+using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using KoikatsuSceneGallery.ViewModels;
@@ -6,15 +7,13 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.Windows.ApplicationModel.Resources;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 
 namespace KoikatsuSceneGallery.Pages;
 
 public sealed partial class AuthorDetailPage : Page
 {
-    private static readonly ResourceLoader ResLoader = new();
-
     public AuthorDetailViewModel ViewModel { get; } = new(
         App.Services.GetService<AuthorPostService>(),
         App.Services.GetRequiredService<GalleryViewModel>(),
@@ -50,6 +49,12 @@ public sealed partial class AuthorDetailPage : Page
     private GridView CoordinatesGrid => CoordinatesBrowser.ItemsGrid;
     private bool _browsersInitialized;
     private bool _isNavigatedTo;
+    private bool _syncingTabSelection;
+    private int _selectedTabIndex = OverviewTabIndex;
+    private LibraryBrowser? _activeBrowser;
+
+    public bool IsLocalDropTarget => ViewModel.IsLocalSource;
+
     private void InitializeBrowsers()
     {
         if (_browsersInitialized) return;
@@ -65,7 +70,14 @@ public sealed partial class AuthorDetailPage : Page
         {
             if (_navigationParameter?.BrowserStates.TryGetValue(index, out var saved) == true) browser.RestoreState(saved);
             browser.OpeningDetail += () => SetRestoreSelectedTabOnBack(index);
-            browser.Loaded += (_, _) => browser.Activate(Frame);
+            browser.Loaded += (_, _) =>
+            {
+                if (_isNavigatedTo && _selectedTabIndex == index)
+                {
+                    _activeBrowser = browser;
+                    browser.Activate(Frame);
+                }
+            };
             browser.Unloaded += (_, _) => browser.Deactivate();
         }
     }
@@ -75,9 +87,12 @@ public sealed partial class AuthorDetailPage : Page
         InitializeComponent();
         BackNavigation.EscapeGoesBack(this);
         // This page is parameterized by author. Reusing one required cache entry
-        // for every author lets Pivot retain visual state from the previous
+        // for every author lets controls retain visual state from the previous
         // author, so keep the visual tree scoped to one navigation entry.
         NavigationCacheMode = NavigationCacheMode.Disabled;
+        TabSelectorBar.Loaded += (_, _) => SyncTabSelectorSelection();
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        UpdateTabLabels();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -149,6 +164,8 @@ public sealed partial class AuthorDetailPage : Page
     {
         base.OnNavigatedFrom(e);
         _isNavigatedTo = false;
+        _activeBrowser?.Deactivate();
+        _activeBrowser = null;
         if (_navigationParameter is not null && _browsersInitialized)
             foreach (var (browser, index) in new[] { (ScenesBrowser, ScenesTabIndex), (CharactersBrowser, CharactersTabIndex), (CoordinatesBrowser, CoordinatesTabIndex) })
                 _navigationParameter.BrowserStates[index] = browser.SaveState();
@@ -348,6 +365,15 @@ public sealed partial class AuthorDetailPage : Page
 
     public static string FormatCount(int count) => $"({count})";
 
+    public static string FormatSummaryCounts(int sceneCount, int characterCount, int coordinateCount)
+    {
+        var parts = new List<string>(3);
+        if (sceneCount > 0) parts.Add($"{UiText.Get("AuthorDetail_ScenesTab.Text")} {sceneCount}");
+        if (characterCount > 0) parts.Add($"{UiText.Get("AuthorDetail_CharactersTab.Text")} {characterCount}");
+        if (coordinateCount > 0) parts.Add($"{UiText.Get("AuthorDetail_CoordinatesTab.Text")} {coordinateCount}");
+        return string.Join(" · ", parts);
+    }
+
     public static BitmapImage? CreateThumbnail(Uri? uri) =>
         uri is null ? null : new BitmapImage { DecodePixelWidth = 300, UriSource = uri };
 
@@ -374,25 +400,25 @@ public sealed partial class AuthorDetailPage : Page
 
     private void Shuffle_Click(object sender, RoutedEventArgs e)
     {
-        if (ReferenceEquals(TabPivot.SelectedItem, ScenesPivotItem) && ViewModel.Scenes.Count > 0)
+        if (_selectedTabIndex == ScenesTabIndex && ViewModel.Scenes.Count > 0)
         {
             SetRestoreSelectedTabOnBack(ScenesTabIndex);
             Frame.Navigate(typeof(CardViewerPage),
                 CreateScopedParameter(ViewModel.Scenes[Random.Shared.Next(ViewModel.Scenes.Count)]));
         }
-        else if (ReferenceEquals(TabPivot.SelectedItem, CharactersPivotItem) && ViewModel.Characters.Count > 0)
+        else if (_selectedTabIndex == CharactersTabIndex && ViewModel.Characters.Count > 0)
         {
             SetRestoreSelectedTabOnBack(CharactersTabIndex);
             Frame.Navigate(typeof(CardViewerPage),
                 CreateScopedParameter(ViewModel.Characters[Random.Shared.Next(ViewModel.Characters.Count)]));
         }
-        else if (ReferenceEquals(TabPivot.SelectedItem, CoordinatesPivotItem) && ViewModel.Coordinates.Count > 0)
+        else if (_selectedTabIndex == CoordinatesTabIndex && ViewModel.Coordinates.Count > 0)
         {
             SetRestoreSelectedTabOnBack(CoordinatesTabIndex);
             Frame.Navigate(typeof(CardViewerPage),
                 CreateScopedParameter(ViewModel.Coordinates[Random.Shared.Next(ViewModel.Coordinates.Count)]));
         }
-        else if (ReferenceEquals(TabPivot.SelectedItem, PostsPivotItem) && ViewModel.Posts.Count > 0)
+        else if (_selectedTabIndex == PostsTabIndex && ViewModel.Posts.Count > 0)
         {
             SetRestoreSelectedTabOnBack(PostsTabIndex);
             Frame.Navigate(typeof(PostDetailPage),
@@ -412,6 +438,76 @@ public sealed partial class AuthorDetailPage : Page
             // author refresh inside mutates in place, so nothing needs
             // rebinding here.
             () => LocalSourceEditing.RunAsync(XamlRoot, author.Key.Id));
+    }
+
+    private void ImportLocalFiles_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.PickImport", async () =>
+        {
+            if (ViewModel.Author is not { IsLocalSource: true } || XamlRoot is null) return;
+            var paths = await LocalSourceImportUi.PickPngPathsAsync(XamlRoot);
+            if (paths.Length > 0)
+                await ImportToThisAuthorAsync(paths);
+        });
+
+    private void RootGrid_DragOver(object sender, DragEventArgs e)
+    {
+        if (!ViewModel.IsLocalSource
+            || !e.DataView.Contains(StandardDataFormats.StorageItems)
+            || InternalDrag.IsInternal(e.DataView))
+            return;
+
+        var localImport = App.Services.GetRequiredService<LocalImportViewModel>();
+        e.AcceptedOperation = localImport.IsImporting ? DataPackageOperation.None : DataPackageOperation.Copy;
+        if (e.AcceptedOperation == DataPackageOperation.Copy)
+        {
+            e.DragUIOverride.Caption = UiText.Format("LocalSources_DropCaption", ViewModel.Author?.Name ?? "");
+            e.DragUIOverride.IsCaptionVisible = true;
+            e.Handled = true;
+        }
+    }
+
+    private void RootGrid_Drop(object sender, DragEventArgs e)
+    {
+        if (!ViewModel.IsLocalSource
+            || e.Handled
+            || !e.DataView.Contains(StandardDataFormats.StorageItems)
+            || InternalDrag.IsInternal(e.DataView))
+            return;
+
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.Handled = true;
+        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.DropImport", async () =>
+        {
+            var paths = await LocalSourceImportUi.CollectDroppedPngPathsAsync(await e.DataView.GetStorageItemsAsync());
+            if (paths.Count > 0)
+                await ImportToThisAuthorAsync(paths);
+        });
+    }
+
+    private async Task ImportToThisAuthorAsync(IReadOnlyList<string> paths)
+    {
+        if (ViewModel.Author is not { IsLocalSource: true } author) return;
+        var entry = LocalSourceImportUi.ResolveEntry(author.Key.Id);
+        if (entry is null) return;
+
+        var localImport = App.Services.GetRequiredService<LocalImportViewModel>();
+        IReadOnlyList<string>? duplicates = null;
+        void CaptureDuplicates(IReadOnlyList<string> kept) => duplicates = kept;
+        localImport.DuplicatesKept += CaptureDuplicates;
+        try
+        {
+            await LocalSourceImportUi.ImportFilesDirectlyToAsync(localImport, paths, entry);
+        }
+        finally
+        {
+            localImport.DuplicatesKept -= CaptureDuplicates;
+        }
+
+        if (!string.IsNullOrWhiteSpace(localImport.StatusText))
+            AppToast.Show(localImport.StatusText, key: "LocalImport");
+
+        if (duplicates is { Count: > 0 } keptPaths && _isNavigatedTo && XamlRoot is not null)
+            await LocalSourceImportUi.ShowDuplicatesDialogAsync(XamlRoot, keptPaths);
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e)
@@ -498,7 +594,7 @@ public sealed partial class AuthorDetailPage : Page
 
         var artworkIdBox = new TextBox
         {
-            PlaceholderText = ResLoader.GetString("AuthorDetail_ArtworkIdPlaceholder"),
+            PlaceholderText = UiText.Get("AuthorDetail_ArtworkIdPlaceholder"),
         };
         var selectedCount = new TextBlock
         { };
@@ -525,7 +621,7 @@ public sealed partial class AuthorDetailPage : Page
         var content = new StackPanel { Spacing = 10 };
         content.Children.Add(new TextBlock
         {
-            Text = ResLoader.GetString("AuthorDetail_AssignUnclassifiedDescription"),
+            Text = UiText.Get("AuthorDetail_AssignUnclassifiedDescription"),
             TextWrapping = TextWrapping.Wrap,
         });
         content.Children.Add(artworkIdBox);
@@ -537,10 +633,10 @@ public sealed partial class AuthorDetailPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = ResLoader.GetString("AuthorDetail_AssignUnclassifiedTitle"),
+            Title = UiText.Get("AuthorDetail_AssignUnclassifiedTitle"),
             Content = content,
-            PrimaryButtonText = ResLoader.GetString("AuthorDetail_Assign"),
-            CloseButtonText = ResLoader.GetString("AuthorDetail_Done"),
+            PrimaryButtonText = UiText.Get("AuthorDetail_Assign"),
+            CloseButtonText = UiText.Get("AuthorDetail_Done"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
         };
@@ -548,8 +644,8 @@ public sealed partial class AuthorDetailPage : Page
         var isAssigning = false;
         void UpdateState()
         {
-            selectedCount.Text = string.Format(
-                ResLoader.GetString("AuthorDetail_SelectedFiles"),
+            selectedCount.Text = UiText.Format(
+                "AuthorDetail_SelectedFiles",
                 files.SelectedItems.Count);
             dialog.IsPrimaryButtonEnabled = !isAssigning
                 && files.SelectedItems.Count > 0
@@ -678,43 +774,77 @@ public sealed partial class AuthorDetailPage : Page
             _navigationParameter.RestoreSelectedTabOnBack = null;
     }
 
+    private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AuthorDetailViewModel.SceneCount)
+            or nameof(AuthorDetailViewModel.CharacterCount)
+            or nameof(AuthorDetailViewModel.CoordinateCount)
+            or nameof(AuthorDetailViewModel.PostCount)
+            or nameof(AuthorDetailViewModel.Author))
+        {
+            UpdateTabLabels();
+        }
+    }
+
+    private void UpdateTabLabels()
+    {
+        OverviewTabItem.Text = UiText.Get("AuthorDetail_OverviewTab.Text");
+        ScenesTabItem.Text = $"{UiText.Get("AuthorDetail_ScenesTab.Text")} {FormatCount(ViewModel.SceneCount)}";
+        CharactersTabItem.Text = $"{UiText.Get("AuthorDetail_CharactersTab.Text")} {FormatCount(ViewModel.CharacterCount)}";
+        CoordinatesTabItem.Text = $"{UiText.Get("AuthorDetail_CoordinatesTab.Text")} {FormatCount(ViewModel.CoordinateCount)}";
+        PostsTabItem.Text = $"{UiText.Get("AuthorDetail_PostsTab.Text")} {FormatCount(ViewModel.PostCount)}";
+    }
+
     private void UpdateTabPresence()
     {
         // Removed first: SetTabPresence inserts by counting the tabs already
         // present, so the overview's own presence must settle before the rest.
-        SetTabPresence(OverviewPivotItem, ViewModel.ShowOverviewTab);
-        SetTabPresence(ScenesPivotItem, ViewModel.HasScenes);
-        SetTabPresence(CharactersPivotItem, ViewModel.HasCharacters);
-        SetTabPresence(CoordinatesPivotItem, ViewModel.HasCoordinates);
-        SetTabPresence(PostsPivotItem, ViewModel.CanLoadPosts);
+        _syncingTabSelection = true;
+        SetTabPresence(OverviewTabItem, ViewModel.ShowOverviewTab);
+        SetTabPresence(ScenesTabItem, ViewModel.HasScenes);
+        SetTabPresence(CharactersTabItem, ViewModel.HasCharacters);
+        SetTabPresence(CoordinatesTabItem, ViewModel.HasCoordinates);
+        SetTabPresence(PostsTabItem, ViewModel.CanLoadPosts);
+        _syncingTabSelection = false;
+
+        UpdateTabLabels();
+
+        var currentItem = TabItemForIndex(_selectedTabIndex);
+        if (!TabSelectorBar.Items.Contains(currentItem))
+            _selectedTabIndex = FirstPresentTabIndex();
+
+        SyncTabSelectorSelection();
+        SyncActiveContent();
     }
 
-    private void SetTabPresence(PivotItem tab, bool shouldShow)
+    private void SetTabPresence(SelectorBarItem tab, bool shouldShow)
     {
-        var isPresent = TabPivot.Items.Contains(tab);
+        var isPresent = TabSelectorBar.Items.Contains(tab);
         if (!shouldShow && isPresent)
         {
-            TabPivot.Items.Remove(tab);
+            if (ReferenceEquals(TabSelectorBar.SelectedItem, tab))
+                TabSelectorBar.SelectedItem = null;
+            TabSelectorBar.Items.Remove(tab);
         }
         else if (shouldShow && !isPresent)
         {
             var orderedTabs = new[]
             {
-                OverviewPivotItem,
-                ScenesPivotItem,
-                CharactersPivotItem,
-                CoordinatesPivotItem,
-                PostsPivotItem,
+                OverviewTabItem,
+                ScenesTabItem,
+                CharactersTabItem,
+                CoordinatesTabItem,
+                PostsTabItem,
             };
             var insertAt = 0;
             foreach (var candidate in orderedTabs)
             {
                 if (ReferenceEquals(candidate, tab))
                     break;
-                if (TabPivot.Items.Contains(candidate))
+                if (TabSelectorBar.Items.Contains(candidate))
                     insertAt++;
             }
-            TabPivot.Items.Insert(insertAt, tab);
+            TabSelectorBar.Items.Insert(insertAt, tab);
         }
     }
 
@@ -724,30 +854,91 @@ public sealed partial class AuthorDetailPage : Page
     /// </summary>
     private int FirstPresentTabIndex()
     {
-        if (TabPivot.Items.Contains(ScenesPivotItem)) return ScenesTabIndex;
-        if (TabPivot.Items.Contains(CharactersPivotItem)) return CharactersTabIndex;
-        if (TabPivot.Items.Contains(CoordinatesPivotItem)) return CoordinatesTabIndex;
-        if (TabPivot.Items.Contains(PostsPivotItem)) return PostsTabIndex;
+        if (TabSelectorBar.Items.Contains(ScenesTabItem)) return ScenesTabIndex;
+        if (TabSelectorBar.Items.Contains(CharactersTabItem)) return CharactersTabIndex;
+        if (TabSelectorBar.Items.Contains(CoordinatesTabItem)) return CoordinatesTabIndex;
+        if (TabSelectorBar.Items.Contains(PostsTabItem)) return PostsTabIndex;
         return OverviewTabIndex;
     }
 
+    private SelectorBarItem TabItemForIndex(int logicalTabIndex) => logicalTabIndex switch
+    {
+        OverviewTabIndex => OverviewTabItem,
+        ScenesTabIndex => ScenesTabItem,
+        CharactersTabIndex => CharactersTabItem,
+        CoordinatesTabIndex => CoordinatesTabItem,
+        PostsTabIndex => PostsTabItem,
+        _ => OverviewTabItem,
+    };
+
     private void SelectTab(int logicalTabIndex)
     {
-        var tab = logicalTabIndex switch
-        {
-            OverviewTabIndex => OverviewPivotItem,
-            ScenesTabIndex => ScenesPivotItem,
-            CharactersTabIndex => CharactersPivotItem,
-            CoordinatesTabIndex => CoordinatesPivotItem,
-            PostsTabIndex => PostsPivotItem,
-            _ => OverviewPivotItem,
-        };
+        var tab = TabItemForIndex(logicalTabIndex);
 
         // The overview is no longer guaranteed to be present, so fall back to
         // whichever tab survived rather than to a removed item.
-        TabPivot.SelectedItem = TabPivot.Items.Contains(tab)
-            ? tab
-            : TabPivot.Items.FirstOrDefault();
+        if (TabSelectorBar.Items.Contains(tab))
+        {
+            _selectedTabIndex = logicalTabIndex;
+        }
+        else if (TabSelectorBar.Items.FirstOrDefault() is { Tag: string raw } && int.TryParse(raw, out var fallback))
+        {
+            _selectedTabIndex = fallback;
+        }
+
+        SyncTabSelectorSelection();
+        SyncActiveContent();
+    }
+
+    private void SyncTabSelectorSelection()
+    {
+        if (!TabSelectorBar.IsLoaded)
+            return;
+
+        var target = TabItemForIndex(_selectedTabIndex);
+        if (!TabSelectorBar.Items.Contains(target))
+            target = TabSelectorBar.Items.FirstOrDefault();
+
+        _syncingTabSelection = true;
+        TabSelectorBar.SelectedItem = target;
+        _syncingTabSelection = false;
+    }
+
+    private void TabSelectorBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_syncingTabSelection)
+            return;
+
+        if (sender.SelectedItem is { Tag: string raw } && int.TryParse(raw, out var tabIndex))
+        {
+            _selectedTabIndex = tabIndex;
+            SyncActiveContent();
+        }
+    }
+
+    private void SyncActiveContent()
+    {
+        OverviewPanel.Visibility = _selectedTabIndex == OverviewTabIndex ? Visibility.Visible : Visibility.Collapsed;
+        ScenesBrowser.Visibility = _selectedTabIndex == ScenesTabIndex ? Visibility.Visible : Visibility.Collapsed;
+        CharactersBrowser.Visibility = _selectedTabIndex == CharactersTabIndex ? Visibility.Visible : Visibility.Collapsed;
+        CoordinatesBrowser.Visibility = _selectedTabIndex == CoordinatesTabIndex ? Visibility.Visible : Visibility.Collapsed;
+        PostsPanel.Visibility = _selectedTabIndex == PostsTabIndex ? Visibility.Visible : Visibility.Collapsed;
+
+        var nextBrowser = _selectedTabIndex switch
+        {
+            ScenesTabIndex => ScenesBrowser,
+            CharactersTabIndex => CharactersBrowser,
+            CoordinatesTabIndex => CoordinatesBrowser,
+            _ => null,
+        };
+
+        if (!ReferenceEquals(_activeBrowser, nextBrowser))
+        {
+            _activeBrowser?.Deactivate();
+            _activeBrowser = nextBrowser;
+            if (_isNavigatedTo && _activeBrowser is { IsLoaded: true })
+                _activeBrowser.Activate(Frame);
+        }
     }
 
 }

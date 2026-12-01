@@ -71,14 +71,13 @@ public sealed partial class MainWindow
             (RatingNavItem, Glyphs.Rating, "rating rate explore"),
             (AuthorsNavItem, Glyphs.Authors, "authors artists creators"),
             (TagsNavItem, Glyphs.Tags, "tags cloud"),
-            (LocalSourcesNavItem, Glyphs.LocalSources, "local sources collection"),
             (ImportNavItem, Glyphs.Import, "import add files"),
             (UsageNavItem, Glyphs.Usage, "usage history log record"),
         })
         {
-            // Wave 16 took discovery, rating, tags, local sources and usage out
-            // of the pane; the palette still offers every page there is — except
-            // the ones simple mode hides by policy.
+            // Wave 16 took discovery, rating, tags and usage out of the pane;
+            // the palette still offers every page there is — except the ones
+            // simple mode hides by policy.
             var tag = item.Tag as string ?? "";
             if (_simpleMode && IsSimpleModeHiddenTag(tag)) continue;
             if (tag == "tags" && !TagsOffered) continue;
@@ -86,6 +85,13 @@ public sealed partial class MainWindow
             var target = item;
             var title = target == UsageNavItem ? UiText.Get("Nav_Usage_Label.Text") : item.Content as string ?? "";
             list.Add(Candidate(PaletteCategory.Command, glyph, title, "", page, () => NavigateToSection(tag), english));
+        }
+
+        if (AuthorsNavItem.Visibility == Visibility.Visible)
+        {
+            list.Add(Candidate(PaletteCategory.Command, Glyphs.LocalSources,
+                UiText.Get("Nav_LocalSources.Content"), "", page,
+                () => NavigateToSection("localsources"), "local sources collection"));
         }
 
         var settings = UiText.Get("Palette_Settings");

@@ -13,6 +13,7 @@ public sealed class AuthorSourceCoordinator
     private readonly CoordinateGalleryViewModel _coordinateGalleryViewModel;
     private Task? _warmupTask;
     private bool _hasEnsuredLoaded;
+    private bool _initialized;
 
     public AuthorSourceCoordinator(
         LocalSourceRegistry localSourceRegistry,
@@ -32,8 +33,9 @@ public sealed class AuthorSourceCoordinator
 
     public void Initialize()
     {
-        if (!_authorInfoService.IsAvailable)
+        if (_initialized)
             return;
+        _initialized = true;
 
         ApplyLibraryRoots();
         _authorInfoService.Attach(_galleryViewModel.Cards, AuthorCardKind.Scene);
@@ -42,18 +44,19 @@ public sealed class AuthorSourceCoordinator
         _settingsViewModel.SceneFolderPathsChanged += OnFolderPathsChanged;
         _settingsViewModel.CharacterFolderPathsChanged += OnFolderPathsChanged;
         _settingsViewModel.CoordinateFolderPathsChanged += OnFolderPathsChanged;
+        _authorInfoService.ProvidersChanged += OnProvidersChanged;
     }
 
     public void Refresh(bool reloadLoadedSources = false)
     {
-        if (!_authorInfoService.IsAvailable)
-            return;
-
         ApplyLibraryRoots();
         _authorInfoService.RebuildAssignments(
             _galleryViewModel.Cards,
             _characterGalleryViewModel.Cards,
             _coordinateGalleryViewModel.Cards);
+        if (!_authorInfoService.IsAvailable)
+            return;
+
         _hasEnsuredLoaded = true;
         _warmupTask = LoadAsync(reloadLoadedSources);
     }
@@ -91,6 +94,15 @@ public sealed class AuthorSourceCoordinator
     }
 
     private void OnFolderPathsChanged() => Refresh(reloadLoadedSources: true);
+
+    private void OnProvidersChanged()
+    {
+        ApplyLibraryRoots();
+        _authorInfoService.RebuildAssignments(
+            _galleryViewModel.Cards,
+            _characterGalleryViewModel.Cards,
+            _coordinateGalleryViewModel.Cards);
+    }
 
     private void ApplyLibraryRoots()
     {

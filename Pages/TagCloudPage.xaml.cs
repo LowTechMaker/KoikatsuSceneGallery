@@ -1,3 +1,4 @@
+using CommunityToolkit.WinUI.Controls;
 using KoikatsuSceneGallery.Controls;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
@@ -7,6 +8,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using SceneGallery.PluginSdk;
 using Windows.Foundation;
@@ -20,13 +22,16 @@ public sealed partial class TagCloudPage : Page
     private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
     private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
     private readonly TagCloudMotion _motion = new();
+    private readonly DispatcherQueueTimer _searchTimer;
 
     private IReadOnlyList<TagCloudProviderGroup> _cloud = [];
+    private IReadOnlyList<TagCloudProviderGroup> _allTags = [];
     private bool _syncing;
     private bool _loaded;
     private bool _active;
     private bool _transitioning;
     private bool _showingResults;
+    private bool _openedFromSearch;
     private bool _layoutPending;
     /// <summary>
     /// Something finished while the page was off screen and must be built when
@@ -47,12 +52,12 @@ public sealed partial class TagCloudPage : Page
     private string? _renderedProviderId;
 
     /// <summary>
-    /// Platform dictionary answers, keyed by raw tag. Only ever read from the
-    /// plugin's own cache when the cloud is built, so a cold start renders at
-    /// once; the background pass below fills it and re-places the cloud in one
+    /// Platform dictionary answers, keyed by provider + raw tag. Only ever read
+    /// from the plugin's own cache when the cloud is built, so a cold start renders
+    /// at once; the background pass below fills it and re-places the cloud in one
     /// go rather than nudging words about as each answer lands.
     /// </summary>
-    private readonly Dictionary<string, TagArticle> _articles = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string ProviderId, string TagName), TagArticle> _articles = [];
     private CancellationTokenSource? _warming;
 
     // Kept so going back can reverse the exact words that flew away, instead of
@@ -66,20 +71,43 @@ public sealed partial class TagCloudPage : Page
         // Cached so returning from a card's detail page does not rebuild the
         // cloud; the idle animation is stopped explicitly on the way out.
         NavigationCacheMode = NavigationCacheMode.Required;
+        _searchTimer = DispatcherQueue.CreateTimer();
+        _searchTimer.Interval = AppTiming.SearchDebounce;
+        _searchTimer.IsRepeating = false;
+        _searchTimer.Tick += (_, _) => ApplySearch();
+        AutomationProperties.SetName(TagSearchBox, TagSearchBox.PlaceholderText);
         _settings.BrowseOriginChanged += OnBrowseOriginChanged;
         _tags.CloudChanged += OnCloudChanged;
     }
+
+    private bool IsSearching => !string.IsNullOrWhiteSpace(TagSearchBox.Text);
 
     private void OnCloudChanged() => DispatcherQueue.TryEnqueue(() =>
     {
         // The first build raises this too, and this page asked for it.
         if (!_loaded || _tags.Cloud is null || ReferenceEquals(_tags.Cloud, _cloud)) return;
+        if (_active && !_showingResults && !_transitioning && _cloud.Count == 0 && _tags.Cloud.Count > 0)
+        {
+            ApplyNewCloud(TagCloudMotion.CloudEntryPace.Arrival);
+            return;
+        }
         _cloudStale = true;
         UpdateStaleBar();
     });
 
     private void UpdateStaleBar()
-        => CloudStaleBar.IsOpen = _cloudStale && _active && !_showingResults && _cloud.Count > 0;
+    {
+        bool open = _cloudStale && _active && !_showingResults && _cloud.Count > 0;
+        if (open)
+        {
+            FindName(nameof(CloudStaleBar));
+            CloudStaleBar.IsOpen = true;
+        }
+        else if (CloudStaleBar is not null)
+        {
+            CloudStaleBar.IsOpen = false;
+        }
+    }
 
     private void StaleRefresh_Click(object sender, RoutedEventArgs e)
     {
@@ -91,12 +119,14 @@ public sealed partial class TagCloudPage : Page
     {
         _cloudStale = false;
         _cloud = _tags.Cloud ?? _cloud;
+        _allTags = _tags.AllTags ?? _cloud;
         UpdateStaleBar();
         _transitionGeneration++;
         _layoutGeneration++;
         _motion.StopIdle();
         ShowCloud();
         BuildProviderBar(pace);
+        if (IsSearching) ApplySearch();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -122,13 +152,23 @@ public sealed partial class TagCloudPage : Page
             _rebuildPending = false;
             ShowCloud();
             BuildProviderBar(TagCloudMotion.CloudEntryPace.Arrival);
+            if (IsSearching) ApplySearch();
         }
         else if (!_showingResults && _cloud.Count > 0)
         {
+            if (IsSearching)
+            {
+                ApplySearch();
+                return;
+            }
             ShowCloud();
-            if (ProviderBar.SelectedItem?.Tag is string providerId && providerId != _renderedProviderId)
-                BuildCloud(_cloud.FirstOrDefault(group => group.ProviderId == providerId),
+            if (ProviderSwitcher.SelectedItem is FrameworkElement { Tag: string providerId }
+                && !string.Equals(providerId, _renderedProviderId, StringComparison.OrdinalIgnoreCase))
+            {
+                BuildCloud(_cloud.FirstOrDefault(group =>
+                        string.Equals(group.ProviderId, providerId, StringComparison.OrdinalIgnoreCase)),
                     TagCloudMotion.CloudEntryPace.Swap);
+            }
             else LayoutCloud(entry: null);
         }
     }
@@ -136,6 +176,7 @@ public sealed partial class TagCloudPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _active = false;
+        _searchTimer.Stop();
         _layoutGeneration++;
         _transitionGeneration++;
         SetTransitioning(false);
@@ -153,9 +194,11 @@ public sealed partial class TagCloudPage : Page
         BusyPanel.Visibility = Visibility.Visible;
         BusyRing.IsActive = true;
         CloudHost.Visibility = Visibility.Collapsed;
+        SearchResultsHost.Visibility = Visibility.Collapsed;
         try
         {
             _cloud = _tags.Cloud ?? await _tags.BuildAsync();
+            _allTags = _tags.AllTags ?? _cloud;
         }
         finally
         {
@@ -170,6 +213,7 @@ public sealed partial class TagCloudPage : Page
         // native fault, not an exception anything here could catch.
         if (!_active) { _rebuildPending = true; return; }
         BuildProviderBar(TagCloudMotion.CloudEntryPace.Arrival);
+        if (IsSearching) ApplySearch();
     });
 
     /// <summary>
@@ -179,24 +223,14 @@ public sealed partial class TagCloudPage : Page
     /// </summary>
     private void BuildProviderBar(TagCloudMotion.CloudEntryPace pace)
     {
-        // Only while the bar is on screen. This page is cached, so a return to
-        // it rebuilds before the bar is back in the tree; replacing the items
-        // then leaves the selection naming one no longer in the list, and the
-        // next measure fails natively — the Authors page crashed exactly so.
-        // Waiting for Loaded costs one frame.
-        if (!ProviderBar.IsLoaded)
+        if (!ProviderSwitcher.IsLoaded)
         {
             _pendingBarPace = pace;
-            ProviderBar.Loaded -= ProviderBar_BuildPending;
-            ProviderBar.Loaded += ProviderBar_BuildPending;
+            ProviderSwitcher.Loaded -= ProviderBar_BuildPending;
+            ProviderSwitcher.Loaded += ProviderBar_BuildPending;
             return;
         }
 
-        // The title bar already names a platform unless it says "all", and two
-        // controls choosing the same thing disagree the moment one of them is
-        // touched — which is exactly what this page showed: BepisDB selected
-        // above, pixiv's tags below. So this bar exists only for "all", where
-        // the title bar names no platform for it to contradict.
         var selected = _settings.EffectiveBrowseOrigin;
         var groups = selected.IsAll
             ? _cloud
@@ -204,43 +238,58 @@ public sealed partial class TagCloudPage : Page
                 string.Equals(group.ProviderId, selected.ProviderId, StringComparison.OrdinalIgnoreCase))];
 
         _syncing = true;
-        ProviderBar.SelectedItem = null;
-        ProviderBar.Items.Clear();
-        foreach (var group in groups)
+        var groupsList = groups as IList<TagCloudProviderGroup> ?? groups.ToList();
+        var empty = groupsList.Count == 0;
+        var keep = 0;
+        try
         {
-            var item = new SelectorBarItem { Text = ProviderName(group.ProviderId), Tag = group.ProviderId };
-            // Every other control in the app carries one, and without it this
-            // item's automation identity changes with the layout.
-            AutomationProperties.SetAutomationId(item, $"TagProvider_{group.ProviderId}");
-            ProviderBar.Items.Add(item);
+            ProviderSwitcher.SelectedIndex = -1;
+            ProviderSwitcher.Items.Clear();
+            foreach (var group in groupsList)
+            {
+                var item = new SegmentedItem
+                {
+                    Content = ProviderName(group.ProviderId),
+                    Tag = group.ProviderId,
+                };
+                AutomationProperties.SetAutomationId(item, $"TagProvider_{group.ProviderId}");
+                ProviderSwitcher.Items.Add(item);
+            }
+
+            if (empty) ShowEmpty("TagCloud_EmptyTitle.Text", "TagCloud_EmptyDescription.Text");
+            EmptyPanel.Visibility = empty && !IsSearching ? Visibility.Visible : Visibility.Collapsed;
+            UpdateProviderBarVisibility();
+            CloudHost.Visibility = empty || IsSearching ? Visibility.Collapsed : Visibility.Visible;
+
+            for (var i = 0; i < groupsList.Count; i++)
+            {
+                if (string.Equals(groupsList[i].ProviderId, _renderedProviderId, StringComparison.OrdinalIgnoreCase))
+                {
+                    keep = i;
+                    break;
+                }
+            }
+            if (!empty) ProviderSwitcher.SelectedIndex = keep;
+        }
+        finally
+        {
+            _syncing = false;
         }
 
-        var empty = groups.Count == 0;
-        if (empty) ShowEmpty("TagCloud_EmptyTitle.Text", "TagCloud_EmptyDescription.Text");
-        EmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        ProviderBar.Visibility = !empty && selected.IsAll ? Visibility.Visible : Visibility.Collapsed;
-        CloudHost.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-
-        // Inside the guard, and the cloud built explicitly afterwards. Selecting
-        // an item outside it runs Provider_Changed, whose ShowCloud puts this
-        // bar back on screen — which is how a bar that had just been hidden
-        // reappeared. Relying on that side effect to build the first cloud is
-        // what made the ordering matter in the first place.
-        // The platform being read stays chosen across a rebuild; a new cloud
-        // arriving is no reason to jump back to the first one.
-        var keep = Math.Max(0, groups.ToList().FindIndex(group => group.ProviderId == _renderedProviderId));
-        if (!empty) ProviderBar.SelectedItem = ProviderBar.Items[keep];
-        _syncing = false;
-
-        if (empty) { CloudPanel.Children.Clear(); return; }
-        BuildCloud(groups[keep], pace);
+        if (empty)
+        {
+            _renderedProviderId = null;
+            CloudPanel.Children.Clear();
+            return;
+        }
+        BuildCloud(groupsList[keep], pace);
     }
 
     private TagCloudMotion.CloudEntryPace _pendingBarPace;
 
     private void ProviderBar_BuildPending(object sender, RoutedEventArgs e)
     {
-        ProviderBar.Loaded -= ProviderBar_BuildPending;
+        ProviderSwitcher.Loaded -= ProviderBar_BuildPending;
         if (_active) BuildProviderBar(_pendingBarPace);
     }
 
@@ -258,23 +307,27 @@ public sealed partial class TagCloudPage : Page
             // the current one, so any open result set is abandoned.
             _transitionGeneration++;
             _layoutGeneration++;
+            _openedFromSearch = false;
             SetTransitioning(false);
             _motion.StopIdle();
             ShowCloud();
             BuildProviderBar(TagCloudMotion.CloudEntryPace.Swap);
+            if (IsSearching) ApplySearch();
         });
     }
 
     private static string ProviderName(string providerId) => PlatformDisplayName.For(providerId);
 
-    private void Provider_Changed(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    private void Provider_Changed(object sender, SelectionChangedEventArgs args)
     {
-        if (_syncing || _transitioning || sender.SelectedItem?.Tag is not string providerId) return;
+        if (_syncing || _transitioning
+            || (sender as Segmented)?.SelectedItem is not FrameworkElement { Tag: string providerId }) return;
 
         var generation = ++_transitionGeneration;
         _layoutGeneration++;
 
-        var next = _cloud.FirstOrDefault(group => group.ProviderId == providerId);
+        var next = _cloud.FirstOrDefault(group =>
+            string.Equals(group.ProviderId, providerId, StringComparison.OrdinalIgnoreCase));
         var current = TagElements().ToArray();
         ShowCloud();
 
@@ -361,7 +414,7 @@ public sealed partial class TagCloudPage : Page
     {
         if (!_dictionary.IsAvailableFor(group.ProviderId)) return group;
         return TagAliasFold.Fold([group], name =>
-            _articles.TryGetValue(name, out var article) ? article.AliasOf : null)[0];
+            _articles.TryGetValue((group.ProviderId, name), out var article) ? article.AliasOf : null)[0];
     }
 
     /// <summary>
@@ -373,9 +426,10 @@ public sealed partial class TagCloudPage : Page
         if (!_dictionary.IsAvailableFor(group.ProviderId)) return;
         foreach (var tag in group.Tags)
         {
-            if (_articles.ContainsKey(tag.Name)) continue;
+            var key = (group.ProviderId, tag.Name);
+            if (_articles.ContainsKey(key)) continue;
             if (_dictionary.Cached(group.ProviderId, tag.Name) is { } article)
-                _articles[tag.Name] = article;
+                _articles[key] = article;
         }
     }
 
@@ -402,12 +456,15 @@ public sealed partial class TagCloudPage : Page
         _warming = null;
         if (!_dictionary.IsAvailableFor(group.ProviderId)) return;
 
-        var pending = group.Tags.Select(tag => tag.Name).Where(name => !_articles.ContainsKey(name)).ToArray();
+        var providerId = group.ProviderId;
+        var pending = group.Tags
+            .Select(tag => tag.Name)
+            .Where(name => !_articles.ContainsKey((providerId, name)))
+            .ToArray();
         if (pending.Length == 0) return;
 
         var cts = new CancellationTokenSource();
         _warming = cts;
-        var providerId = group.ProviderId;
 
         UiEventGuard.Run(_logger, "TagCloud.WarmDictionary", async () =>
         {
@@ -416,7 +473,7 @@ public sealed partial class TagCloudPage : Page
             {
                 await _dictionary.WarmAsync(providerId, pending, (name, article) =>
                 {
-                    _articles[name] = article;
+                    _articles[(providerId, name)] = article;
                     // An alias changes the cloud as much as a label does: most
                     // of them (koikatsu, koikatsu!) carry no translation at all,
                     // so testing the label alone left their fold unapplied.
@@ -432,7 +489,7 @@ public sealed partial class TagCloudPage : Page
             if (!changed || cts.IsCancellationRequested) return;
             // Only worth disturbing the page while its own cloud is the thing
             // on screen.
-            if (!_active || _showingResults || _transitioning || _renderedProviderId != providerId) return;
+            if (!_active || _showingResults || _transitioning || IsSearching || _renderedProviderId != providerId) return;
 
             BuildCloud(_cloud.FirstOrDefault(candidate => candidate.ProviderId == providerId),
                 TagCloudMotion.CloudEntryPace.Swap);
@@ -536,11 +593,23 @@ public sealed partial class TagCloudPage : Page
     /// <see cref="TagTranslationPolicy"/>; otherwise the tag itself is shown.
     /// </summary>
     private string LabelFor(TagCloudEntry tag)
-        => TagTranslationPolicy.Label(
-            _dictionary.Language,
-            tag.Name,
-            _articles.TryGetValue(tag.Name, out var article) ? article.Translation : null,
-            tag.TranslatedName);
+        => LabelFor(_renderedProviderId ?? "", tag);
+
+    private string LabelFor(string providerId, TagCloudEntry tag)
+    {
+        string? dictTranslation = null;
+        if (!string.IsNullOrEmpty(providerId))
+        {
+            if (_articles.TryGetValue((providerId, tag.Name), out var article))
+                dictTranslation = article.Translation;
+            else if (_dictionary.IsAvailableFor(providerId) && _dictionary.Cached(providerId, tag.Name) is { } cached)
+            {
+                _articles[(providerId, tag.Name)] = cached;
+                dictTranslation = cached.Translation;
+            }
+        }
+        return TagTranslationPolicy.Label(_dictionary.Language, tag.Name, dictTranslation, tag.TranslatedName);
+    }
 
     /// <summary>
     /// The count, plus the original tag whenever the word on screen is not it.
@@ -548,9 +617,12 @@ public sealed partial class TagCloudPage : Page
     /// Impact" and has no way to learn that the tag is 原神.
     /// </summary>
     private object TooltipFor(TagCloudEntry tag)
+        => TooltipFor(_renderedProviderId ?? "", tag);
+
+    private object TooltipFor(string providerId, TagCloudEntry tag)
     {
         var count = UiText.Format("TagCloud_TagCount", tag.Count);
-        var label = LabelFor(tag);
+        var label = LabelFor(providerId, tag);
         if (string.Equals(label, tag.Name, StringComparison.Ordinal) && tag.MergedFrom.Count == 0)
             return count;
 
@@ -586,28 +658,33 @@ public sealed partial class TagCloudPage : Page
         _layoutGeneration++;
         SetTransitioning(true);
 
+        _openedFromSearch = false;
         _chosenTag = chosen;
         _revealCenter = CenterIn(chosen, ResultsHost);
+        var providerId = _renderedProviderId ?? "";
         _motion.Reveal(chosen, TagElements().Where(other => !ReferenceEquals(other, chosen)),
             () =>
             {
                 if (_active && generation == _transitionGeneration)
-                    ShowResults(tag, _revealCenter);
+                    ShowResults(providerId, tag, _revealCenter);
             });
     }
 
-    private void ShowResults(TagCloudEntry tag, Point center)
+    private void ShowResults(string providerId, TagCloudEntry tag, Point center)
     {
         var matches = _tags.CardsFor(tag);
+        var label = LabelFor(providerId, tag);
         _showingResults = true;
         UpdateStaleBar();
         SetTransitioning(false);
         ResultsHost.IsHitTestVisible = true;
         CloudHost.Visibility = Visibility.Collapsed;
-        ProviderBar.Visibility = Visibility.Collapsed;
+        SearchResultsHost.Visibility = Visibility.Collapsed;
+        ProviderSwitcher.Visibility = Visibility.Collapsed;
+        TagSearchBox.Visibility = Visibility.Collapsed;
         BackButton.Visibility = Visibility.Visible;
-        Heading.Text = LabelFor(tag);
-        ShowArticle(tag);
+        Heading.Text = label;
+        ShowArticle(providerId, tag);
 
         if (matches.Count == 0)
         {
@@ -624,8 +701,8 @@ public sealed partial class TagCloudPage : Page
 
         EmptyPanel.Visibility = Visibility.Collapsed;
         ResultsContent.Content = matches.Count == 1
-            ? CreateBrowser(matches.First().Key, matches.First().Value, LabelFor(tag))
-            : CreateBrowserPivot(matches, LabelFor(tag));
+            ? CreateBrowser(matches.First().Key, matches.First().Value, label)
+            : CreateBrowserSelector(matches, label);
         ResultsHost.Visibility = Visibility.Visible;
         TagCloudMotion.PopIn(ResultsHost, center);
     }
@@ -639,13 +716,12 @@ public sealed partial class TagCloudPage : Page
     /// platform without a dictionary plugin — or a tag nobody has written about
     /// — leaves no empty frame behind.
     /// </remarks>
-    private void ShowArticle(TagCloudEntry tag)
+    private void ShowArticle(string providerId, TagCloudEntry tag)
     {
-        var providerId = _renderedProviderId;
         ArticleCard.Visibility = Visibility.Collapsed;
-        if (providerId is null || !_dictionary.IsAvailableFor(providerId)) return;
+        if (string.IsNullOrEmpty(providerId) || !_dictionary.IsAvailableFor(providerId)) return;
 
-        if (_articles.TryGetValue(tag.Name, out var cached))
+        if (_articles.TryGetValue((providerId, tag.Name), out var cached))
         {
             RenderArticle(tag, cached);
             return;
@@ -656,7 +732,7 @@ public sealed partial class TagCloudPage : Page
         {
             var article = await _dictionary.FetchAsync(providerId, tag.Name, CancellationToken.None);
             if (article is null) return;
-            _articles[tag.Name] = article;
+            _articles[(providerId, tag.Name)] = article;
             // The user may have gone back, or clicked a different tag, while
             // this was in flight.
             if (_active && _showingResults && generation == _transitionGeneration)
@@ -728,27 +804,84 @@ public sealed partial class TagCloudPage : Page
         return browser;
     }
 
-    private Pivot CreateBrowserPivot(IReadOnlyDictionary<LibraryKind, IReadOnlyList<CardBase>> matches, string title)
+    private Grid CreateBrowserSelector(IReadOnlyDictionary<LibraryKind, IReadOnlyList<CardBase>> matches, string title)
     {
-        var pivot = new Pivot();
+        var container = new Grid { RowSpacing = 8 };
+        container.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        container.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var bar = new SelectorBar { HorizontalAlignment = HorizontalAlignment.Left };
+        var host = new ContentControl
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        Grid.SetRow(host, 1);
+
+        var browsers = new Dictionary<LibraryKind, LibraryBrowser>();
         foreach (var (kind, cards) in matches)
-            pivot.Items.Add(new PivotItem
+        {
+            bar.Items.Add(new SelectorBarItem
             {
-                Header = UiText.Get($"TagCloud_Kind_{kind}"),
-                // The tab header names the kind; the browser need not repeat it.
-                Content = CreateBrowser(kind, cards, title, showKindHeading: false),
+                Text = UiText.Get($"TagCloud_Kind_{kind}"),
+                Tag = (kind, cards),
+                FontSize = UiMetrics.SelectorTitleFontSize,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiLight,
             });
-        return pivot;
+        }
+
+        bar.SelectionChanged += (sender, _) =>
+        {
+            if (sender.SelectedItem is not SelectorBarItem { Tag: (LibraryKind kind, IReadOnlyList<CardBase> cards) })
+                return;
+            if (!browsers.TryGetValue(kind, out var browser))
+            {
+                // The tab header names the kind; the browser need not repeat it.
+                browser = CreateBrowser(kind, cards, title, showKindHeading: false);
+                browsers[kind] = browser;
+            }
+            host.Content = browser;
+        };
+
+        if (bar.Items.Count > 0)
+        {
+            void SelectInitial(object sender, RoutedEventArgs e)
+            {
+                bar.Loaded -= SelectInitial;
+                if (bar.SelectedItem is null && bar.Items.Count > 0)
+                    bar.SelectedItem = bar.Items[0];
+            }
+            bar.Loaded += SelectInitial;
+        }
+
+        container.Children.Add(bar);
+        container.Children.Add(host);
+        return container;
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
         if (!_active || _transitioning || !_showingResults) return;
 
+        if (_openedFromSearch && IsSearching)
+        {
+            _showingResults = false;
+            _openedFromSearch = false;
+            UpdateStaleBar();
+            ResultsHost.IsHitTestVisible = false;
+            ResultsHost.Visibility = Visibility.Collapsed;
+            ResultsContent.Content = null;
+            BackButton.Visibility = Visibility.Collapsed;
+            Heading.Text = UiText.Get("TagCloud_Title.Text");
+            ApplySearch();
+            return;
+        }
+
         var generation = ++_transitionGeneration;
         _layoutGeneration++;
         SetTransitioning(true);
         _showingResults = false;
+        _openedFromSearch = false;
         UpdateStaleBar();
         ResultsHost.IsHitTestVisible = false;
         // The words were never destroyed, only pushed away, so going back is
@@ -757,7 +890,7 @@ public sealed partial class TagCloudPage : Page
         // is what a camera pulling back looks like.
         BackButton.Visibility = Visibility.Collapsed;
         Heading.Text = UiText.Get("TagCloud_Title.Text");
-        ProviderBar.Visibility = Visibility.Visible;
+        UpdateProviderBarVisibility();
         EmptyPanel.Visibility = Visibility.Collapsed;
         CloudHost.Visibility = Visibility.Visible;
 
@@ -768,8 +901,9 @@ public sealed partial class TagCloudPage : Page
             ResultsHost.Visibility = Visibility.Collapsed;
             SetTransitioning(false);
             ShowCloud();
-            if (ProviderBar.SelectedItem?.Tag is string providerId)
-                BuildCloud(_cloud.FirstOrDefault(group => group.ProviderId == providerId),
+            if (ProviderSwitcher.SelectedItem is FrameworkElement { Tag: string providerId })
+                BuildCloud(_cloud.FirstOrDefault(group =>
+                        string.Equals(group.ProviderId, providerId, StringComparison.OrdinalIgnoreCase)),
                     TagCloudMotion.CloudEntryPace.Arrival);
             return;
         }
@@ -808,20 +942,220 @@ public sealed partial class TagCloudPage : Page
     {
         _transitioning = value;
         CloudPanel.IsHitTestVisible = !value;
-        ProviderBar.IsEnabled = !value;
+        ProviderSwitcher.IsEnabled = !value;
+        TagSearchBox.IsEnabled = !value;
+    }
+
+    private void UpdateProviderBarVisibility()
+    {
+        var searching = IsSearching;
+        var showSwitcher = ProviderSwitcher.Items.Count > 1
+            && _settings.EffectiveBrowseOrigin.IsAll
+            && !_showingResults
+            && !searching;
+        ProviderSwitcher.Visibility = showSwitcher ? Visibility.Visible : Visibility.Collapsed;
+        TagSearchBox.Visibility = !_showingResults && _cloud.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowCloud()
     {
         _showingResults = false;
+        _openedFromSearch = false;
         _chosenTag = null;
         BackButton.Visibility = Visibility.Collapsed;
         Heading.Text = UiText.Get("TagCloud_Title.Text");
         EmptyPanel.Visibility = Visibility.Collapsed;
-        ProviderBar.Visibility = Visibility.Visible;
+        UpdateProviderBarVisibility();
+        SearchResultsHost.Visibility = Visibility.Collapsed;
         CloudHost.Visibility = Visibility.Visible;
         ResultsHost.Visibility = Visibility.Collapsed;
         ResultsContent.Content = null;
+    }
+
+    private void Search_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+    {
+        if (TagSearchBox.Visibility != Visibility.Visible) return;
+        TagSearchBox.Focus(FocusState.Keyboard);
+        e.Handled = true;
+    }
+
+    private void Search_Changed(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e)
+    {
+        if (!_active) return;
+        _searchTimer.Stop();
+        if (string.IsNullOrWhiteSpace(sender.Text))
+        {
+            LeaveSearchView();
+            return;
+        }
+        if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            _searchTimer.Start();
+        else
+            ApplySearch();
+    }
+
+    private void Search_Submitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs e)
+    {
+        _searchTimer.Stop();
+        if (string.IsNullOrWhiteSpace(sender.Text))
+            LeaveSearchView();
+        else
+            ApplySearch();
+    }
+
+    private void LeaveSearchView()
+    {
+        if (_showingResults) return;
+        SearchResultsPanel.Children.Clear();
+        SearchResultsHost.Visibility = Visibility.Collapsed;
+        if (_cloud.Count == 0)
+        {
+            ShowEmpty("TagCloud_EmptyTitle.Text", "TagCloud_EmptyDescription.Text");
+            EmptyPanel.Visibility = Visibility.Visible;
+            CloudHost.Visibility = Visibility.Collapsed;
+            UpdateProviderBarVisibility();
+            return;
+        }
+        EmptyPanel.Visibility = Visibility.Collapsed;
+        CloudHost.Visibility = Visibility.Visible;
+        UpdateProviderBarVisibility();
+        if (CloudPanel.Children.Count == 0
+            && ProviderSwitcher.SelectedItem is FrameworkElement { Tag: string providerId })
+        {
+            BuildCloud(_cloud.FirstOrDefault(g =>
+                string.Equals(g.ProviderId, providerId, StringComparison.OrdinalIgnoreCase)),
+                TagCloudMotion.CloudEntryPace.Swap);
+        }
+        else
+        {
+            LayoutCloud(entry: null);
+        }
+    }
+
+    private void ApplySearch()
+    {
+        if (!_active || _showingResults) return;
+        var query = TagSearchBox.Text?.Trim();
+        if (string.IsNullOrEmpty(query))
+        {
+            LeaveSearchView();
+            return;
+        }
+
+        _motion.StopIdle();
+        CloudHost.Visibility = Visibility.Collapsed;
+        UpdateProviderBarVisibility();
+
+        var sourceGroups = _allTags.Count > 0 ? _allTags : _cloud;
+        var origin = _settings.EffectiveBrowseOrigin;
+        var scoped = origin.IsAll
+            ? sourceGroups
+            : [.. sourceGroups.Where(g => string.Equals(g.ProviderId, origin.ProviderId, StringComparison.OrdinalIgnoreCase))];
+
+        var matches = TagCloudSearch.Search(scoped, query, LabelFor);
+        SearchResultsPanel.Children.Clear();
+
+        if (matches.Count == 0)
+        {
+            SearchResultsHost.Visibility = Visibility.Collapsed;
+            ShowEmpty("TagCloud_NoMatchesTitle", "TagCloud_NoMatchesDescription");
+            EmptyPanel.Visibility = Visibility.Visible;
+            return;
+        }
+
+        EmptyPanel.Visibility = Visibility.Collapsed;
+        var subtitleStyle = Application.Current.Resources["SubtitleTextBlockStyle"] as Style;
+        var captionStyle = Application.Current.Resources["CaptionTextBlockStyle"] as Style;
+        var secondaryBrush = Application.Current.Resources["TextFillColorSecondaryBrush"] as Microsoft.UI.Xaml.Media.Brush;
+        var strokeBrush = Application.Current.Resources["CardStrokeColorDefaultBrush"] as Microsoft.UI.Xaml.Media.Brush;
+        var chipCorner = (CornerRadius)Application.Current.Resources["ControlCornerRadius"];
+
+        foreach (var group in matches)
+        {
+            var section = new StackPanel { Spacing = 10 };
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            header.Children.Add(new TextBlock
+            {
+                Text = ProviderName(group.ProviderId),
+                Style = subtitleStyle,
+            });
+            header.Children.Add(new TextBlock
+            {
+                Text = UiText.Format("TagCloud_TagCount", group.Tags.Count),
+                Style = captionStyle,
+                Foreground = secondaryBrush,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 2),
+            });
+            section.Children.Add(header);
+
+            var wrap = new KoikatsuSceneGallery.Controls.WrapPanel { Spacing = 8 };
+            foreach (var entry in group.Tags)
+            {
+                var label = LabelFor(group.ProviderId, entry);
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                row.Children.Add(new TextBlock
+                {
+                    Text = label,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                if (!string.Equals(label, entry.Name, StringComparison.Ordinal))
+                {
+                    row.Children.Add(new TextBlock
+                    {
+                        Text = entry.Name,
+                        Style = captionStyle,
+                        Foreground = secondaryBrush,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    });
+                }
+                row.Children.Add(new TextBlock
+                {
+                    Text = entry.Count.ToString("N0"),
+                    Style = captionStyle,
+                    Foreground = secondaryBrush,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+
+                var button = new Button
+                {
+                    Padding = new Thickness(10, 5, 10, 5),
+                    CornerRadius = chipCorner,
+                    BorderBrush = strokeBrush,
+                    BorderThickness = new Thickness(1),
+                    Content = row,
+                };
+                AutomationProperties.SetName(button, UiText.Format("TagCloud_TagAccessibleName", label, entry.Count));
+                ToolTipService.SetToolTip(button, TooltipFor(group.ProviderId, entry));
+                var providerId = group.ProviderId;
+                var tag = entry;
+                button.Click += (_, _) =>
+                {
+                    if (!_active || _transitioning || _showingResults) return;
+                    _openedFromSearch = true;
+                    _chosenTag = null;
+                    _revealCenter = CenterIn(button, ResultsHost);
+                    ShowResults(providerId, tag, _revealCenter);
+                };
+                wrap.Children.Add(button);
+            }
+
+            section.Children.Add(wrap);
+            SearchResultsPanel.Children.Add(section);
+        }
+
+        SearchResultsHost.Visibility = Visibility.Visible;
+        SearchResultsHost.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    private void HeaderBar_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < UiMetrics.DiscoveryNarrowWidth;
+        Grid.SetRow(HeaderActions, narrow ? 1 : 0);
+        Grid.SetColumn(HeaderActions, narrow ? 0 : 1);
+        Grid.SetColumnSpan(HeaderActions, narrow ? 2 : 1);
+        TagSearchBox.Width = narrow ? Math.Max(160, Math.Min(320, e.NewSize.Width - 24)) : 240;
     }
 
     private void ShowEmpty(string titleKey, string descriptionKey)

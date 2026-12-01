@@ -39,28 +39,45 @@
                         Text="Koikatsu Scene Gallery"
                         VerticalAlignment="Center"
                         Style="{StaticResource CaptionTextBlockStyle}" />
-                        <!--  One control in three joined segments (user request, redesigned):
-                              a rounded frame, a rating's own colour filling its segment when
-                              it is shown, grey letters on nothing when it is not. Plain
-                              ToggleButtons (Toggle pattern); arrow keys move between them.
-                              The segments' outer corners follow the frame in code
-                              (MainWindow.ShapeRatingSegments), so square corners apply.  -->
+                    <!--  One control in three joined segments (user request, redesigned):
+                          a rounded frame, a rating's own colour filling its segment when
+                          it is shown, grey letters on nothing when it is not. Plain
+                          ToggleButtons (Toggle pattern); arrow keys move between them.
+                          All three segments share equal Grid columns and the outer 1px
+                          border is drawn as an overlay so rounded outer edges and
+                          internal dividers align cleanly.  -->
+                    <Grid
+                        x:Name="RatingFilterFrame"
+                        VerticalAlignment="Center">
                         <Border
-                            x:Name="RatingFilterFrame"
-                            VerticalAlignment="Center"
-                            BorderThickness="1"
-                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            x:Name="RatingFilterSurface"
                             Background="{ThemeResource ControlFillColorDefaultBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}">
-                        <StackPanel
+                            CornerRadius="{StaticResource ControlCornerRadius}" />
+                        <Grid
                             x:Name="RatingFilterGroup"
+                            Margin="1"
                             AutomationProperties.AutomationId="TitleBarRatingFilter"
-                            Orientation="Horizontal"
                             XYFocusKeyboardNavigation="Enabled">
-                            <StackPanel.Resources>
-                                <Thickness x:Key="RatingSegmentPadding">10,3</Thickness>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.Resources>
+                                <Thickness x:Key="RatingSegmentPadding">12,5</Thickness>
+                                <Style x:Key="RatingSegmentTextStyle" TargetType="TextBlock">
+                                    <Setter Property="FontSize" Value="13" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
                                 <Style x:Key="RatingSegmentStyle" TargetType="ToggleButton">
                                     <Setter Property="Padding" Value="0" />
+                                    <Setter Property="MinHeight" Value="30" />
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    <Setter Property="VerticalAlignment" Value="Stretch" />
                                     <Setter Property="UseSystemFocusVisuals" Value="True" />
                                     <Setter Property="Template">
                                         <Setter.Value>
@@ -82,18 +99,26 @@
                                                             <VisualState x:Name="IndeterminateDisabled" />
                                                         </VisualStateGroup>
                                                     </VisualStateManager.VisualStateGroups>
-                                                    <ContentPresenter Content="{TemplateBinding Content}" />
-                                                    <!--  A light wash over the segment under the pointer, on or off.  -->
-                                                    <Border x:Name="Hover" Opacity="0" IsHitTestVisible="False"
-                                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                                    <ContentPresenter
+                                                        Content="{TemplateBinding Content}"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        VerticalContentAlignment="Stretch" />
+                                                    <!--  A light wash over the segment under the pointer, matching the segment's outer corners.  -->
+                                                    <Border
+                                                        x:Name="Hover"
+                                                        Opacity="0"
+                                                        IsHitTestVisible="False"
+                                                        CornerRadius="{TemplateBinding CornerRadius}"
+                                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
                                                 </Grid>
                                             </ControlTemplate>
                                         </Setter.Value>
                                     </Setter>
                                 </Style>
-                            </StackPanel.Resources>
+                            </Grid.Resources>
                             <ToggleButton
                                 x:Name="RatingToggleG"
+                                Grid.Column="0"
                                 AutomationProperties.AutomationId="TitleBarRatingFilter_G"
                                 Style="{StaticResource RatingSegmentStyle}"
                                 Tag="General"
@@ -101,16 +126,17 @@
                                 Unchecked="RatingToggle_Changed">
                                 <Grid>
                                     <Border x:Name="RatingToggleGOn" Padding="{StaticResource RatingSegmentPadding}" Background="{ThemeResource RatingAllAgesBadgeBrush}">
-                                        <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{x:Bind helpers:RatingLabels.General}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.General}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" />
                                     </Border>
                                     <Border x:Name="RatingToggleGOff" Padding="{StaticResource RatingSegmentPadding}" Background="Transparent" Visibility="Collapsed">
-                                        <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{x:Bind helpers:RatingLabels.General}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.General}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                     </Border>
                                 </Grid>
                             </ToggleButton>
-                            <Border Width="1" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                            <Border Grid.Column="1" Width="1" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
                             <ToggleButton
                                 x:Name="RatingToggleR18"
+                                Grid.Column="2"
                                 AutomationProperties.AutomationId="TitleBarRatingFilter_R18"
                                 Style="{StaticResource RatingSegmentStyle}"
                                 Tag="R18"
@@ -118,16 +144,17 @@
                                 Unchecked="RatingToggle_Changed">
                                 <Grid>
                                     <Border x:Name="RatingToggleR18On" Padding="{StaticResource RatingSegmentPadding}" Background="{ThemeResource RatingR18BadgeBrush}">
-                                        <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{x:Bind helpers:RatingLabels.R18}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" />
                                     </Border>
                                     <Border x:Name="RatingToggleR18Off" Padding="{StaticResource RatingSegmentPadding}" Background="Transparent" Visibility="Collapsed">
-                                        <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{x:Bind helpers:RatingLabels.R18}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                     </Border>
                                 </Grid>
                             </ToggleButton>
-                            <Border Width="1" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                            <Border Grid.Column="3" Width="1" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
                             <ToggleButton
                                 x:Name="RatingToggleR18G"
+                                Grid.Column="4"
                                 AutomationProperties.AutomationId="TitleBarRatingFilter_R18G"
                                 Style="{StaticResource RatingSegmentStyle}"
                                 Tag="R18G"
@@ -135,15 +162,21 @@
                                 Unchecked="RatingToggle_Changed">
                                 <Grid>
                                     <Border x:Name="RatingToggleR18GOn" Padding="{StaticResource RatingSegmentPadding}" Background="{ThemeResource RatingR18GBadgeBrush}">
-                                        <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{x:Bind helpers:RatingLabels.R18G}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18G}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" />
                                     </Border>
                                     <Border x:Name="RatingToggleR18GOff" Padding="{StaticResource RatingSegmentPadding}" Background="Transparent" Visibility="Collapsed">
-                                        <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{x:Bind helpers:RatingLabels.R18G}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18G}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                     </Border>
                                 </Grid>
                             </ToggleButton>
-                        </StackPanel>
-                        </Border>
+                        </Grid>
+                        <Border
+                            x:Name="RatingFilterBorder"
+                            IsHitTestVisible="False"
+                            BorderThickness="1"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            CornerRadius="{StaticResource ControlCornerRadius}" />
+                    </Grid>
                 </StackPanel>
             </TitleBar.LeftHeader>
             <!--  Inside TitleBar.Content, not beside AppTitleBar: the control
@@ -416,17 +449,6 @@
                             Toggled="RecordModeNavToggle_Toggled" />
                     </Grid>
                 </NavigationViewItem>
-                <NavigationViewItem
-                    x:Name="LocalSourcesNavItem"
-                    x:Uid="Nav_LocalSources"
-                    AutomationProperties.AutomationId="LocalSourcesNavItem"
-                    Tag="localsources"
-                    ToolTipService.ToolTip="{x:Null}"
-                    Visibility="Collapsed">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="{StaticResource GlyphLocalSources}" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <!--  First in the footer: the one entry that brings cards in
@@ -464,15 +486,21 @@
                         x:Name="ScenesSelectorItem"
                         x:Uid="Library_Scenes"
                         AutomationProperties.AutomationId="LibraryScenesSelectorItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight"
                         IsSelected="True" />
                     <SelectorBarItem
                         x:Name="CharactersSelectorItem"
                         x:Uid="Library_Characters"
-                        AutomationProperties.AutomationId="LibraryCharactersSelectorItem" />
+                        AutomationProperties.AutomationId="LibraryCharactersSelectorItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight" />
                     <SelectorBarItem
                         x:Name="CoordinatesSelectorItem"
                         x:Uid="Library_Coordinates"
-                        AutomationProperties.AutomationId="LibraryCoordinatesSelectorItem" />
+                        AutomationProperties.AutomationId="LibraryCoordinatesSelectorItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight" />
                 </SelectorBar>
 
                 <!--  No content transitions: the Frame's default NavigationThemeTransition

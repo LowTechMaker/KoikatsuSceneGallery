@@ -39,35 +39,73 @@ internal sealed class CardInspector : UserControl
     private readonly HomeViewModel? _home = App.Services.GetService<HomeViewModel>();
     private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
 
-    private readonly StackPanel _body = new() { Spacing = 16, Padding = new Thickness(UiMetrics.PanePadding) };
+    private readonly StackPanel _body = new() { Spacing = UiMetrics.InspectorSectionSpacing, Padding = new Thickness(UiMetrics.InspectorPadding) };
     private readonly TextBlock _empty = Secondary(UiText.Get("Inspector_Empty"));
 
     // One card.
-    private readonly StackPanel _single = new() { Spacing = 16 };
+    private readonly StackPanel _single = new() { Spacing = UiMetrics.InspectorSectionSpacing };
     private readonly Image _preview = new() { Stretch = Stretch.Uniform, MaxHeight = PreviewHeight };
     private readonly ProgressivePreview _previewLoader;
     private readonly Border _previewFrame = new();
     private readonly TextBlock _title = new()
     {
-        Style = (Style)Application.Current.Resources["SectionTitleTextBlockStyle"],
+        FontSize = 15,
+        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        LineHeight = 20,
+        MaxLines = 2,
+        TextTrimming = TextTrimming.CharacterEllipsis,
         TextWrapping = TextWrapping.Wrap,
         IsTextSelectionEnabled = true,
     };
-    private readonly HyperlinkButton _author = new() { Padding = new Thickness(0) };
+    private readonly HyperlinkButton _author = new()
+    {
+        Padding = new Thickness(0),
+        FontSize = 12,
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Left,
+    };
+    private readonly TextBlock _tags = new()
+    {
+        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+        Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
+        MaxLines = 2,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        TextWrapping = TextWrapping.Wrap,
+        Visibility = Visibility.Collapsed,
+    };
     private readonly ToggleButton _queue = FlagToggle(CardFlag.Queued);
     private readonly ToggleButton _like = FlagToggle(CardFlag.Liked);
     private readonly ToggleButton _hide = FlagToggle(CardFlag.Hidden);
-    private readonly StackPanel _ratingSection = new() { Spacing = 8 };
+    private readonly StackPanel _ratingSection = new() { Spacing = 4 };
     private readonly UserRatingPicker _rating = new(large: false);
-    private readonly HyperlinkButton _ratingClear = new() { Padding = new Thickness(0), Content = UiText.Get("Detail_ClearUserRating.Content") };
-    private readonly TextBlock _ratingStatus = Secondary("");
+    private readonly HyperlinkButton _ratingClear = new()
+    {
+        Padding = new Thickness(0),
+        FontSize = 12,
+        VerticalAlignment = VerticalAlignment.Center,
+        Content = UiText.Get("Detail_ClearUserRating.Content"),
+    };
+    private readonly TextBlock _ratingStatus = new()
+    {
+        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+        Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        TextWrapping = TextWrapping.Wrap,
+        Visibility = Visibility.Collapsed,
+    };
     private readonly CardActionBar _actions = new();
-    private readonly StackPanel _kind = new() { Spacing = 8 };
+    private readonly StackPanel _kind = new() { Spacing = 6 };
     private readonly CharacterVersionsPanel _character = new();
-    private readonly StackPanel _facts = new() { Spacing = 8 };
+    private readonly StackPanel _facts = new() { Spacing = 6 };
     private readonly MetadataPanel _metadata = new();
     private readonly MissingModsPanel _missingMods = new();
-    private readonly Button _open = new() { Content = UiText.Get("Inspector_Open"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+    private readonly Button _open = new()
+    {
+        Content = UiText.Get("Inspector_Open"),
+        Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+        Padding = new Thickness(10, 4, 10, 4),
+        FontSize = 12,
+        VerticalAlignment = VerticalAlignment.Top,
+    };
 
     // Several cards.
     private readonly StackPanel _many = new() { Spacing = 12 };
@@ -178,56 +216,79 @@ internal sealed class CardInspector : UserControl
         frame.DoubleTapped += (_, _) => RequestOpen();
         _single.Children.Add(frame);
 
-        var heading = new StackPanel { Spacing = 2 };
+        var header = new StackPanel { Spacing = 4 };
+        var titleRow = new Grid { ColumnSpacing = 8 };
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         AutomationProperties.SetAutomationId(_title, "CardInspector_Title");
-        heading.Children.Add(_title);
+        titleRow.Children.Add(_title);
+        AutomationProperties.SetAutomationId(_open, "CardInspector_Open");
+        _open.Click += (_, _) => RequestOpen();
+        Grid.SetColumn(_open, 1);
+        titleRow.Children.Add(_open);
+        header.Children.Add(titleRow);
+
+        var authorRow = new Grid { ColumnSpacing = 8 };
+        authorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        authorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         AutomationProperties.SetAutomationId(_author, "CardInspector_Author");
         _author.Click += (_, _) => GoToAuthor();
-        heading.Children.Add(_author);
-        _single.Children.Add(heading);
-
-        var flags = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        authorRow.Children.Add(_author);
+        var flags = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         foreach (var toggle in new[] { _queue, _like, _hide })
         {
             var flag = (CardFlag)toggle.Tag;
             toggle.Click += (_, _) => Toggle(flag);
             flags.Children.Add(toggle);
         }
-        AutomationProperties.SetAutomationId(_open, "CardInspector_Open");
-        _open.Click += (_, _) => RequestOpen();
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(flags);
-        Grid.SetColumn(_open, 1);
-        row.Children.Add(_open);
-        _single.Children.Add(row);
+        Grid.SetColumn(flags, 1);
+        authorRow.Children.Add(flags);
+        header.Children.Add(authorRow);
+        header.Children.Add(_tags);
+        _single.Children.Add(header);
 
-        _ratingSection.Children.Add(Secondary(UiText.Get("Detail_UserRating.Text")));
-        _ratingSection.Children.Add(_rating);
-        var ratingFoot = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var controls = new StackPanel { Spacing = 6 };
+        var ratingRow = new Grid { ColumnSpacing = 8 };
+        ratingRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        ratingRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var ratingLabel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        ratingLabel.Children.Add(Secondary(UiText.Get("Detail_UserRating.Text")));
         AutomationProperties.SetAutomationId(_ratingClear, "CardInspector_ClearRating");
         _ratingClear.Click += (_, _) => UiEventGuard.Run(_logger, "Inspector.ClearRating", () => SaveRatingAsync(null));
-        ratingFoot.Children.Add(_ratingClear);
-        _ratingStatus.VerticalAlignment = VerticalAlignment.Center;
-        ratingFoot.Children.Add(_ratingStatus);
-        _ratingSection.Children.Add(ratingFoot);
+        ratingLabel.Children.Add(_ratingClear);
+        ratingRow.Children.Add(ratingLabel);
+        Grid.SetColumn(_rating, 1);
+        ratingRow.Children.Add(_rating);
+        _ratingSection.Children.Add(ratingRow);
+        _ratingSection.Children.Add(_ratingStatus);
         _rating.RatingChosen += value => UiEventGuard.Run(_logger, "Inspector.SetRating", () => SaveRatingAsync(value));
-        _single.Children.Add(_ratingSection);
+        controls.Children.Add(_ratingSection);
 
         AutomationProperties.SetAutomationId(_actions, "CardInspector_Actions");
-        _single.Children.Add(_actions);
+        controls.Children.Add(_actions);
+        _single.Children.Add(controls);
+
+        _single.Children.Add(new Border
+        {
+            Height = 1,
+            Background = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"],
+        });
+
         _single.Children.Add(_kind);
         _character.VersionChosen += version => CardRequested?.Invoke(version);
         _character.CharacterGone += () => CardGone?.Invoke();
         _single.Children.Add(_character);
-        _single.Children.Add(new TextBlock
-        {
-            Text = UiText.Get("Detail_FileInfo.Text"),
-            Style = (Style)Application.Current.Resources["SectionTitleTextBlockStyle"],
-        });
-        _single.Children.Add(_facts);
         _single.Children.Add(_missingMods);
+
+        var fileInfoSection = new StackPanel { Spacing = 6 };
+        fileInfoSection.Children.Add(SectionCaption("Detail_FileInfo.Text"));
+        fileInfoSection.Children.Add(_facts);
+        _single.Children.Add(fileInfoSection);
         _single.Children.Add(_metadata);
     }
 
@@ -242,9 +303,23 @@ internal sealed class CardInspector : UserControl
             CoordinateCard { CoordinateName.Length: > 0 } coord => coord.CoordinateName,
             _ => info?.Title ?? card.FileName,
         };
+        ToolTipService.SetToolTip(_title, _title.Text);
         var author = (card as IAuthorOwner)?.Author;
         _author.Content = author?.Name ?? UiText.Get("SceneGallery_UnknownAuthor");
         _author.IsEnabled = author is not null && CardMenu.FindAuthor(author) is not null;
+
+        if (info is { Tags.Count: > 0 })
+        {
+            _tags.Text = string.Join(" · ", info.Tags);
+            ToolTipService.SetToolTip(_tags, _tags.Text);
+            _tags.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _tags.Text = string.Empty;
+            ToolTipService.SetToolTip(_tags, null);
+            _tags.Visibility = Visibility.Collapsed;
+        }
 
         UpdateFlags();
 
@@ -258,12 +333,8 @@ internal sealed class CardInspector : UserControl
         _kind.Children.Clear();
         if (card is CoordinateCard outfit)
         {
-            _kind.Children.Add(new TextBlock
-            {
-                Text = UiText.Get("Detail_CoordInfo.Text"),
-                Style = (Style)Application.Current.Resources["SectionTitleTextBlockStyle"],
-            });
-            _kind.Children.Add(Fact("Detail_CoordName.Text", outfit.CoordinateName));
+            _kind.Children.Add(SectionCaption("Detail_CoordInfo.Text"));
+            _kind.Children.Add(CompactFact("Detail_CoordName.Text", outfit.CoordinateName));
         }
         _kind.Visibility = _kind.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (card is CharacterCard character)
@@ -277,14 +348,32 @@ internal sealed class CardInspector : UserControl
         }
 
         _facts.Children.Clear();
-        _facts.Children.Add(Fact("Detail_FileName.Text", card.FileName));
-        _facts.Children.Add(Fact("Detail_FileSize.Text", FileSizeConverter.Format(card.FileSize)));
+        var metrics = new List<(string LabelKey, string Value)>(5)
+        {
+            ("Detail_FileSize.Text", FileSizeConverter.Format(card.FileSize)),
+        };
         if (card.Width > 0 && card.Height > 0)
-            _facts.Children.Add(Fact("Detail_Resolution.Text", $"{card.Width} × {card.Height}"));
-        _facts.Children.Add(Fact("Detail_DateModified.Text", card.DateModified.ToString("g")));
-        _facts.Children.Add(Fact("Detail_FilePath.Text", card.FilePath));
-        if (links.PixivArtworkId is { } pixiv) _facts.Children.Add(Fact("Detail_PixivArtworkId.Text", pixiv));
-        if (links.BepisDbId is { } bepis) _facts.Children.Add(Fact("Detail_BepisDbId.Text", bepis));
+            metrics.Add(("Detail_Resolution.Text", $"{card.Width} × {card.Height}"));
+        metrics.Add(("Detail_DateModified.Text", card.DateModified.ToString("g")));
+        if (links.PixivArtworkId is { } pixiv) metrics.Add(("Detail_PixivArtworkId.Text", pixiv));
+        if (links.BepisDbId is { } bepis) metrics.Add(("Detail_BepisDbId.Text", bepis));
+
+        var metricsGrid = new Grid { ColumnSpacing = 12, RowSpacing = 6 };
+        metricsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        metricsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var rowCount = (metrics.Count + 1) / 2;
+        for (var r = 0; r < rowCount; r++)
+            metricsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (var i = 0; i < metrics.Count; i++)
+        {
+            var cell = CompactFact(metrics[i].LabelKey, metrics[i].Value);
+            Grid.SetRow(cell, i / 2);
+            Grid.SetColumn(cell, i % 2);
+            metricsGrid.Children.Add(cell);
+        }
+        _facts.Children.Add(metricsGrid);
+        _facts.Children.Add(CompactFact("Detail_FileName.Text", card.FileName));
+        _facts.Children.Add(CompactPathFact(card.FilePath));
 
         // The card's embedded data: characters and outfits carry it, scenes do not.
         var hasMetadata = card is CharacterCard or CoordinateCard;
@@ -315,6 +404,8 @@ internal sealed class CardInspector : UserControl
         if (hash is null)
         {
             _ratingStatus.Text = UiText.Get("Detail_UserRatingUnavailable");
+            _ratingStatus.Visibility = Visibility.Visible;
+            ToolTipService.SetToolTip(_ratingSection, null);
             return;
         }
         _ratingHash = hash;
@@ -335,7 +426,11 @@ internal sealed class CardInspector : UserControl
     {
         _rating.Rating = rating;
         _ratingClear.Visibility = rating is null ? Visibility.Collapsed : Visibility.Visible;
-        _ratingStatus.Text = rating is null && _ratingHash is not null ? UiText.Get("Detail_UserRatingNone") : "";
+        _ratingStatus.Text = string.Empty;
+        _ratingStatus.Visibility = Visibility.Collapsed;
+        ToolTipService.SetToolTip(
+            _ratingSection,
+            rating is null && _ratingHash is not null ? UiText.Get("Detail_UserRatingNone") : null);
     }
 
     /// <summary>Sets a rating from a digit key (CardKeys), as a click on the picker would.</summary>
@@ -544,8 +639,8 @@ internal sealed class CardInspector : UserControl
         var toggle = new ToggleButton
         {
             Tag = flag,
-            Content = new FontIcon { Glyph = glyph, FontSize = UiMetrics.IconSize },
-            Padding = new Thickness(8, 6, 8, 6),
+            Content = new FontIcon { Glyph = glyph, FontSize = 13 },
+            Padding = new Thickness(6, 4, 6, 4),
         };
         AutomationProperties.SetAutomationId(toggle, $"CardInspector_{flag}");
         AutomationProperties.SetAcceleratorKey(toggle, CardKeys.Letter(flag));
@@ -564,11 +659,80 @@ internal sealed class CardInspector : UserControl
         return button;
     }
 
-    private static StackPanel Fact(string labelKey, string value)
+    private static TextBlock SectionCaption(string titleKey) => new()
     {
-        var panel = new StackPanel { Spacing = 2 };
-        panel.Children.Add(Secondary(UiText.Get(labelKey)));
-        panel.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        Text = UiText.Get(titleKey),
+        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+    };
+
+    private static StackPanel CompactFact(string labelKey, string value)
+    {
+        var panel = new StackPanel { Spacing = 1 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = UiText.Get(labelKey),
+            FontSize = 11,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        var text = new TextBlock
+        {
+            Text = value,
+            FontSize = 12,
+            MaxLines = 1,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            IsTextSelectionEnabled = true,
+        };
+        ToolTipService.SetToolTip(text, value);
+        panel.Children.Add(text);
+        return panel;
+    }
+
+    private static StackPanel CompactPathFact(string filePath)
+    {
+        var panel = new StackPanel { Spacing = 1 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = UiText.Get("Detail_FilePath.Text"),
+            FontSize = 11,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextWrapping = TextWrapping.NoWrap,
+        });
+
+        var row = new Grid { ColumnSpacing = 4 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var pathText = new TextBlock
+        {
+            Text = filePath,
+            FontSize = 12,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            MaxLines = 1,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsTextSelectionEnabled = true,
+        };
+        ToolTipService.SetToolTip(pathText, filePath);
+        row.Children.Add(pathText);
+
+        var copyLabel = UiText.Get("CardAction_CopyPath");
+        var copy = new Button
+        {
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Padding = new Thickness(6, 2, 6, 2),
+            Content = new FontIcon { Glyph = Glyphs.CopyLink, FontSize = 12 },
+        };
+        AutomationProperties.SetName(copy, copyLabel);
+        ToolTipService.SetToolTip(copy, copyLabel);
+        copy.Click += (_, _) => CardFileActions.CopyPath(filePath, "Detail.CopyFilePath");
+        Grid.SetColumn(copy, 1);
+        row.Children.Add(copy);
+
+        panel.Children.Add(row);
         return panel;
     }
 

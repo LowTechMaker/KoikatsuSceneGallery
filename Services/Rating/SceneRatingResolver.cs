@@ -1,6 +1,8 @@
 using System.Text.Json;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
+using KoikatsuSceneGallery.Services.Plugins;
+using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.Services;
 
@@ -24,7 +26,7 @@ internal sealed record ScenePostInfo(string? Title, IReadOnlyList<(string Name, 
 /// instead of file names: one pass over the sidecars per load, off the UI
 /// thread, and a dictionary lookup per tile afterwards.
 /// </remarks>
-internal sealed class SceneRatingResolver(PluginService plugins, UserCardRatingStore userRatings, IAppLogger logger)
+internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRatingStore userRatings, IAppLogger logger)
 {
     private readonly PostMetadataStore _store = new();
     private IReadOnlyDictionary<string, int> _platform = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -180,10 +182,10 @@ internal sealed class SceneRatingResolver(PluginService plugins, UserCardRatingS
     public string? FolderArtworkId(CardBase card)
     {
         var providerId = (card as IAuthorOwner)?.Author?.Key.ProviderId;
-        var provider = plugins.ImportProviders.FirstOrDefault(p => p.ProviderId == providerId);
+        var provider = plugins.All<IArtworkSource>().FirstOrDefault(p => p.ProviderId == providerId);
         try
         {
-            return provider?.TryParseArtworkFolderName(Path.GetFileName(Path.GetDirectoryName(card.FilePath)) ?? "")?.Id;
+            return provider?.TryParseFolderName(Path.GetFileName(Path.GetDirectoryName(card.FilePath)) ?? "")?.Id;
         }
         catch (Exception ex)
         {

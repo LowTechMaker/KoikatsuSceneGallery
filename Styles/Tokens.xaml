@@ -35,6 +35,10 @@
                   barely parted one card from the next (user report).  -->
             <SolidColorBrush x:Key="MediaCardBackgroundBrush" Color="#FF363636" />
             <SolidColorBrush x:Key="MediaCardStrokeBrush" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="CardRackSurfaceBrush" Color="#FF262626" />
+            <SolidColorBrush x:Key="CardRackRailBrush" Color="#FF2C2C2C" />
+            <SolidColorBrush x:Key="CardRackGrooveBrush" Color="#59000000" />
+            <SolidColorBrush x:Key="CardDeckBackBrush" Color="#FF2E2E2E" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="RatingR18GBadgeBrush" Color="#FF4060" />
@@ -53,6 +57,10 @@
             <SolidColorBrush x:Key="MediaOverlayForegroundBrush" Color="White" />
             <SolidColorBrush x:Key="MediaCardBackgroundBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="MediaCardStrokeBrush" Color="#1F000000" />
+            <SolidColorBrush x:Key="CardRackSurfaceBrush" Color="#FFF3F3F3" />
+            <SolidColorBrush x:Key="CardRackRailBrush" Color="#FFFBFBFB" />
+            <SolidColorBrush x:Key="CardRackGrooveBrush" Color="#1A000000" />
+            <SolidColorBrush x:Key="CardDeckBackBrush" Color="#FFFFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="RatingR18GBadgeBrush" Color="{ThemeResource SystemColorHighlightColor}" />
@@ -69,6 +77,10 @@
             <SolidColorBrush x:Key="MediaOverlayForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="MediaCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="MediaCardStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="CardRackSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="CardRackRailBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="CardRackGrooveBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="CardDeckBackBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -92,6 +104,7 @@
     <!--  Sizes shared across pages.  -->
     <x:Double x:Key="IconSize">14</x:Double>
     <x:Double x:Key="RingSize">16</x:Double>
+    <x:Double x:Key="SelectorBarItemFontSize">28</x:Double>
     <!--  The message shown when a list is empty (library, tags, usage, rating, discovery, settings search).  -->
     <x:Double x:Key="EmptyStateMaxWidth">480</x:Double>
     <!--  A small label pill: the title bar's rating toggles, the import page's rating chip.  -->

@@ -1,6 +1,6 @@
 開工前先閱讀 `docs/plugin-conventions.md`。
 
-插件、SDK、Common 套件、插件驗證或範例相關工作，另先閱讀 [插件架構](docs/plugin-architecture.md) 與 [整體交接](docs/plugin-refactor-handoff.md)。不要改回 sibling source reference 或把站點政策移入 Common。修改契約／依賴規則須同時記錄架構決策和相容性測試，不能只放寬 gate。
+插件、SDK、Core 套件、插件驗證或範例相關工作，另先閱讀 [插件架構](docs/plugin-architecture.md) 與 [整體交接](docs/plugin-refactor-handoff.md)。不要改回 sibling source reference 或把站點政策移入 Core；Core 只放機制（WebView2 host、drain、期限、原子寫入、DPAPI、限流）。修改契約／依賴規則須同時記錄架構決策和相容性測試，不能只放寬 gate。
 
 <!-- trail:start -->
 ## Trail — repo context graph

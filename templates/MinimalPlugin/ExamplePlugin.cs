@@ -2,26 +2,45 @@ using SceneGallery.PluginSdk;
 
 namespace SceneGallery.Plugin.Example;
 
-/// <summary>SDK adapter and composition root. The bundled source performs no network I/O.</summary>
-public sealed class ExamplePlugin : IFolderAuthorProvider, IDisposable
+/// <summary>
+/// Entry point (the type named by <c>SceneGalleryPluginEntryType</c> in the
+/// project file). It is the composition root of the plugin: it creates the
+/// capability objects, declares the plugin's settings, and disposes them.
+/// What the app can use is what <see cref="InitializeAsync"/> registers — the
+/// app never sees this class.
+/// </summary>
+/// <remarks>
+/// <see cref="InitializeAsync"/> must not do network I/O: the host gives it ten
+/// seconds and treats a timeout as a failed plugin. Fetching belongs in the
+/// capability methods, which are called later and can take as long as the work
+/// needs (under the plugin's own rate limiting).
+/// </remarks>
+public sealed class ExamplePlugin : IPlugin
 {
     private readonly ExampleAuthorService _authors;
-    private bool _disposed;
+    private ExampleAuthorSource? _authorsSource;
+
     public ExamplePlugin() : this(new ExampleAuthorService(new FakeAuthorSource())) { }
     internal ExamplePlugin(ExampleAuthorService authors) => _authors = authors;
-    public string Name => "Example";
-    public string Version => typeof(ExamplePlugin).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-    public string ProviderId => "example";
-    public void Initialize(IPluginHost host) => host.Log("Example plugin uses local fake data.");
-    public ParsedAuthor? TryParseFolderName(string folderName)
-        => ExampleFolderParser.ParseId(folderName) is { } id
-            ? new ParsedAuthor(new AuthorKey(ProviderId, id), folderName) : null;
-    public Task<AuthorInfo?> GetAuthorInfoAsync(AuthorKey key, bool forceRefresh, CancellationToken ct)
+
+    public Task InitializeAsync(IPluginContext context, CancellationToken ct)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(context);
         ct.ThrowIfCancellationRequested();
-        return key.ProviderId == ProviderId ? _authors.GetAsync(key, ct) : Task.FromResult<AuthorInfo?>(null);
+
+        context.Log.Info("Example plugin uses local fake data.");
+
+        // Anything the app should offer goes through Register; the host sorts
+        // capabilities by plugin id, so declaration order does not matter.
+        _authorsSource = new ExampleAuthorSource(_authors);
+        context.Register<IAuthorSource>(_authorsSource);
+
+        return Task.CompletedTask;
     }
-    public string GetProfileUrl(AuthorKey key) => ExampleAuthorService.ProfileUrl(key.Id);
-    public void Dispose() => _disposed = true;
+
+    public ValueTask DisposeAsync()
+    {
+        _authorsSource?.Dispose();
+        return ValueTask.CompletedTask;
+    }
 }

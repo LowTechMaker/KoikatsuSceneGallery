@@ -244,8 +244,7 @@
                               AutomationProperties.AutomationId="ImportAutoImportIdentifiedToggle"
                               IsOn="{x:Bind Settings.AutoImportIdentifiedPosts, Mode=TwoWay}" />
             </StackPanel>
-            <Button Grid.Column="2" VerticalAlignment="Center" AutomationProperties.AutomationId="ImportOptionsButton"
-                    x:Uid="Import_OptionsButton">
+            <Button Grid.Column="2" VerticalAlignment="Center" AutomationProperties.AutomationId="ImportOptionsButton">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                     <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphSettings}" />
                     <TextBlock x:Uid="Import_OptionsLabel" />
@@ -260,13 +259,6 @@
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                                     <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphRefresh}" />
                                     <TextBlock x:Uid="Import_RefreshLibraryIndex" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="CookieSetupButton" AutomationProperties.AutomationId="ImportCookieSetupButton"
-                                    HorizontalAlignment="Stretch" Click="CookieSetup_Click" Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
-                                    <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE8C7;" />
-                                    <TextBlock x:Uid="Import_CookieSetup" />
                                 </StackPanel>
                             </Button>
                             <NumberBox x:Uid="Import_SubfolderThreshold" Minimum="-1" Maximum="99"
@@ -544,7 +536,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="AddFilesButton" Click="ShowAddFilesOverlay_Click" x:Uid="Import_AddFilesButton">
+                <Button x:Name="AddFilesButton" Click="ShowAddFilesOverlay_Click">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                         <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphAdd}" />
                         <TextBlock x:Uid="Import_AddFilesLabel" />

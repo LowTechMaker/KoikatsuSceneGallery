@@ -3,7 +3,6 @@ using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.ApplicationModel.Resources;
 using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.Helpers;
@@ -22,8 +21,6 @@ internal static class LocalSourceEditing
 {
     /// <summary>How many of a source cards are offered as avatar candidates.</summary>
     private const int MaxCardCandidates = AppLimits.SourceCoverCandidates;
-
-    private static readonly ResourceLoader ResLoader = new();
 
     /// <summary>
     /// Shows the editor for one local source and applies the result. True when
@@ -118,16 +115,16 @@ internal static class LocalSourceEditing
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
-            Title = ResLoader.GetString("LocalSources_Edit_FolderKeptTitle"),
+            Title = UiText.Get("LocalSources_Edit_FolderKeptTitle"),
             Content = new TextBlock
             {
-                Text = string.Format(
-                    ResLoader.GetString("LocalSources_Edit_FolderKeptBody"),
+                Text = UiText.Format(
+                    "LocalSources_Edit_FolderKeptBody",
                     renamed.DisplayName,
                     string.Join(Environment.NewLine, renamed.FoldersLeftBehind)),
                 TextWrapping = TextWrapping.Wrap,
             },
-            CloseButtonText = ResLoader.GetString("LocalSources_Edit_Close"),
+            CloseButtonText = UiText.Get("LocalSources_Edit_Close"),
         };
 
         await dialog.ShowAsync();

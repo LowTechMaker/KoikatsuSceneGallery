@@ -27,24 +27,29 @@ try {
     $metadata = ($json -join "`n") | ConvertFrom-Json
     if (@($metadata.Items.ProjectReference).Count) { throw 'Shipping plugins must consume contracts/packages, not sibling projects.' }
     $sdk = @($metadata.Items.PackageReference | Where-Object Identity -EQ 'SceneGallery.PluginSdk')
-    if ($sdk.Count -ne 1 -or $sdk[0].Version -ne '1.3.0' -or $sdk[0].PrivateAssets -ne 'all' -or
+    if ($sdk.Count -ne 1 -or $sdk[0].Version -ne '2.1.0' -or $sdk[0].PrivateAssets -ne 'all' -or
         'runtime' -notin ($sdk[0].ExcludeAssets -split ';')) { throw 'SDK compile-only package contract changed.' }
-    foreach ($package in $metadata.Items.PackageReference | Where-Object Identity -Like 'SceneGallery.PluginCommon*') {
-        if ($package.Version -ne '0.2.0' -or $package.PrivateAssets -ne 'all') { throw "Invalid source package reference: $($package.Identity)" }
+    # Core ships as its own assembly next to the app and is loaded there, so a
+    # plugin compiles against it but must never copy it into its own folder.
+    foreach ($package in $metadata.Items.PackageReference | Where-Object Identity -EQ 'SceneGallery.PluginCore') {
+        if ($package.PrivateAssets -ne 'all' -or 'runtime' -notin ($package.ExcludeAssets -split ';')) { throw 'Core must be a compile-only package reference.' }
     }
     $prefix = [IO.Path]::GetFullPath($root).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     foreach ($source in $metadata.Items.Compile) {
         if (!$source.FullPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
-            $source.NuGetPackageId -notin @('SceneGallery.PluginCommon', 'SceneGallery.PluginCommon.Secrets')) {
+            $source.NuGetPackageId -notin @('SceneGallery.PluginCore')) {
             throw "Unapproved external compile source: $($source.Identity)"
         }
     }
     $output = $metadata.Properties.TargetDir
     if (!(Test-Path -LiteralPath (Join-Path $output ($metadata.Properties.AssemblyName + '.dll')))) { throw 'Shipping output is missing.' }
-    foreach ($name in @('SceneGallery.PluginSdk.dll', 'SceneGallery.PluginCommon.dll', 'SceneGallery.PluginCommon.Secrets.dll',
+    foreach ($name in @('SceneGallery.PluginSdk.dll', 'SceneGallery.PluginCore.dll',
                          'NetArchTest.Rules.dll', 'Mono.Cecil.dll', 'KoikatsuSceneGallery.Core.dll')) {
         if (Get-ChildItem -LiteralPath $output -Filter $name -Recurse -File) { throw "Forbidden shipping dependency: $name" }
     }
+    # Without plugin.json the app lists the plugin as a failed load, so a build
+    # that does not emit it is not shippable.
+    if (!(Test-Path -LiteralPath (Join-Path $output 'plugin.json'))) { throw 'plugin.json was not generated; check SceneGalleryPluginId in the project file.' }
     foreach ($document in @('AGENTS.md', 'ARCHITECTURE.md', 'HANDOFF.md')) {
         $path = Join-Path $root $document
         if (!(Test-Path -LiteralPath $path)) { throw "Missing $document" }

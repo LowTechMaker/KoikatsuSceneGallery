@@ -139,6 +139,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
             ApplyFilter();
             _cardService.StartWatching(paths);
+            var liveCards = Cards.ToArray();
+            Task.Run(() => _metadataService.Prune(liveCards)).Observe(_logger, "CharacterGallery.PruneMetadata");
             StartMetadataScan();
         }, _logger, "CharacterGallery.LoadCanceled", _metadata.CancelScan);
 

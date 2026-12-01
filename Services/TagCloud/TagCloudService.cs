@@ -1,5 +1,7 @@
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
+using KoikatsuSceneGallery.Services.Plugins;
+using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.Services;
 
@@ -14,19 +16,22 @@ namespace KoikatsuSceneGallery.Services;
 /// author, which is fine for one author page and unusable for a whole-library
 /// cloud.
 /// </remarks>
-internal sealed class TagCloudService(LibraryRegistry libraries, PluginService plugins, IAppLogger logger)
+internal sealed class TagCloudService(LibraryRegistry libraries, CapabilityRegistry capabilities, IAppLogger logger)
 {
     private readonly PostMetadataStore _store = new();
 
     /// <summary>The platforms with a plugin installed right now.</summary>
     public IReadOnlyList<string> InstalledProviderIds() =>
-        [.. plugins.ImportProviders.Select(provider => provider.ProviderId)];
+        [.. capabilities.All<IArtworkSource>().Select(provider => provider.ProviderId)];
 
     /// <summary>Whether the tag feature has any platform to show at all.</summary>
     public bool HasAnyPlatform => PlatformAvailability.HasAny(InstalledProviderIds());
 
     /// <summary>The last built cloud, or null before the first build.</summary>
     public IReadOnlyList<TagCloudProviderGroup>? Cloud { get; private set; }
+
+    /// <summary>Every tag across every platform without the display cloud's per-provider cap.</summary>
+    public IReadOnlyList<TagCloudProviderGroup>? AllTags { get; private set; }
 
     /// <summary>Raised once a build finishes and <see cref="Cloud"/> changes.</summary>
     public event Action? CloudChanged;
@@ -85,15 +90,25 @@ internal sealed class TagCloudService(LibraryRegistry libraries, PluginService p
         // has no tags" for the rest of the session and hide the page for good.
         if (directories.Count == 0) return Cloud ?? [];
 
-        var cloud = await Task.Run(() =>
+        var (full, cloud) = await Task.Run(() =>
         {
             var documents = PostSidecarLocator.ReadAll(_store, directories, logger, "TagCloud.ReadSidecars", token);
-            var all = TagCloudAggregator.Aggregate(documents);
             // Sidecars outlive their plugin, so a platform whose plugin is gone
             // would otherwise keep offering its tags.
-            return PlatformAvailability.RestrictToInstalled(all, InstalledProviderIds());
+            var installed = InstalledProviderIds();
+            var uncapped = PlatformAvailability.RestrictToInstalled(
+                TagCloudAggregator.Aggregate(documents, int.MaxValue),
+                installed);
+            IReadOnlyList<TagCloudProviderGroup> capped =
+            [
+                .. uncapped.Select(group => new TagCloudProviderGroup(
+                    group.ProviderId,
+                    [.. group.Tags.Take(TagCloudAggregator.MaxPerProvider)])),
+            ];
+            return (uncapped, capped);
         }, token);
 
+        AllTags = full;
         Cloud = cloud;
         CloudChanged?.Invoke();
         return cloud;
@@ -122,7 +137,7 @@ internal sealed class TagCloudService(LibraryRegistry libraries, PluginService p
     /// The card's grouping key, through the very same helper the grid uses, so
     /// the two sides cannot disagree.
     /// </summary>
-    private string KeyOf(CardBase card) => CardGroupKey.For(card, plugins, logger);
+    private string KeyOf(CardBase card) => CardGroupKey.For(card, capabilities, logger);
 
     /// <summary>Every directory holding sidecars, found from the cards themselves.</summary>
     private IReadOnlyList<string> AuthorDirectories()

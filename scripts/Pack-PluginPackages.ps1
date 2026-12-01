@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory,
-    [string]$SdkVersion = "1.7.0",
-    [string]$CommonVersion = "0.2.0"
+    [string]$SdkVersion = "2.1.0",
+    [string]$CoreVersion = "1.0.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,7 +34,7 @@ function Get-NumericFileVersion {
 }
 
 $sdkFileVersion = Get-NumericFileVersion -Version $SdkVersion
-$null = Get-NumericFileVersion -Version $CommonVersion
+$null = Get-NumericFileVersion -Version $CoreVersion
 
 function Invoke-PackagePack {
     param(
@@ -79,10 +79,7 @@ Invoke-PackagePack `
     -Version $SdkVersion `
     -FileVersion $sdkFileVersion
 Invoke-PackagePack `
-    -Project (Join-Path $repoRoot "PluginCommon\SceneGallery.PluginCommon.csproj") `
-    -Version $CommonVersion
-Invoke-PackagePack `
-    -Project (Join-Path $repoRoot "PluginCommon.Secrets\SceneGallery.PluginCommon.Secrets.csproj") `
-    -Version $CommonVersion
+    -Project (Join-Path $repoRoot "PluginCore\SceneGallery.PluginCore.csproj") `
+    -Version $CoreVersion
 
 Write-Host "Plugin packages written to $OutputDirectory"

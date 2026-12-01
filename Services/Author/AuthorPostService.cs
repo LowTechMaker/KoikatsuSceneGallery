@@ -22,15 +22,15 @@ public sealed class AuthorPostService
             new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private readonly IReadOnlyList<ICardImportProvider> _importProviders;
-    private readonly IReadOnlyList<IFolderAuthorProvider> _authorProviders;
+    private readonly IReadOnlyList<IArtworkSource> _importProviders;
+    private readonly IReadOnlyList<IAuthorSource> _authorProviders;
     private readonly SettingsService _settingsService;
     private readonly IAppLogger _logger;
     private readonly PostMetadataStore _postMetadataStore = new();
 
     public AuthorPostService(
-        IReadOnlyList<ICardImportProvider> importProviders,
-        IReadOnlyList<IFolderAuthorProvider> authorProviders,
+        IReadOnlyList<IArtworkSource> importProviders,
+        IReadOnlyList<IAuthorSource> authorProviders,
         SettingsService settingsService,
         IAppLogger logger)
     {
@@ -49,13 +49,13 @@ public sealed class AuthorPostService
     private ArtworkId? TryParseArtworkFolderName(string folderName, string providerId)
     {
         var provider = FindProvider(providerId);
-        return provider?.TryParseArtworkFolderName(folderName);
+        return provider?.TryParseFolderName(folderName);
     }
 
-    private ICardImportProvider? FindProvider(string providerId)
+    private IArtworkSource? FindProvider(string providerId)
         => _importProviders.FirstOrDefault(p => p.ProviderId.Equals(providerId, StringComparison.OrdinalIgnoreCase));
 
-    private IFolderAuthorProvider? FindAuthorProvider(string providerId)
+    private IAuthorSource? FindAuthorProvider(string providerId)
         => _authorProviders.FirstOrDefault(p => p.ProviderId.Equals(providerId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
@@ -135,7 +135,7 @@ public sealed class AuthorPostService
 
     private AuthorPostScanResult Scan(
         SettingsService.ConfigData config,
-        IFolderAuthorProvider authorProvider,
+        IAuthorSource authorProvider,
         string providerId,
         Func<AuthorKey, bool> include,
         bool deleteOrphans,
@@ -340,14 +340,15 @@ public sealed class AuthorPostService
     /// <summary>
     /// Fetches detailed artwork info from the provider (or its cache).
     /// </summary>
-    public Task<ArtworkInfo?> FetchArtworkDetailAsync(
+    public async Task<ArtworkInfo?> FetchArtworkDetailAsync(
         ArtworkId id,
         CancellationToken ct,
         bool saveToLocalCache)
     {
-        var provider = FindProvider(id.ProviderId);
-        return provider?.FetchArtworkInfoAsync(id, ct, saveToLocalCache)
-            ?? Task.FromResult<ArtworkInfo?>(null);
+        if (FindProvider(id.ProviderId) is not { } provider)
+            return null;
+        var result = await provider.FetchAsync(id, new ArtworkFetchOptions(PersistLocally: saveToLocalCache), ct).ConfigureAwait(false);
+        return result.Status == ArtworkFetchStatus.Found ? result.Info : null;
     }
 
     /// <summary>
@@ -378,25 +379,25 @@ public sealed class AuthorPostService
     /// which is what a bulk re-fetch needs.
     /// </summary>
     public bool CanRefreshArtworks(string providerId)
-        => FindProvider(providerId) is IArtworkMetadataRefresher;
+        => FindProvider(providerId) is { CanRefresh: true };
 
     /// <summary>
     /// Fetches the artwork again past the plugin's cache and rewrites its
     /// sidecars when it is found. For any other answer the existing sidecars
     /// are left exactly as they were.
     /// </summary>
-    public async Task<ArtworkRefreshStatus> RefreshArtworkDetailAsync(AuthorPost post, CancellationToken ct)
+    public async Task<ArtworkFetchStatus> RefreshArtworkDetailAsync(AuthorPost post, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(post);
-        if (FindProvider(post.ArtworkId.ProviderId) is not IArtworkMetadataRefresher refresher)
-            return ArtworkRefreshStatus.Failed;
+        if (FindProvider(post.ArtworkId.ProviderId) is not { CanRefresh: true } source)
+            return ArtworkFetchStatus.Failed;
 
-        var result = await refresher.RefreshArtworkAsync(post.ArtworkId, ct).ConfigureAwait(false);
-        if (result is not { Status: ArtworkRefreshStatus.Found, Info: { } info })
-            return result.Status == ArtworkRefreshStatus.Found ? ArtworkRefreshStatus.Failed : result.Status;
+        var result = await source.FetchAsync(post.ArtworkId, new ArtworkFetchOptions(BypassCache: true), ct).ConfigureAwait(false);
+        if (result is not { Status: ArtworkFetchStatus.Found, Info: { } info })
+            return result.Status == ArtworkFetchStatus.Found ? ArtworkFetchStatus.Failed : result.Status;
 
         await WritePostMetadataAsync(post, info, ct).ConfigureAwait(false);
-        return ArtworkRefreshStatus.Found;
+        return ArtworkFetchStatus.Found;
     }
 
     /// <summary>
@@ -685,14 +686,14 @@ public sealed class AuthorPostService
 
     internal static string? FindArtworkDirectory(
         string authorDirectory,
-        ICardImportProvider provider,
+        IArtworkSource provider,
         ArtworkId artwork)
     {
         return ArtworkDirectoryLookup.FindFirst(
             Directory.EnumerateDirectories(authorDirectory), artwork.ProviderId, artwork.Id,
             name =>
             {
-                var parsed = provider.TryParseArtworkFolderName(name);
+                var parsed = provider.TryParseFolderName(name);
                 return parsed is null ? null : (parsed.ProviderId, parsed.Id);
             });
     }
@@ -725,12 +726,7 @@ public sealed class AuthorPostService
         return Path.Combine([.. parts]);
     }
 
-    private static (string Folder, bool UsesRatingFolders) GetProviderScope(ICardImportProvider provider)
-    {
-        if (provider is IImportDestinationProvider destinationProvider)
-            return (PathSanitizer.SanitizeRelativePath(destinationProvider.DestinationFolderName), destinationProvider.UsesRatingFolders);
-
-        return (PathSanitizer.SanitizeRelativePath(provider.Name), true);
-    }
+    private static (string Folder, bool UsesRatingFolders) GetProviderScope(IArtworkSource provider)
+        => (PathSanitizer.SanitizeRelativePath(provider.Destination.FolderName), provider.Destination.UsesRatingFolders);
 
 }

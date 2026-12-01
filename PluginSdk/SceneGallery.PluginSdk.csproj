@@ -11,8 +11,21 @@
     <Nullable>enable</Nullable>
     <RootNamespace>SceneGallery.PluginSdk</RootNamespace>
     <PackageId>SceneGallery.PluginSdk</PackageId>
-    <Version>1.7.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <!--
+      2.0 is a breaking rewrite (ADR-005). AssemblyVersion moves with the major
+      version so the host can tell a 1.x plugin from its references without
+      loading it, and refuse it with "please update".
+
+      Minor versions only add API, and AssemblyVersion stays 2.0.0.0 for the
+      whole 2.x line (docs/plugin-conventions.md, "Plugin SDK package
+      consumption"): every 2.x plugin references 2.0.0.0 and binds to the
+      host's copy whatever minor it was built against. The minor a plugin
+      needs is checked from plugin.json's requires.sdk against the host's
+      informational version (PluginService.CheckSdk), not by the binder.
+      2.1 adds IAccountStatus.
+    -->
+    <Version>2.1.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
     <Authors>LowTechMaker</Authors>
     <Description>Binary contracts shared by SceneGallery and its plugins.</Description>
     <PackageTags>SceneGallery;plugins;sdk;contracts</PackageTags>
@@ -24,5 +37,7 @@
 
   <ItemGroup>
     <None Include="..\PluginPackages.README.md" Pack="true" PackagePath="README.md" />
+    <!-- Generates plugin.json in every plugin that references this package. -->
+    <None Include="build\SceneGallery.PluginSdk.targets" Pack="true" PackagePath="build\" />
   </ItemGroup>
 </Project>

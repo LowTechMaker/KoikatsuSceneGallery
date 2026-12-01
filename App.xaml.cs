@@ -5,7 +5,7 @@ using KoikatsuSceneGallery.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.ApplicationModel.Resources;
+using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery;
 
@@ -41,6 +41,7 @@ public partial class App : Application
             _logger,
             Path.Combine(AppPaths.LocalFolder, AppFiles.PluginsFolder));
         _localSourceRegistry = new LocalSourceRegistry(_logger);
+        AppLanguage.ApplyStartup(_settingsService.LoadLanguageSync(), _logger);
         InitializeComponent();
 
         // No debugger is attached in a packaged-zip test build, so route every
@@ -80,10 +81,8 @@ public partial class App : Application
         {
             config = await _settingsService.LoadConfigAsync();
 
-            // Apply the saved UI language override before any window/page is created.
-            // Empty means follow the system language (resources fall back to en-US).
-            if (!string.IsNullOrEmpty(config.Language))
-                Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = config.Language;
+            // The saved UI language override was already applied synchronously
+            // in App() before InitializeComponent() loaded XAML/MRT resources.
 
             _thumbnailCacheService = new ThumbnailCacheService(_logger, config.CacheFolderPath);
         }
@@ -95,24 +94,44 @@ public partial class App : Application
             _thumbnailCacheService ??= new ThumbnailCacheService(_logger, null);
         }
 
+        var thumbnailCacheService = _thumbnailCacheService;
+        Task.Run(() =>
+        {
+            var minAge = ThumbnailCacheService.DefaultOrphanTempMinAge;
+            ThumbnailCacheMaintenance.SweepOrphanTempFiles(
+                thumbnailCacheService.CacheFolder,
+                minAge,
+                (ex, file) => _logger.LogError("Startup.SweepCacheTemp", ex, file));
+            ThumbnailCacheMaintenance.SweepOrphanTempFiles(
+                AppPaths.LocalFolder,
+                minAge,
+                (ex, file) => _logger.LogError("Startup.SweepLocalTemp", ex, file));
+            ThumbnailCacheMaintenance.EnforceSizeLimit(
+                thumbnailCacheService.CacheFolder,
+                ThumbnailCacheService.DefaultMaxCacheBytes,
+                (ex, file) => _logger.LogError("Startup.EvictThumbnailCache", ex, file));
+        }).Observe(_logger, "Startup.CacheMaintenance");
+
         try
         {
-            // Before loading, so a plugin's first request is already in the
-            // language the user reads rather than the English fallback.
-            PluginService.UiLanguage = UiText.Get("Meta_LanguageTag");
-
-            // Local-disk reflection only; a broken plugin is recorded as Failed
-            // and must never stop the window from opening.
-            _pluginService.LoadPlugins();
+            // The UI language is handed over at load, so a plugin's first
+            // request is already in the language the user reads. Manifests are
+            // read without loading; a broken plugin is recorded as Failed and
+            // must never stop the window from opening.
+            await _pluginService.LoadAsync(UiText.Get("Meta_LanguageTag"));
         }
         catch (Exception ex)
         {
             _logger.LogError("Plugins", ex);
         }
 
-        // After LoadPlugins so an installed plugin keeps first place in the
-        // provider lists, and before AuthorInfoService, which snapshots them.
-        _pluginService.RegisterBuiltInProvider(new LocalSourceProvider(_localSourceRegistry));
+        // Before ImportService, which snapshots the capability lists. Built-ins
+        // sort after installed plugins regardless of when they register;
+        // AuthorInfoService also subscribes to runtime plugin changes.
+        _pluginService.RegisterBuiltIn(LocalSourceProvider.OwnerId, new LocalSourceProvider(_localSourceRegistry));
+        var capabilities = _pluginService.Capabilities;
+        var artworkSources = capabilities.All<IArtworkSource>();
+        var authorSources = capabilities.All<IAuthorSource>();
 
         Task.Run(async () =>
         {
@@ -121,7 +140,7 @@ public partial class App : Application
                 var updates = await new PluginUpdateChecker(_logger)
                     .CheckUpdatesAsync(
                         _pluginService.Plugins,
-                        _pluginService.UpdateProviders,
+                        capabilities.All<IUpdateSource>(),
                         CancellationToken.None);
                 if (updates.Count > 0)
                     _pluginService.ApplyUpdateInfo(updates);
@@ -135,7 +154,7 @@ public partial class App : Application
         var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
         var authorInfoService = new AuthorInfoService(
-            _pluginService.AuthorProviders,
+            _pluginService,
             dispatcherQueue,
             _logger);
 
@@ -156,7 +175,7 @@ public partial class App : Application
             settingsViewModel,
             _pluginService,
             _thumbnailScheduler,
-            new SceneRatingResolver(_pluginService, _userCardRatings, _logger),
+            new SceneRatingResolver(_pluginService.Capabilities, _userCardRatings, _logger),
             _logger);
         var characterGalleryViewModel = new CharacterGalleryViewModel(
             _characterCardService,
@@ -187,12 +206,12 @@ public partial class App : Application
         ImportService? importService = null;
         ImportViewModel? importViewModel = null;
         AuthorPostService? authorPostService = null;
-        if (_pluginService.ImportProviders.Count > 0)
+        if (artworkSources.Count > 0)
         {
             importService = new ImportService(
-                _pluginService.ImportProviders,
-                _pluginService.AuthorProviders,
-                _pluginService.ReverseImageSearchProvider,
+                artworkSources,
+                authorSources,
+                capabilities.All<IReverseImageSearch>().FirstOrDefault(),
                 _settingsService.LoadConfigAsync,
                 _logger,
                 postMetadataStore,
@@ -201,15 +220,15 @@ public partial class App : Application
                 importService,
                 executionCoordinator,
                 _settingsService,
-                _pluginService,
+                _pluginService.Capabilities,
                 dispatcherQueue,
                 _logger);
 
-            if (_pluginService.AuthorProviders.Count > 0)
+            if (authorSources.Count > 0)
             {
                 authorPostService = new AuthorPostService(
-                    _pluginService.ImportProviders,
-                    _pluginService.AuthorProviders,
+                    artworkSources,
+                    authorSources,
                     _settingsService,
                     _logger);
             }
@@ -221,9 +240,9 @@ public partial class App : Application
         // ImportResolutionCoordinator keeps a single pending request.
         var localImportViewModel = new LocalImportViewModel(
             new ImportService(
-                _pluginService.ImportProviders,
-                _pluginService.AuthorProviders,
-                reverseImageSearchProvider: null,
+                artworkSources,
+                authorSources,
+                reverseImageSearch: null,
                 _settingsService.LoadConfigAsync,
                 _logger,
                 postMetadataStore,
@@ -242,7 +261,8 @@ public partial class App : Application
             _thumbnailCacheService,
             galleryViewModel,
             characterGalleryViewModel,
-            coordinateGalleryViewModel);
+            coordinateGalleryViewModel,
+            _localSourceRegistry);
         var authorSourceCoordinator = new AuthorSourceCoordinator(
             _localSourceRegistry,
             authorInfoService,
@@ -291,6 +311,13 @@ public partial class App : Application
                     _logger.LogError("App.MetadataShutdownTimeout", new TimeoutException());
             }
             catch (Exception ex) { _logger.LogError("App.MetadataShutdown", ex); }
+            try
+            {
+                // Bounded by its own shared deadline (PluginLifecycle.ShutdownTimeout);
+                // plugins that miss it are logged and left running, never awaited further.
+                await _pluginService.ShutdownAsync();
+            }
+            catch (Exception ex) { _logger.LogError("App.PluginShutdown", ex); }
             finally
             {
                 closeAllowed = true;
@@ -303,12 +330,13 @@ public partial class App : Application
             // cleanup without claiming that an exiting process will await it.
             metadataShutdown.Start().Observe(_logger, "App.MetadataShutdown");
             _thumbnailScheduler.Dispose();
-            _pluginService.Shutdown();
+            // Normally already done in Closing; same task when it was.
+            _pluginService.ShutdownAsync().Observe(_logger, "App.PluginShutdown");
         };
         _mainWindow.Activate();
 
-        PluginService.InputRequestHandler = (title, message, placeholder, ct) =>
-            ShowInputDialogAsync(dispatcherQueue, title, message, placeholder, ct);
+        _pluginService.SetTextDialog((title, message, placeholder, ct) =>
+            ShowInputDialogAsync(dispatcherQueue, title, message, placeholder, ct));
 
         authorSourceCoordinator.EnsureLoadedAsync().Observe(_logger, "AuthorSource.InitialLoad");
         WarmUpInstalledModsAsync().Observe(_logger, "Mods.WarmUp");
@@ -384,8 +412,8 @@ public partial class App : Application
         // card collections are rebuilt by every scan, so the lookup has to be
         // taken fresh at the moment a card is dragged out.
         Services.Add(new TagCloudService(
-            Services.GetRequiredService<LibraryRegistry>(), _pluginService, _logger));
-        Services.Add(new TagDictionaryService(_pluginService, _logger));
+            Services.GetRequiredService<LibraryRegistry>(), _pluginService.Capabilities, _logger));
+        Services.Add(new TagDictionaryService(_pluginService.Capabilities, _logger));
         Services.Add(_userCardRatings);
         Services.Add(new InstalledModService(_settingsService.LoadConfigAsync, _logger, () => settingsViewModel.ModAnalysisEnabled));
         var cardStates = new CardStateService(new CardStateStore(), settingsViewModel, _logger);
@@ -466,8 +494,6 @@ public partial class App : Application
         }
     }
 
-    private static readonly ResourceLoader ResLoader = new();
-
     private Task<string?> ShowInputDialogAsync(
         DispatcherQueue dispatcherQueue,
         string title,
@@ -512,8 +538,8 @@ public partial class App : Application
                             textBox,
                         },
                     },
-                    PrimaryButtonText = ResLoader.GetString("Common_OK"),
-                    CloseButtonText = ResLoader.GetString("Common_Cancel"),
+                    PrimaryButtonText = UiText.Get("Common_OK"),
+                    CloseButtonText = UiText.Get("Common_Cancel"),
                     DefaultButton = ContentDialogButton.Primary,
                 };
 

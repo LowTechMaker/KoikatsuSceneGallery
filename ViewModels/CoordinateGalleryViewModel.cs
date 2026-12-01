@@ -111,6 +111,8 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
 
             ApplyFilter();
             _cardService.StartWatching(paths);
+            var liveCards = Cards.ToArray();
+            Task.Run(() => _metadataService.Prune(liveCards)).Observe(_logger, "CoordinateGallery.PruneMetadata");
             StartMetadataScan();
         }, _logger, "CoordinateGallery.LoadCanceled", _metadata.CancelScan);
 

@@ -1,5 +1,7 @@
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
+using KoikatsuSceneGallery.Services.Plugins;
+using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.Helpers;
 
@@ -15,15 +17,15 @@ namespace KoikatsuSceneGallery.Helpers;
 /// </remarks>
 internal static class CardGroupKey
 {
-    public static string For(CardBase card, PluginService plugins, IAppLogger logger)
+    public static string For(CardBase card, CapabilityRegistry capabilities, IAppLogger logger)
     {
         var author = (card as IAuthorOwner)?.Author;
         try
         {
-            var provider = plugins.ImportProviders
+            var provider = capabilities.All<IArtworkSource>()
                 .FirstOrDefault(p => p.ProviderId == author?.Key.ProviderId);
             return GalleryGrouping.ResolveKey(card.FilePath, provider?.ProviderId,
-                provider?.TryParseArtworkFolderName(Path.GetFileName(Path.GetDirectoryName(card.FilePath)) ?? "")?.Id,
+                provider?.TryParseFolderName(Path.GetFileName(Path.GetDirectoryName(card.FilePath)) ?? "")?.Id,
                 provider?.TryParseFilename(card.FileName)?.Id, author?.Key.Id);
         }
         catch (Exception ex)

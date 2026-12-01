@@ -79,17 +79,17 @@ function Assert-CompileContentFiles {
     }
 }
 
-if ($null -eq $target.Value.PSObject.Properties['SceneGallery.PluginSdk/1.7.0']) {
-    throw 'SceneGallery.PluginSdk/1.7.0 is missing from the validation target graph.'
+if ($null -eq $target.Value.PSObject.Properties['SceneGallery.PluginSdk/2.1.0']) {
+    throw 'SceneGallery.PluginSdk/2.1.0 is missing from the validation target graph.'
+}
+if ($null -eq $target.Value.PSObject.Properties['SceneGallery.PluginCore/1.0.0']) {
+    throw 'SceneGallery.PluginCore/1.0.0 is missing from the validation target graph.'
 }
 
-Assert-CompileContentFiles -PackageKey "SceneGallery.PluginCommon/0.2.0" -ExpectedCount 5
-Assert-CompileContentFiles -PackageKey "SceneGallery.PluginCommon.Secrets/0.2.0" -ExpectedCount 1
-
+# Core ships a compiled assembly: it is the one package allowed to deliver a
+# runtime asset, and only to compilers. The app always supplies the runtime copy.
 $unexpectedRuntimeAssemblies = @(
-    "SceneGallery.PluginSdk.dll",
-    "SceneGallery.PluginCommon.dll",
-    "SceneGallery.PluginCommon.Secrets.dll"
+    "SceneGallery.PluginSdk.dll"
 )
 foreach ($assemblyName in $unexpectedRuntimeAssemblies) {
     if (Get-ChildItem -LiteralPath $binPath -Filter $assemblyName -Recurse -ErrorAction SilentlyContinue) {
@@ -100,4 +100,4 @@ foreach ($assemblyName in $unexpectedRuntimeAssemblies) {
 Write-Host "Package validation succeeded."
 Write-Host "contentFiles use contentFiles/cs/any with buildAction=Compile."
 Write-Host "The validation project compiled with nullable enabled and warnings as errors."
-Write-Host "No PluginSdk or PluginCommon runtime assembly was copied to the consumer output."
+Write-Host "No PluginSdk runtime assembly was copied to the consumer output."

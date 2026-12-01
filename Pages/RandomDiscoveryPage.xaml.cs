@@ -26,12 +26,19 @@ public sealed partial class RandomDiscoveryPage : Page
     private Dictionary<string, SceneCard> _candidates = new(StringComparer.OrdinalIgnoreCase);
     private SceneDiscoveryFilter _filter = new([], RatingSet.All, GameFilterOption.All, false, []);
     private string[] _folders = [];
-    private bool _initialized, _active, _syncing, _loading, _restorePosition, _reloadRequested;
+    private bool _initialized, _active, _syncing, _loading, _restorePosition, _reloadRequested, _transitioningHand;
     private string _appliedQuery = "";
     private double _offset;
     private int _returnIndex = -1;
     // Anti-clustering needs the real column count; 4 stands in until the layout has measured.
     private int _columns = 4;
+    private int _handNumber = 1;
+    private int _appliedHandSize;
+    private CardDealStyle _pendingDealStyle = CardDealStyle.PlaceIntoRack;
+    private CardLoupe? _loupe;
+    private CardInspector? _inspector;
+
+    private int CurrentHandSize => _settings.DiscoveryHandPreset.CardCount();
 
     public RandomDiscoveryPage()
     {
@@ -43,6 +50,8 @@ public sealed partial class RandomDiscoveryPage : Page
         // after each burst of changes rather than item by item.
         _items.CollectionChanged += (_, _) => QueueHandShow();
         Holder.CardInvoked += OpenCard;
+        Holder.NextHandRequested += DealNextHandFromDeck;
+        PageRoot.PreviewKeyDown += PageRoot_PreviewKeyDown;
         AutomationProperties.SetName(DiscoveryGrid, UiText.Get("Discovery_Title.Text"));
         AutomationProperties.SetName(SearchBox, SearchBox.PlaceholderText);
         // The engine reports columns * 2; the discovery page only needs the column count itself.
@@ -76,6 +85,8 @@ public sealed partial class RandomDiscoveryPage : Page
         _settings.SceneFolderPathsChanged += Folders_Changed;
         _settings.BrowseOriginChanged += Origin_Changed;
         _settings.PokerHandEnabledChanged += PokerMode_Changed;
+        _settings.DiscoveryHandPresetChanged += HandPreset_Changed;
+        _settings.PropertyChanged += Settings_PropertyChanged;
         _layout.BaseItemWidth = _settings.ThumbnailSize.ToPixels();
         // The app-wide "show file names" switch may have changed since.
         _layout.SetMetadataReserve(_settings.ShowFileNames ? GalleryEntry.SimpleCaptionHeight : 0);
@@ -88,22 +99,33 @@ public sealed partial class RandomDiscoveryPage : Page
             ResolutionFilter.IsOn = _settings.ResolutionFilterEnabled;
             _syncing = false;
             _initialized = true;
+            _appliedHandSize = CurrentHandSize;
             CaptureFilter();
             _shuffle.Reset([]);
         }
         bool reload = !_folders.SequenceEqual(_settings.FolderPaths, StringComparer.OrdinalIgnoreCase);
+        bool handSizeChanged = _settings.PokerHandEnabled && _appliedHandSize != CurrentHandSize;
+        _appliedHandSize = CurrentHandSize;
         _folders = _settings.FolderPaths.ToArray();
         UpdateStatus();
         if (reload || _reloadRequested || _gallery.Cards.Count == 0) Load();
         // The page is cached, so a switch flipped while it was away is only
         // visible in the captured filter.
-        else if (SearchBox.Text != _appliedQuery || _filter.Origin != _settings.EffectiveBrowseOrigin
+        else if (handSizeChanged || SearchBox.Text != _appliedQuery || _filter.Origin != _settings.EffectiveBrowseOrigin
                  || _filter.Rating != _gallery.RatingFilter) ApplyConditions();
         else RefreshCandidates();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        if (_loupe?.IsOpen == true)
+        {
+            _loupe.Close(animate: false);
+            Holder.RestoreDrawnCard();
+            SetLoupeLayout(open: false);
+            DetailOverlay.Visibility = Visibility.Collapsed;
+        }
+        _transitioningHand = false;
         _offset = VisualTreeSearch.FindDescendant<ScrollViewer>(DiscoveryGrid)?.VerticalOffset ?? 0;
         _restorePosition = true;
         _reloadRequested |= _loading || _gallery.IsLoading;
@@ -119,6 +141,8 @@ public sealed partial class RandomDiscoveryPage : Page
         _settings.SceneFolderPathsChanged -= Folders_Changed;
         _settings.BrowseOriginChanged -= Origin_Changed;
         _settings.PokerHandEnabledChanged -= PokerMode_Changed;
+        _settings.DiscoveryHandPresetChanged -= HandPreset_Changed;
+        _settings.PropertyChanged -= Settings_PropertyChanged;
         _gallery.CancelPendingWork();
         base.OnNavigatedFrom(e);
     }
@@ -126,6 +150,18 @@ public sealed partial class RandomDiscoveryPage : Page
     private void Origin_Changed(CardOriginSelection origin) => DispatcherQueue.TryEnqueue(ApplyConditions);
 
     private void PokerMode_Changed() => DispatcherQueue.TryEnqueue(() => { Restart(); QueueHandShow(); });
+
+    private void HandPreset_Changed() => DispatcherQueue.TryEnqueue(() =>
+    {
+        _appliedHandSize = CurrentHandSize;
+        if (_settings.PokerHandEnabled) Restart();
+    });
+
+    private void Settings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsViewModel.InspectorVisible) && _loupe?.IsOpen == true && _inspector is not null)
+            DispatcherQueue.TryEnqueue(() => _inspector.Visibility = _settings.InspectorVisible ? Visibility.Visible : Visibility.Collapsed);
+    }
 
     private void CaptureFilter()
     {
@@ -146,6 +182,8 @@ public sealed partial class RandomDiscoveryPage : Page
 
     private void Restart()
     {
+        _transitioningHand = false;
+        _handNumber = 1;
         _items.Invalidate();
         _items.Clear();
         _returnIndex = -1;
@@ -158,7 +196,7 @@ public sealed partial class RandomDiscoveryPage : Page
 
     private void RefreshCandidates()
     {
-        if (!_active) { UpdateStatus(); return; }
+        if (!_active || _transitioningHand) { UpdateStatus(); return; }
         // Draw from whatever has been scanned so far: waiting for the whole library
         // made the first card appear only after the full scan and cache write.
         _candidates = _gallery.Cards.Where(_filter.Matches)
@@ -172,7 +210,8 @@ public sealed partial class RandomDiscoveryPage : Page
             if (!_candidates.TryGetValue(_items[i].Card.FilePath, out var current)) _items.RemoveAt(i);
             else if (!ReferenceEquals(_items[i].Card, current)) _items[i] = new(current, _items[i].Round);
         }
-        if (_items.Count == 0 || (wasExhausted && _shuffle.Remaining > 0)) Append(40);
+        if (_items.Count == 0 || (wasExhausted && _shuffle.Remaining > 0))
+            Append(_settings.PokerHandEnabled ? CurrentHandSize : 40);
         UpdateStatus();
         _layout.EnsureLayoutOnFirstContent();
         RequestVisible();
@@ -183,7 +222,7 @@ public sealed partial class RandomDiscoveryPage : Page
     /// is exhausted.
     /// </summary>
     private bool CanDrawMore() => _active && _shuffle.Remaining > 0
-        && (!_settings.PokerHandEnabled || _items.Count < PokerHand.HandSize);
+        && (!_settings.PokerHandEnabled || _items.Count < CurrentHandSize);
 
     private int Append(int count)
     {
@@ -191,7 +230,7 @@ public sealed partial class RandomDiscoveryPage : Page
         // A viewport-driven request can be as small as one card, which leaves nothing to rearrange.
         // Drawing a few rows at a time costs nothing here and gives the spread pass real material.
         int draw = poker
-            ? PokerHand.HandSize - _items.Count
+            ? CurrentHandSize - _items.Count
             : _settings.DiscoverySpreadEnabled ? Math.Max(count, _columns * 3) : count;
         if (draw <= 0) { UpdateStatus(); return 0; }
         var cards = _shuffle.Take(draw).Select(path => _candidates[path]).ToList();
@@ -234,32 +273,30 @@ public sealed partial class RandomDiscoveryPage : Page
         BusyRing.IsActive = _active && (busy || analyzing);
         BusyText.Text = UiText.Get(busy ? "Browser_Loading" : "Gallery_AnalyzingLabel.Text");
         bool poker = _settings.PokerHandEnabled;
+        int handSize = CurrentHandSize;
+        PageHeaderControl.Subtitle = UiText.Get(poker ? "Discovery_PokerSubtitle" : "Discovery_Header.Subtitle");
         ProgressText.Text = poker
-            ? UiText.Format("Discovery_PokerProgress", Math.Max(1, _shuffle.Round), _items.Count, PokerHand.HandSize)
+            ? UiText.Format("Discovery_PokerProgressDeck", Math.Max(1, _handNumber), _items.Count, handSize, _shuffle.Remaining)
             : UiText.Format("Discovery_Progress", Math.Max(1, _shuffle.Round), _shuffle.Drawn, _shuffle.Total);
         ResetButton.IsEnabled = _candidates.Count > 0;
-        // A hand of 13 never exhausts the shuffle, so in poker mode a full hand
-        // is what ends the round — otherwise "deal again" would never appear.
-        // A library with fewer than 13 candidates ends on the shuffle instead,
-        // which is why both conditions are checked rather than just the count.
-        bool complete = !busy && _shuffle.Total > 0
-            && (poker
-                ? _items.Count >= PokerHand.HandSize || _shuffle.Remaining == 0
-                : _shuffle.Remaining == 0);
-        RoundFooter.Visibility = complete && !poker ? Visibility.Visible : Visibility.Collapsed;
+        if (poker)
+            Holder.UpdateDeckInfo(_shuffle.Remaining, _shuffle.Total);
+
+        bool complete = !busy && _shuffle.Total > 0 && !poker && _shuffle.Remaining == 0;
+        RoundFooter.Visibility = complete ? Visibility.Visible : Visibility.Collapsed;
         DiscoveryGrid.Visibility = poker ? Visibility.Collapsed : Visibility.Visible;
         HandArea.Visibility = poker && _items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        HandFooter.Visibility = complete && poker ? Visibility.Visible : Visibility.Collapsed;
-        var endText = poker
-            ? UiText.Get("Discovery_PokerHandEnd")
-            : UiText.Format("Discovery_RoundEnd", _shuffle.Round);
-        if (RoundEndText.Text != endText)
+        if (!poker)
         {
-            RoundEndText.Text = endText;
-            HandEndText.Text = endText;
-            if (complete) FrameworkElementAutomationPeer.FromElement(poker ? HandEndText : RoundEndText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            var endText = UiText.Format("Discovery_RoundEnd", _shuffle.Round);
+            if (RoundEndText.Text != endText)
+            {
+                RoundEndText.Text = endText;
+                if (complete)
+                    FrameworkElementAutomationPeer.FromElement(RoundEndText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            }
         }
-        EmptyPanel.Visibility = !busy && !ErrorBar.IsOpen && _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyPanel.Visibility = !busy && (ErrorBar is null || !ErrorBar.IsOpen) && _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         bool noLibrary = _gallery.Cards.Count == 0;
         EmptyTitle.Text = UiText.Get(noLibrary ? "SceneGallery_NoLibraryTitle" : "SceneGallery_NoResultsTitle");
         EmptyDescription.Text = UiText.Get(noLibrary ? "SceneGallery_NoLibraryDescription" : "SceneGallery_NoResultsDescription");
@@ -275,13 +312,14 @@ public sealed partial class RandomDiscoveryPage : Page
         UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Discovery.Load", async () =>
         {
             _loading = true;
-            ErrorBar.IsOpen = false;
+            if (ErrorBar is not null) ErrorBar.IsOpen = false;
             UpdateStatus();
             try { await _gallery.LoadCardsCommand.ExecuteAsync(null); }
             catch (Exception ex)
             {
                 App.Services.GetRequiredService<IAppLogger>().LogError("Discovery.Load", ex);
-                ErrorBar.IsOpen = true;
+                if (FindName(nameof(ErrorBar)) is InfoBar errorBar)
+                    errorBar.IsOpen = true;
             }
             finally
             {
@@ -298,8 +336,11 @@ public sealed partial class RandomDiscoveryPage : Page
 
     private void Continue_Click(object sender, RoutedEventArgs e)
     {
-        // A hand replaces the table; the classic round keeps its history.
-        if (_settings.PokerHandEnabled) _items.Clear();
+        if (_settings.PokerHandEnabled)
+        {
+            DealNextHandFromDeck();
+            return;
+        }
         int firstNew = _items.Count;
         _items.Invalidate();
         _shuffle.StartRound(_candidates.Keys);
@@ -308,9 +349,31 @@ public sealed partial class RandomDiscoveryPage : Page
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!_active || firstNew >= _items.Count) return;
-            if (_settings.PokerHandEnabled) { Holder.FocusFirst(); return; }
             DiscoveryGrid.ScrollIntoView(_items[firstNew]);
             if (DiscoveryGrid.ContainerFromIndex(firstNew) is GridViewItem item) item.Focus(FocusState.Programmatic);
+        });
+    }
+
+    private void DealNextHandFromDeck()
+    {
+        if (!_active || _candidates.Count == 0 || _transitioningHand || _loupe?.IsOpen == true) return;
+        _transitioningHand = true;
+        Holder.PlayNextHandOut(() =>
+        {
+            _transitioningHand = false;
+            if (!_active) return;
+            _items.Invalidate();
+            _items.Clear();
+            if (_shuffle.Remaining == 0)
+                _shuffle.StartRound(_candidates.Keys);
+            _handNumber++;
+            _pendingDealStyle = CardDealStyle.DealFromDeck;
+            Append(CurrentHandSize);
+            UpdateStatus();
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_active && _items.Count > 0) Holder.FocusFirst();
+            });
         });
     }
 
@@ -321,8 +384,111 @@ public sealed partial class RandomDiscoveryPage : Page
 
     private void OpenCard(DiscoveryItem entry)
     {
+        if (_transitioningHand || _loupe?.IsOpen == true) return;
         _returnIndex = _items.IndexOf(entry);
-        new BrowseContext(UiText.Get("Discovery_Title.Text"), _items.Select(item => item.Card)).Open(Frame, entry.Card);
+        if (_settings.PokerHandEnabled)
+        {
+            Holder.DrawOutCard(entry, () =>
+            {
+                if (_active) OpenInLoupe(entry.Card);
+            });
+            return;
+        }
+        OpenInLoupe(entry.Card);
+    }
+
+    private void EnsureDetailViewer()
+    {
+        if (_loupe is not null && _inspector is not null) return;
+
+        _loupe = new CardLoupe();
+        _inspector = new CardInspector
+        {
+            Width = UiMetrics.InspectorWidth,
+            Margin = new Thickness(UiMetrics.PaneGap, 0, 0, 0),
+            ShowPreview = false,
+            Frame = () => Frame,
+        };
+        DetailOverlay.Children.Add(_loupe);
+        Grid.SetColumn(_inspector, 1);
+        DetailOverlay.Children.Add(_inspector);
+
+        _loupe.SetCloseTooltip(UiText.Get("Loupe_Back"));
+        _inspector.CardRequested += card => _loupe.Replace(card);
+        _inspector.CardGone += () => _loupe.Close();
+        _loupe.CurrentChanged += card => _inspector.Show([card]);
+        _loupe.TileBounds = GetCardTileBounds;
+        _loupe.Closing += () =>
+        {
+            if (_settings.PokerHandEnabled) Holder.RestoreDrawnCard();
+            SetLoupeLayout(open: false);
+        };
+        _loupe.Closed += card =>
+        {
+            DetailOverlay.Visibility = Visibility.Collapsed;
+            SetLoupeLayout(open: false);
+            if (_settings.PokerHandEnabled) Holder.FocusCard(card);
+            else if (_returnIndex >= 0 && _returnIndex < _items.Count
+                     && DiscoveryGrid.ContainerFromIndex(_returnIndex) is GridViewItem item)
+                item.Focus(FocusState.Programmatic);
+        };
+    }
+
+    private void OpenInLoupe(CardBase card)
+    {
+        EnsureDetailViewer();
+        var cards = _items.Select(i => (CardBase)i.Card).DistinctBy(c => c.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
+        var index = cards.FindIndex(c => string.Equals(c.FilePath, card.FilePath, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            cards = [card];
+            index = 0;
+        }
+        DetailOverlay.Visibility = Visibility.Visible;
+        _loupe!.Open(cards, index);
+        SetLoupeLayout(open: true);
+        if (_settings.InspectorVisible && _inspector is not null)
+            CardMotion.Entrance(_inspector, rise: 10);
+    }
+
+    private void SetLoupeLayout(bool open)
+    {
+        PageHeaderControl.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        Toolbar.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        StatusPanel.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+
+        HandArea.Opacity = open ? 0 : 1;
+        HandArea.IsHitTestVisible = !open;
+        DiscoveryGrid.Opacity = open ? 0 : 1;
+        DiscoveryGrid.IsHitTestVisible = !open;
+        EmptyPanel.Opacity = open ? 0 : 1;
+
+        if (_inspector is not null)
+            _inspector.Visibility = open && _settings.InspectorVisible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private Windows.Foundation.Rect? GetCardTileBounds(CardBase card)
+    {
+        if (_settings.PokerHandEnabled)
+            return Holder.GetCardBounds(card);
+
+        var entry = _items.FirstOrDefault(i =>
+            ReferenceEquals(i.Card, card) || string.Equals(i.Card.FilePath, card.FilePath, StringComparison.OrdinalIgnoreCase));
+        if (entry is null || DiscoveryGrid.ContainerFromItem(entry) is not FrameworkElement container || container.ActualWidth <= 0)
+            return null;
+
+        return container.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, container.ActualWidth, container.ActualHeight));
+    }
+
+    private void PageRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_loupe is null || !_loupe.IsOpen) return;
+        if (e.OriginalSource is TextBox or AutoSuggestBox or PasswordBox) return;
+        if (CardKeys.IsModifierDown()) return;
+        if (_loupe.HandleKey(e.Key)) { e.Handled = true; return; }
+        if (e.KeyStatus.WasKeyDown || _inspector is null) return;
+        if (CardKeys.Flag(e.Key) is { } flag) { e.Handled = true; _inspector.Toggle(flag); }
+        else if (CardKeys.Rating(e.Key) is { } rating) { e.Handled = true; _inspector.RateFromKey(rating); }
     }
 
     // ------------------------------------------------------------ the card rack (poker mode)
@@ -356,7 +522,10 @@ public sealed partial class RandomDiscoveryPage : Page
         {
             if (_handCards.Add(item.Card)) _gallery.RequestThumbnail(item.Card, ThumbnailWorkPriority.Visible);
         }
-        Holder.Show(hand);
+        var dealStyle = _pendingDealStyle;
+        _pendingDealStyle = CardDealStyle.PlaceIntoRack;
+        Holder.UpdateDeckInfo(_shuffle.Remaining, _shuffle.Total);
+        Holder.Show(hand, dealStyle);
     }
 
     private void RestorePosition()
@@ -419,7 +588,23 @@ public sealed partial class RandomDiscoveryPage : Page
     private void Search_Submitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs e) => ApplyConditions();
     private void Filter_Changed(object sender, RoutedEventArgs e) => ApplyConditions();
     private void Game_Changed(object sender, SelectionChangedEventArgs e) => ApplyConditions();
-    private void Reset_Click(object sender, RoutedEventArgs e) => ApplyConditions();
+    private void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settings.PokerHandEnabled)
+        {
+            if (!_active || _candidates.Count == 0 || _transitioningHand || _loupe?.IsOpen == true) return;
+            _transitioningHand = true;
+            Holder.PlayReshuffleOut(() =>
+            {
+                _transitioningHand = false;
+                if (!_active) return;
+                _pendingDealStyle = CardDealStyle.DealFromDeck;
+                ApplyConditions();
+            });
+            return;
+        }
+        ApplyConditions();
+    }
     private void Retry_Click(object sender, RoutedEventArgs e) => Load();
     private void Clear_Click(object sender, RoutedEventArgs e)
     {

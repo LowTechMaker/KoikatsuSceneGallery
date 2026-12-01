@@ -8,12 +8,27 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:controls="using:KoikatsuSceneGallery.Controls"
     xmlns:converters="using:KoikatsuSceneGallery.Converters"
+    xmlns:models="using:KoikatsuSceneGallery.Models"
     xmlns:services="using:KoikatsuSceneGallery.Services"
     xmlns:viewModels="using:KoikatsuSceneGallery.ViewModels"
     mc:Ignorable="d">
 
     <Page.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
+        <DataTemplate x:Key="StagedCardTemplate" x:DataType="models:StagedCard">
+            <Border
+                Width="64"
+                Height="64"
+                Margin="0,0,6,0"
+                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                CornerRadius="{StaticResource SurfaceCornerRadius}"
+                ToolTipService.ToolTip="{x:Bind FileName}">
+                <Image
+                    Source="{x:Bind ThumbnailPath, Mode=OneWay}"
+                    Stretch="UniformToFill" />
+            </Border>
+        </DataTemplate>
 
         <!--  One platform's authors. This was a Pivot.ItemTemplate: with a
               platform named in the title bar the pivot had exactly one tab, and
@@ -66,8 +81,21 @@
                     <GridView.ItemTemplate>
                         <DataTemplate x:DataType="services:AuthorSummary">
                             <Grid Margin="4"
+                                  AllowDrop="True"
+                                  DragEnter="AuthorTile_DragEnter"
+                                  DragLeave="AuthorTile_DragLeave"
+                                  DragOver="AuthorTile_DragOver"
+                                  Drop="AuthorTile_Drop"
+                                  Tag="{x:Bind}"
                                   ToolTipService.ToolTip="{x:Bind Display.ProfileUrl}">
                                 <controls:AuthorLiveTileControl Summary="{x:Bind}" />
+                                <Border
+                                    x:Name="DropHighlight"
+                                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                    BorderThickness="3"
+                                    CornerRadius="{StaticResource SurfaceCornerRadius}"
+                                    IsHitTestVisible="False"
+                                    Opacity="0" />
                                 <Grid.ContextFlyout>
                                     <MenuFlyout>
                                         <MenuFlyoutItem
@@ -119,6 +147,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -134,14 +163,13 @@
                 VerticalAlignment="Bottom"
                 Style="{StaticResource PageTitleTextBlockStyle}"
                 TextTrimming="CharacterEllipsis" />
-            <!--  The platforms, when there is a choice: the selected one is the
-                  title (large), the others small and quiet - the library's selector.  -->
+            <!--  The platforms, when there is a choice: native SelectorBar with uniform labels.  -->
             <SelectorBar
                 x:Name="PlatformBar"
                 x:Uid="Authors_PlatformBar"
                 AutomationProperties.AutomationId="AuthorsPlatformBar"
                 HorizontalAlignment="Left"
-                VerticalAlignment="Bottom"
+                VerticalAlignment="Center"
                 Visibility="Collapsed"
                 SelectionChanged="PlatformBar_SelectionChanged" />
             <StackPanel
@@ -200,14 +228,21 @@
                 QueryIcon="Find"
                 TextChanged="AuthorSearchBox_TextChanged" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}">
-                <!--  On the local tab: a new source is made by bringing cards in, which
-                      the local sources page does (its drop zone). Online refresh has
-                      nothing to do there, so the two swap.  -->
+                <Button
+                    x:Name="ImportLocalButton"
+                    AutomationProperties.AutomationId="AuthorsImportLocalButton"
+                    Visibility="Collapsed"
+                    Click="ToggleImportDrawer_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphImport}" />
+                        <TextBlock x:Uid="LocalSources_ImportFiles" />
+                    </StackPanel>
+                </Button>
                 <Button
                     x:Name="AddLocalButton"
                     AutomationProperties.AutomationId="AuthorsAddLocalButton"
                     Visibility="Collapsed"
-                    Click="LocalSources_Click">
+                    Click="AddLocalSource_Click">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                         <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphAdd}" />
                         <TextBlock x:Uid="LocalSources_AddSource" />
@@ -215,7 +250,6 @@
                 </Button>
                 <Button
                     x:Name="RefreshAllButton"
-                    x:Uid="Authors_RefreshAll"
                     AutomationProperties.AutomationId="AuthorsRefreshAllButton"
                     IsEnabled="{x:Bind ViewModel.IsNotRefreshing, Mode=OneWay}"
                     Command="{x:Bind ViewModel.RefreshAllCommand}">
@@ -227,7 +261,164 @@
             </StackPanel>
         </Grid>
 
-        <Grid x:Name="AuthorsContent" Grid.Row="2">
+        <!--  Collapsible in-place local collection import drawer (hidden unless opened or staging).  -->
+        <Border
+            x:Name="LocalImportDrawer"
+            Grid.Row="2"
+            MinHeight="152"
+            Padding="24,20"
+            AllowDrop="True"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+            BorderThickness="2"
+            CornerRadius="{StaticResource LargeCornerRadius}"
+            DragEnter="DropZone_DragEnter"
+            DragLeave="DropZone_DragLeave"
+            DragOver="DropZone_DragOver"
+            Drop="DropZone_Drop"
+            Visibility="Collapsed">
+            <Grid>
+                <Button
+                    x:Uid="LocalSources_CloseDrawer"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    Click="CloseImportDrawer_Click">
+                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                </Button>
+
+                <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space12}">
+                    <StackPanel
+                        Padding="0,8"
+                        HorizontalAlignment="Center"
+                        Spacing="{StaticResource Space8}"
+                        Visibility="{x:Bind LocalImport.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <FontIcon
+                            HorizontalAlignment="Center"
+                            FontSize="28"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="{StaticResource GlyphImport}" />
+                        <TextBlock
+                            x:Uid="LocalSources_DropZoneTitle"
+                            HorizontalAlignment="Center"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            TextAlignment="Center" />
+                        <TextBlock
+                            x:Uid="LocalSources_DropZoneHint"
+                            HorizontalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                        <Button
+                            x:Uid="LocalSources_ChooseFiles"
+                            Margin="0,4,0,0"
+                            HorizontalAlignment="Center"
+                            Click="PickFiles_Click" />
+                    </StackPanel>
+
+                    <Grid
+                        Margin="0,0,40,0"
+                        ColumnSpacing="{StaticResource Space12}"
+                        Visibility="{x:Bind LocalImport.HasStagedCards, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border
+                            x:Name="DragFolder"
+                            Width="72"
+                            Height="72"
+                            VerticalAlignment="Center"
+                            AllowDrop="False"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CanDrag="True"
+                            CornerRadius="{StaticResource ControlCornerRadius}"
+                            DragStarting="DragFolder_DragStarting"
+                            DropCompleted="DragFolder_DropCompleted"
+                            IsTabStop="True"
+                            Tapped="DragFolder_Tapped"
+                            UseSystemFocusVisuals="True">
+                            <Border.ContextFlyout>
+                                <MenuFlyout x:Name="ImportToFlyout" Opening="ImportToFlyout_Opening" />
+                            </Border.ContextFlyout>
+                            <FontIcon
+                                FontSize="32"
+                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                Glyph="{StaticResource GlyphFolder}" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space4}">
+                            <StackPanel x:Name="StagedStrip" Orientation="Horizontal">
+                                <ItemsControl
+                                    x:Name="StagedStripItems"
+                                    ItemTemplate="{StaticResource StagedCardTemplate}"
+                                    ItemsSource="{x:Bind LocalImport.VisibleStagedCards}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                                <Border
+                                    Width="64"
+                                    Height="64"
+                                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                    CornerRadius="{StaticResource SurfaceCornerRadius}"
+                                    Visibility="{x:Bind LocalImport.HasHiddenThumbnails, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind LocalImport.HiddenThumbnailText, Mode=OneWay}" />
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind LocalImport.PendingCountText, Mode=OneWay}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="{x:Bind LocalImport.RejectedText, Mode=OneWay}"
+                                    Visibility="{x:Bind LocalImport.HasRejected, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock
+                                    x:Uid="LocalSources_DragFolderHint"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="{StaticResource Space4}">
+                            <Button
+                                x:Uid="LocalSources_ChooseFiles"
+                                Click="PickFiles_Click" />
+                            <HyperlinkButton
+                                x:Uid="LocalSources_ClearStaging"
+                                VerticalAlignment="Center"
+                                Click="ClearStaging_Click" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock
+                        x:Name="LocalImportStatusText"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind LocalImport.StatusText, Mode=OneWay}"
+                        Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid
+            x:Name="AuthorsContent"
+            Grid.Row="3"
+            AllowDrop="True"
+            DragOver="PageLocal_DragOver"
+            Drop="PageLocal_Drop">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

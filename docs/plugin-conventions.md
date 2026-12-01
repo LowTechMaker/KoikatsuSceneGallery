@@ -40,15 +40,21 @@ Why: The SDK `Secret` value type only selects a masked editor; it does not prote
 
 Rule: `SceneGallery.PluginSdk` remains a contracts-only binary package with an exact SemVer reference. Plugin projects consume its compile asset with `ExcludeAssets="runtime"` and `PrivateAssets="all"`; the host application remains the only runtime source of `SceneGallery.PluginSdk.dll`. Keep `AssemblyVersion` fixed for the lifetime of one major package version while file and informational versions follow the package version.
 
-Current validation baseline: package version `1.3.0`, `AssemblyVersion` `1.0.0.0`. The optional tag dictionary capability and `IPluginHost.Language` are part of this baseline; follow [ADR-004](plugin-architecture.md#adr-004接受-sdk-130-作為當前套件基線2026-09-26) when changing the contract.
+Validation baseline recorded at ADR-004 (2026-09-26): package version `1.3.0`, `AssemblyVersion` `1.0.0.0`; the shipped contract then reached `1.7.0`. Under [ADR-005](plugin-architecture.md) the package is now `2.0.0` with `AssemblyVersion` `2.0.0.0`, so the fixed-version rule restarts for the 2.x line and a 1.x plugin cannot bind to the 2.x contract. Package `2.1.0` (adds `IAccountStatus`) keeps `AssemblyVersion` `2.0.0.0`; its build targets write `requires.sdk` `2.1`, so a plugin built against it loads only on a 2.1+ host, while 2.0 plugins keep loading on 2.1. The host reads the assembly's informational version to derive its supported SDK major.minor and refuses a plugin whose `requires.sdk` minor is newer; there is no 1.x compatibility path.
 
 Why: A copied SDK DLL creates a second contract type identity inside the plugin load context, while a changing assembly version can prevent an otherwise compatible 1.x plugin from binding to the host contract.
 
-## Source-only plugin infrastructure
+## Shared plugin infrastructure: source-only or Core
 
-Rule: Shared plugin implementation packages use `contentFiles/cs/any` with `buildAction="Compile"`, contain no runtime assembly, and declare every supplied type `internal`. Persistence infrastructure owns only debounce, generation, atomic-write, retry, and disposal mechanics; entry schemas, TTLs, key strategies, dictionary comparers, and logical mutations remain plugin-owned.
+Rule: Shared persistence mechanics (debounce, generation, atomic write, retry, disposal deadlines, rate limiting, secret-at-rest protection, legacy settings reading) live in `SceneGallery.PluginCore`, a separately installed runtime assembly loaded into the default load context. Entry schemas, TTLs, key strategies, dictionary comparers, and logical mutations remain plugin-owned. A source-only `contentFiles/cs/any` package with `buildAction="Compile"` and `internal` types remains the option for something that must be compiled into one plugin only; it is no longer how the shared infrastructure ships.
 
-Why: Plugins are released as one main DLL. Compiling internal common sources into each plugin preserves that deployment shape, avoids public duplicate type names across plugin assemblies, and prevents a generic cache abstraction from erasing provider-specific behavior such as Fanbox's three-key mutation.
+Why: The original rule (ADR-001) kept every shared type compiled into each plugin so a plugin stayed one DLL. The single WebView2 host under [ADR-005](plugin-architecture.md) broke that premise: profile ownership and one browser instance per profile cannot be duplicated into each plugin, and eleven host-side `is` branches existed only because capabilities had no shared registry. Core keeps the policy/mechanics split while giving those two mechanisms a single instance.
+
+## Plugin manifest and Core installation
+
+Rule: A plugin declares `SceneGalleryPluginId`, `SceneGalleryPluginName`, `SceneGalleryPluginEntryType` and, when it needs the shared browser or persistence primitives, `SceneGalleryPluginRequiresCore` in its project file; `PluginSdk/build/SceneGallery.PluginSdk.targets` writes `plugin.json` next to the plugin assembly. The manifest is the only source of a plugin's id, entry type, required SDK/Core versions, update URL, browser profile slots and legacy storage names; never reintroduce `AssemblyMetadata` attributes for these. A plugin must not ship `SceneGallery.PluginSdk.dll` or `SceneGallery.PluginCore.dll`; the host supplies the SDK and the user installs `Plugins\SceneGallery.PluginCore\`.
+
+Why: Manifest fields were once `AssemblyMetadata` strings that the host parsed with no validation, and browser profiles were hardcoded in each plugin's own code, so two plugins could not be told to share a login. A generated manifest makes the contract checkable offline by `eng/Verify-Plugin.ps1` and `eng/PluginLoadProbe` without loading the plugin, and it keeps the host from having to know any plugin's internals.
 
 ## Plugin package source provenance
 
@@ -58,7 +64,7 @@ Why: A local fallback in the committed source list can hide a missing or inacces
 
 ## Staged source-only extraction
 
-Rule: Compare every plugin-local implementation before adopting a shared source-only package, then extract one primitive per gate. Keep provider policy in the plugin wrapper, reference the exact source package version with `PrivateAssets="all"`, and remove the local source only after a fresh isolated restore proves the package content file was compiled. Existing behavior tests keep their assertions; only namespace, construction, or injection plumbing may change.
+Rule: Compare every plugin-local implementation before adopting a shared package, then extract one primitive per gate. Keep provider policy in the plugin wrapper, reference the exact package version, and remove the local source only after a fresh isolated restore proves the asset was compiled (source-only: the content file; Core: the compile reference, with `ExcludeAssets="runtime"` and `PrivateAssets="all"` so the plugin never ships its own copy). Existing behavior tests keep their assertions; only namespace, construction, or injection plumbing may change.
 
 Why: Similar-looking copies can hide provider-specific semantics. One-primitive gates make an unexpected difference attributable and reversible, while isolated package restores prevent a sibling checkout, stale build output, or global package cache from falsely proving the extraction.
 
@@ -82,7 +88,7 @@ Why: Independent plugin and WebView drains could otherwise wait ten seconds each
 
 ## Execution cleanup completion
 
-Rule: Use the source-only `PluginOperationDrain` with one `DisposalDeadline`. The execution-cleanup callback returns a Task representing actual cleanup termination, not merely a synchronous Dispose call that stopped waiting. Persistence may be disposed exactly once only after that Task is terminal and all admitted producers have ended. Include preview promotion in admission. Observe cleanup faults; callbacks run outside the drain lock. Native cleanup remains on its owning dispatcher.
+Rule: Use `PluginCore`'s `PluginOperationDrain` with one `DisposalDeadline`. The execution-cleanup callback returns a Task representing actual cleanup termination, not merely a synchronous Dispose call that stopped waiting. Persistence may be disposed exactly once only after that Task is terminal and all admitted producers have ended. Include preview promotion in admission. Observe cleanup faults; callbacks run outside the drain lock. Native cleanup remains on its owning dispatcher.
 
 Why: A timed-out WebView shutdown can still own live resources. Treating timeout as completion flushed persistence too early. The deadline bounds program-controlled waits; it cannot preempt synchronous callbacks, COM calls, logging, or disk I/O.
 

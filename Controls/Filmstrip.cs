@@ -114,7 +114,7 @@ internal sealed class Filmstrip : Grid
         var cacheKey = (card.FilePath, author?.Key.ProviderId, author?.Key.Id);
         if (_keys.TryGetValue(cacheKey, out var key)) return key;
         key = CardGroupKey.For(card,
-            App.Services.GetRequiredService<PluginService>(),
+            App.Services.GetRequiredService<PluginService>().Capabilities,
             App.Services.GetRequiredService<IAppLogger>());
         return _keys[cacheKey] = key;
     }
