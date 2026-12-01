@@ -77,3 +77,6 @@ compare/
 !/docs/plugin-conventions.md
 !/docs/plugin-architecture.md
 !/docs/plugin-refactor-handoff.md
+# Temporary test artifacts (local only; never tracked).
+.tmp-fast/
+animate_test/
