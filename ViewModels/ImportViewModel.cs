@@ -220,108 +220,20 @@ public partial class ImportViewModel : ObservableObject
     private void ScheduleLinkMatch(string? input) => LinkMatch.Schedule(input);
 
     private void ClearLinkMatch() => LinkMatch.Clear();
+    internal ImportAuthorCheckViewModel AuthorCheck { get; }
 
-    // ── Checking an author's posts against the cards in the list ───────────────
+    public bool CanCheckAuthors => AuthorCheck.CanCheckAuthors;
+    public Visibility AuthorCheckVisibility => AuthorCheck.AuthorCheckVisibility;
+    public bool HasReviewCards => AuthorCheck.HasReviewCards;
 
-    /// <summary>Whether an author check can work: something lists an author's posts and something reads their links.</summary>
-    public bool CanCheckAuthors => _capabilities.All<IAuthorPostSource>().Count > 0 && LinkMatch.HasInspectors;
-    public Visibility AuthorCheckVisibility => CanCheckAuthors ? Visibility.Visible : Visibility.Collapsed;
+    public AuthorKey? TryParseAuthorUrl(string? text) => AuthorCheck.TryParseAuthorUrl(text);
 
-    public bool HasReviewCards => Items.Count > 0;
+    internal Task<AuthorCheckResult> CheckAuthorPostsAsync(
+        AuthorKey author, IProgress<AuthorCheckProgress> progress, CancellationToken ct) =>
+        AuthorCheck.CheckAuthorPostsAsync(author, progress, ct);
 
-    /// <summary>File names of every card in the list, for the author check.</summary>
-    public IReadOnlyList<string> ReviewCardNames => Items.Select(item => item.FileName).ToList();
-
-    /// <summary>The author an address points at, or null when it is not an author page of any installed platform.</summary>
-    public AuthorKey? TryParseAuthorUrl(string? text)
-    {
-        var value = text?.Trim();
-        if (string.IsNullOrEmpty(value)) return null;
-        foreach (var lister in _capabilities.All<IAuthorPostSource>())
-        {
-            try { if (lister.TryParseAuthorUrl(value) is { } key) return key; }
-            catch (Exception ex) { _logger.LogError("Import.AuthorUrl", ex); }
-        }
-        return null;
-    }
-
-    internal async Task<AuthorCheckResult> CheckAuthorPostsAsync(
-        AuthorKey author, IProgress<AuthorCheckProgress> progress, CancellationToken ct)
-    {
-        var cards = ReviewCardNames; // taken before the first await, while still on the UI thread
-        var lister = _capabilities.ForProvider<IAuthorPostSource>(author.ProviderId);
-        if (lister is null)
-            return new AuthorCheckResult(AuthorCheckStatus.ListFailed, 0, 0, 0, 0, [], cards);
-
-        var libraryHas = await LinkMatch.GetLibraryLookupAsync(ct);
-        var checker = new AuthorPostChecker(
-            lister.ListPostsAsync,
-            (id, token) => _importService.FetchArtworkInfoAsync(id, token),
-            (description, token) => LinkMatch.InspectPostLinksAsync(description, token));
-        return await checker.CheckAsync(author, cards, libraryHas, progress, ct);
-    }
-
-    /// <summary>
-    /// Fetches each post an author check found and applies it to the dropped cards that post
-    /// lists: the same thing the post-address box does for the selected cards, for every post
-    /// of the check at once. Returns how many cards and how many posts were applied.
-    /// </summary>
-    internal async Task<(int Cards, int Posts)> ApplyAuthorCheckAsync(IReadOnlyList<AuthorPostCheckEntry> entries)
-    {
-        if (!IsReviewWorkspaceEnabled || entries.Count == 0) return (0, 0);
-
-        IsResolvingReview = true;
-        ReviewBatchStatusText = GetLocalizedString("Import_Review_Working");
-        int cards = 0, posts = 0;
-        try
-        {
-            foreach (var entry in entries)
-            {
-                // Only the cards this post owns: one that a more specific post also lists goes there,
-                // not to the post that links the whole archive.
-                var names = new HashSet<string>(entry.ClaimedCards ?? [], StringComparer.OrdinalIgnoreCase);
-                if (names.Count == 0) continue;
-                var items = Items
-                    .Where(item => !item.IsAlreadyInLibrary && names.Contains(item.FileName))
-                    .ToList();
-                if (items.Count == 0) continue;
-
-                var request = new ImportReviewEditRequest(
-                    true, false, false, entry.Post.Id, entry.Post.ProviderId, null, null, 0);
-                if (ImportReviewEditService.Validate(request) != ImportReviewEditStatus.Ready) continue;
-
-                var prepared = await _reviewEditService.PrepareAsync(request, CancellationToken.None);
-                if (prepared.Status != ImportReviewEditStatus.Ready) continue;
-
-                CaptureUndo(ManualAssignmentSource.FlatReview, items);
-                var applied = 0;
-                foreach (var item in items)
-                {
-                    if (!prepared.Edit!.Apply(item)) continue;
-                    RemoveItemFromManualContainers(item);
-                    item.ErrorMessage = null;
-                    item.Status = ImportItemStatus.ReadyToImport;
-                    PlaceItemInTree(item);
-                    applied++;
-                }
-                if (applied > 0) { cards += applied; posts++; }
-            }
-
-            await ReResolveDestinationsAsync();
-            UpdateCounts();
-            Review.Workspace.SetSelection(_ => false);
-            ReviewBatchStatusText = GetLocalizedString("Import_Review_BatchApplied");
-            ReconcileReviewStatesIfVisible();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Import.AuthorCheckApply", ex);
-            ReviewBatchStatusText = GetLocalizedString("Import_Review_ActionFailed");
-            throw;
-        }
-        finally { IsResolvingReview = false; }
-        return (cards, posts);
-    }
+    internal Task<(int Cards, int Posts)> ApplyAuthorCheckAsync(IReadOnlyList<AuthorPostCheckEntry> entries) =>
+        AuthorCheck.ApplyAuthorCheckAsync(entries);
 
     // Enter right after a paste: let the match that is already running finish, so the
     // fetch applies to the cards it selected. Bounded, because the fetch must not stall.
@@ -560,6 +472,24 @@ public partial class ImportViewModel : ObservableObject
             ct => ModsPane.GetInstalledNameLookupAsync(ct));
         LinkMatch.PropertyChanged += OnLinkMatchPropertyChanged;
 
+        AuthorCheck = new ImportAuthorCheckViewModel(
+            importService,
+            capabilities,
+            LinkMatch,
+            _reviewEditService,
+            Review,
+            Items,
+            logger,
+            () => IsReviewWorkspaceEnabled,
+            value => IsResolvingReview = value,
+            CaptureUndo,
+            RemoveItemFromManualContainers,
+            PlaceItemInTree,
+            () => ReResolveDestinationsAsync(),
+            UpdateCounts,
+            ReconcileReviewStatesIfVisible);
+        AuthorCheck.PropertyChanged += OnAuthorCheckPropertyChanged;
+
         Execution = new ImportExecutionViewModel(
             importService,
             executionCoordinator,
@@ -643,6 +573,9 @@ public partial class ImportViewModel : ObservableObject
         OnPropertyChanged(nameof(IncludeUnidentifiedText));
         OnPropertyChanged(nameof(IncludeUnidentifiedVisibility));
     }
+
+    private void OnAuthorCheckPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        => OnPropertyChanged(e.PropertyName);
 
     private void OnLinkMatchPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
