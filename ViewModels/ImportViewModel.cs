@@ -63,13 +63,11 @@ public partial class ImportViewModel : ObservableObject
 
     internal ImportReviewViewModel Review { get; }
     internal ImportExecutionViewModel Execution { get; }
+    internal ImportAssignmentViewModel Assignment { get; }
 
     // Authors available for manual assignment, split for grouped display
-    public ObservableCollection<SelectableAuthor> BatchAuthors { get; } = [];
-    public ObservableCollection<SelectableAuthor> LibraryAuthors { get; } = [];
-    private bool _authorsLoaded;
-
-    private readonly ImportManualAssignmentHistory _manualHistory = new();
+    public ObservableCollection<SelectableAuthor> BatchAuthors => Assignment.BatchAuthors;
+    public ObservableCollection<SelectableAuthor> LibraryAuthors => Assignment.LibraryAuthors;
     private bool _suspendItemCollectionRefresh;
 
     public bool IsAnalyzing => Intake.IsAnalyzing;
@@ -277,36 +275,51 @@ public partial class ImportViewModel : ObservableObject
     public int AnalysisProgressPercent => Intake.AnalysisProgressPercent;
     public string AnalysisStatusText => Intake.AnalysisStatusText;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedUnknownItems))]
-    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToUnknownCommand))]
-    [NotifyCanExecuteChangedFor(nameof(AssignBatchArtworkIdToUnknownCommand))]
-    public partial int SelectedUnknownCount { get; set; }
+    public int SelectedUnknownCount
+    {
+        get => Assignment.SelectedUnknownCount;
+        set => Assignment.SelectedUnknownCount = value;
+    }
 
-    public bool HasSelectedUnknownItems => SelectedUnknownCount > 0;
+    public bool HasSelectedUnknownItems => Assignment.HasSelectedUnknownItems;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedFetchFailedGroups))]
-    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToFetchFailedCommand))]
-    public partial int SelectedFetchFailedCount { get; set; }
+    public int SelectedFetchFailedCount
+    {
+        get => Assignment.SelectedFetchFailedCount;
+        set => Assignment.SelectedFetchFailedCount = value;
+    }
 
-    public bool HasSelectedFetchFailedGroups => SelectedFetchFailedCount > 0;
+    public bool HasSelectedFetchFailedGroups => Assignment.HasSelectedFetchFailedGroups;
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToUnknownCommand))]
-    public partial string? BatchManualAuthorId { get; set; }
+    public string? BatchManualAuthorId
+    {
+        get => Assignment.BatchManualAuthorId;
+        set => Assignment.BatchManualAuthorId = value;
+    }
 
-    public string? BatchManualAuthorProviderId { get; set; }
+    public string? BatchManualAuthorProviderId
+    {
+        get => Assignment.BatchManualAuthorProviderId;
+        set => Assignment.BatchManualAuthorProviderId = value;
+    }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AssignBatchArtworkIdToUnknownCommand))]
-    public partial string? BatchManualArtworkId { get; set; }
+    public string? BatchManualArtworkId
+    {
+        get => Assignment.BatchManualArtworkId;
+        set => Assignment.BatchManualArtworkId = value;
+    }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToFetchFailedCommand))]
-    public partial string? BatchFetchFailedAuthorId { get; set; }
+    public string? BatchFetchFailedAuthorId
+    {
+        get => Assignment.BatchFetchFailedAuthorId;
+        set => Assignment.BatchFetchFailedAuthorId = value;
+    }
 
-    public string? BatchFetchFailedAuthorProviderId { get; set; }
+    public string? BatchFetchFailedAuthorProviderId
+    {
+        get => Assignment.BatchFetchFailedAuthorProviderId;
+        set => Assignment.BatchFetchFailedAuthorProviderId = value;
+    }
 
     // Summary counts
     [ObservableProperty] public partial int R18GCount { get; set; }
@@ -403,9 +416,11 @@ public partial class ImportViewModel : ObservableObject
     private Task<(int Installed, List<string> Failures)> InstallCheckedModsAsync() => ModsPane.InstallCheckedAsync();
 
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(UndoManualAssignmentCommand))]
-    public partial bool CanUndoManualAssignment { get; set; }
+    public bool CanUndoManualAssignment
+    {
+        get => Assignment.CanUndoManualAssignment;
+        set => Assignment.CanUndoManualAssignment = value;
+    }
 
     [ObservableProperty]
     public partial double ArtworkSubfolderThreshold { get; set; } = 1;
@@ -423,7 +438,7 @@ public partial class ImportViewModel : ObservableObject
         _importService = importService;
         _artworkAssignment = new ImportArtworkAssignment(importService.FetchArtworkInfoAsync);
         _reviewEditService = new ImportReviewEditService(importService.ResolveReviewArtworkInput,
-            importService.FetchArtworkInfoAsync, (id, provider) => ResolveAuthor(id, provider).Name);
+            importService.FetchArtworkInfoAsync, (id, provider) => Assignment!.ResolveAuthor(id, provider).Name);
         _settingsService = settingsService;
         _capabilities = capabilities;
         _dispatcher = dispatcher;
@@ -448,9 +463,9 @@ public partial class ImportViewModel : ObservableObject
         Board = new ImportBoard(
             () => UseVisualSimilarity,
             items => CardGroupingService.GroupByVisualSimilarity(items),
-            _manualHistory.RememberBaseline,
-            AddBatchAuthorIfLoaded,
-            EnsureAuthorsLoaded);
+            item => Assignment!.RememberBaseline(item),
+            (name, id, providerId) => Assignment!.AddBatchAuthorIfLoaded(name, id, providerId),
+            () => Assignment!.EnsureAuthorsLoaded());
         Intake = new ImportIntakeViewModel(
             importService, dispatcher, logger, Board, _settingsLoaded,
             StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync);
@@ -506,6 +521,21 @@ public partial class ImportViewModel : ObservableObject
             AutoImportIdentifiedAsync);
         Execution.PropertyChanged += OnExecutionPropertyChanged;
 
+        Assignment = new ImportAssignmentViewModel(
+            importService,
+            _artworkAssignment,
+            Board,
+            Items,
+            Review,
+            _dispatcher,
+            _logger,
+            () => IsReviewWorkspaceEnabled,
+            PlaceItemInTree,
+            RemoveItemFromManualContainers,
+            () => ReResolveDestinationsAsync(),
+            UpdateCounts);
+        Assignment.PropertyChanged += OnAssignmentPropertyChanged;
+
         Board.Reset += OnBoardReset;
         Board.ItemsChanged += OnBoardItemsChanged;
         Board.ItemChanged += OnBoardItemChanged;
@@ -524,20 +554,18 @@ public partial class ImportViewModel : ObservableObject
     private void OnBoardFetchFailedChanged()
     {
         HasFetchFailedItems = Board.FetchFailedGroups.Count > 0;
-        UpdateSelectedFetchFailedCount();
+        Assignment.UpdateSelectionCounts();
     }
 
-    private void UpdateSelectedFetchFailedCount() =>
-        SelectedFetchFailedCount = Board.FetchFailedGroups.Count(g => g.IsSelected);
+
 
     private void OnBoardUnknownChanged()
     {
         HasUnknownItems = Board.UnknownGroups.Count > 0;
-        UpdateSelectedUnknownCount();
+        Assignment.UpdateSelectionCounts();
     }
 
-    private void UpdateSelectedUnknownCount() =>
-        SelectedUnknownCount = Board.UnknownGroups.Count(g => g.IsSelected);
+
 
     private void OnModsChanged()
     {
@@ -584,12 +612,7 @@ public partial class ImportViewModel : ObservableObject
             NotifyReviewWorkspaceState();
     }
 
-    private void EnsureAuthorsLoaded()
-    {
-        if (_authorsLoaded) return;
-        _authorsLoaded = true;
-        LoadAvailableAuthorsAsync().Observe(_logger, "Import.LoadAvailableAuthors");
-    }
+
 
     private void OnIntakePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -633,61 +656,18 @@ public partial class ImportViewModel : ObservableObject
             ScheduleLinkMatch(ReviewArtworkId);
     }
 
-    [RelayCommand]
-    private void ToggleAllUnknownSelection()
-    {
-        bool shouldSelect = SelectedUnknownCount < UnknownGroups.Count;
-        foreach (var group in UnknownGroups)
-            group.IsSelected = shouldSelect;
 
-        UpdateSelectedUnknownCount();
-    }
 
-    [RelayCommand]
-    private void ToggleAllFetchFailedSelection()
-    {
-        bool shouldSelect = SelectedFetchFailedCount < FetchFailedGroups.Count;
-        foreach (var group in FetchFailedGroups)
-            group.IsSelected = shouldSelect;
 
-        UpdateSelectedFetchFailedCount();
-    }
 
-    [RelayCommand]
-    private void SetBatchRatingForFetchFailed(ContentRating rating)
-    {
-        foreach (var group in FetchFailedGroups.Where(g => g.IsSelected))
-            foreach (var item in group.Files)
-                item.Rating = rating;
 
-        UpdateCounts();
-    }
 
-    [RelayCommand]
-    private void SetBatchRatingForUnknown(ContentRating rating)
-    {
-        foreach (var group in UnknownGroups.Where(g => g.IsSelected))
-            foreach (var item in group.Files)
-                item.Rating = rating;
 
-        UpdateCounts();
-    }
 
     private void OnBoardReset()
     {
-        BatchAuthors.Clear();
-        LibraryAuthors.Clear();
-        SelectedUnknownCount = 0;
-        SelectedFetchFailedCount = 0;
-        BatchManualAuthorId = null;
-        BatchManualArtworkId = null;
-        BatchFetchFailedAuthorId = null;
-        BatchManualAuthorProviderId = null;
-        BatchFetchFailedAuthorProviderId = null;
-        _manualHistory.Clear();
+        Assignment.Reset();
         Intake.ResetProgress();
-        CanUndoManualAssignment = false;
-        _authorsLoaded = false;
         ClearReviewStates();
     }
 
@@ -762,304 +742,56 @@ public partial class ImportViewModel : ObservableObject
 
     private void MoveFetchFailed(ImportItem item) => Board.MoveFetchFailed(item);
 
-    private async Task LoadAvailableAuthorsAsync()
-    {
-        try
-        {
-            var known = await _importService.GetKnownAuthorsAsync(CancellationToken.None);
-            _dispatcher.TryEnqueue(() =>
-            {
-                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                // Batch authors first (from current import)
-                foreach (var ratingGroup in MatchedGroups)
-                    foreach (var authorGroup in ratingGroup.Authors)
-                        if (seen.Add(AuthorKey(authorGroup.ProviderId, authorGroup.AuthorId)))
-                            BatchAuthors.Add(new SelectableAuthor(authorGroup.AuthorName, authorGroup.AuthorId, authorGroup.ProviderId));
 
-                // Library authors
-                foreach (var (name, id, providerId) in known)
-                {
-                    if (seen.Add(AuthorKey(providerId, id)))
-                        LibraryAuthors.Add(new SelectableAuthor(name, id, providerId));
-                }
-            });
-        }
-        catch (Exception ex) { _logger.LogError("Import.LoadAvailableAuthors", ex); }
-    }
 
-    public string? ResolveAuthorName(string authorId)
-        => ResolveAuthor(authorId).Name;
 
-    private (string Name, string? ProviderId) ResolveAuthor(string authorId, string? preferredProviderId = null)
-    {
-        var id = authorId.Trim();
-        var matches = BatchAuthors
-            .Concat(LibraryAuthors)
-            .Where(a => a.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
-            .ToList();
 
-        if (!string.IsNullOrWhiteSpace(preferredProviderId))
-        {
-            var preferred = matches.FirstOrDefault(a =>
-                string.Equals(a.ProviderId, preferredProviderId, StringComparison.OrdinalIgnoreCase));
-            if (preferred is not null)
-                return (preferred.Name, preferred.ProviderId);
-        }
 
-        if (matches.Count == 1)
-            return (matches[0].Name, matches[0].ProviderId);
-
-        return (matches.FirstOrDefault()?.Name ?? id, null);
-    }
-
-    private static string AuthorKey(string? providerId, string authorId)
-        => $"{providerId ?? ""}\u001F{authorId}";
-
-    public async Task<ReverseImageSearchResult?> SearchSauceNaoForFetchFailedGroupAsync(
+    public Task<ReverseImageSearchResult?> SearchSauceNaoForFetchFailedGroupAsync(
         ImportArtworkGroup group,
-        CancellationToken ct) =>
-        await SearchSauceNaoForFilesAsync(group.Files, ct);
+        CancellationToken ct) => Assignment.SearchSauceNaoForFetchFailedGroupAsync(group, ct);
 
-    public async Task<ReverseImageSearchResult?> SearchSauceNaoForUnknownGroupAsync(
+    public Task<ReverseImageSearchResult?> SearchSauceNaoForUnknownGroupAsync(
         ImportUnknownGroup group,
-        CancellationToken ct) =>
-        await SearchSauceNaoForFilesAsync(group.Files, ct);
+        CancellationToken ct) => Assignment.SearchSauceNaoForUnknownGroupAsync(group, ct);
 
-    public async Task<ReverseImageSearchResult?> SearchSauceNaoForFilesAsync(
+    public Task<ReverseImageSearchResult?> SearchSauceNaoForFilesAsync(
         IReadOnlyList<ImportItem> files,
-        CancellationToken ct)
-    {
-        if (files.Count == 0)
-            return null;
+        CancellationToken ct) => Assignment.SearchSauceNaoForFilesAsync(files, ct);
 
-        // Reverse image search uploads the file, so it must never run on a
-        // locally collected card. Nothing in this workspace sets a local
-        // provider id any more — local import lives on its own page, which
-        // offers no reverse search at all — so this is defence in depth
-        // against a future path that does.
-        if (files.All(f => LocalSourceIdentity.IsLocal(f.AuthorProviderId)))
-            return null;
-
-        // The key is the plugin's own setting now; the host only needs to
-        // know whether the service can run at all.
-        if (_importService.ReverseImageSearch is not { IsConfigured: true })
-            throw new InvalidOperationException("The reverse image search service is not configured.");
-
-        var result = await _importService.SearchReverseImageAsync(
-            files[0].SourceFilePath,
-            ct);
-
-        return result is null
-            ? null
-            : await PreferCurrentProviderAuthorAsync(result, ct);
-    }
-
-    private async Task<ReverseImageSearchResult> PreferCurrentProviderAuthorAsync(
-        ReverseImageSearchResult result,
-        CancellationToken ct)
-    {
-        if (result.ArtworkId is null)
-            return result;
-
-        var authorInfo = await _importService.FetchAuthorInfoAsync(
-            new AuthorKey(result.ArtworkId.ProviderId, result.AuthorId),
-            forceRefresh: true,
-            ct);
-
-        return authorInfo is null
-            ? result
-            : result with
-            {
-                AuthorName = authorInfo.Name,
-                AuthorId = authorInfo.Key.Id,
-            };
-    }
-
-    public async Task ApplySauceNaoResultToFetchFailedGroupAsync(
+    public Task ApplySauceNaoResultToFetchFailedGroupAsync(
         ImportArtworkGroup group,
         ReverseImageSearchResult result,
-        ContentRating rating)
-    {
-        var files = group.Files.ToList();
-        if (files.Count == 0)
-            return;
+        ContentRating rating) => Assignment.ApplySauceNaoResultToFetchFailedGroupAsync(group, result, rating);
 
-        CaptureUndo(ManualAssignmentSource.FetchFailed, files);
-
-        foreach (var item in files)
-            ImportSearchResultAssignment.Apply(item, result, rating, ImportSearchResultAssignmentMode.FetchFailed);
-
-        FetchFailedGroups.Remove(group);
-
-        foreach (var item in files)
-            PlaceItemInTree(item);
-
-        AddBatchAuthorIfLoaded(result.AuthorName, result.AuthorId, result.ArtworkId?.ProviderId);
-
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
-
-    public async Task ApplySauceNaoResultToUnknownGroupAsync(
+    public Task ApplySauceNaoResultToUnknownGroupAsync(
         ImportUnknownGroup group,
         ReverseImageSearchResult result,
-        ContentRating rating)
-    {
-        var files = group.Files.ToList();
-        if (files.Count == 0)
-            return;
+        ContentRating rating) => Assignment.ApplySauceNaoResultToUnknownGroupAsync(group, result, rating);
 
-        CaptureUndo(ManualAssignmentSource.Unknown, files);
 
-        foreach (var item in files)
-            ImportSearchResultAssignment.Apply(item, result, rating, ImportSearchResultAssignmentMode.Unknown);
 
-        UnknownGroups.Remove(group);
-
-        foreach (var item in files)
-            PlaceItemInTree(item);
-
-        AddBatchAuthorIfLoaded(result.AuthorName, result.AuthorId, result.ArtworkId?.ProviderId);
-
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
-
-    private void AddBatchAuthorIfLoaded(string authorName, string authorId, string? providerId)
-    {
-        if (!_authorsLoaded) return;
-        var key = AuthorKey(providerId, authorId);
-        if (BatchAuthors.Any(a => a.Key.Equals(key, StringComparison.OrdinalIgnoreCase))) return;
-        var libraryMatch = LibraryAuthors.FirstOrDefault(a => a.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
-        if (libraryMatch is not null)
-            LibraryAuthors.Remove(libraryMatch);
-        BatchAuthors.Add(new SelectableAuthor(authorName, authorId, providerId));
-    }
 
     private void MoveToUnknown(ImportItem item) => Board.MoveToUnknown(item);
 
     private void FlushPendingUnknowns() => Board.FlushPendingUnknowns();
 
-    [RelayCommand]
-    private async Task AssignAuthorToUnknownGroupAsync(ImportUnknownGroup group)
-    {
-        if (!group.CanAssignAuthor) return;
 
-        var files = group.Files.ToList();
-        CaptureUndo(ManualAssignmentSource.Unknown, files);
 
-        var id = group.ManualAuthorId.Trim();
-        var author = ResolveAuthor(id, group.ManualAuthorProviderId);
 
-        ImportAuthorAssignment.Apply(files, id, author.Name, author.ProviderId, ImportAuthorAssignmentMode.Unknown);
 
-        UnknownGroups.Remove(group);
-        foreach (var item in files)
-            PlaceItemInTree(item);
 
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
 
-    [RelayCommand]
-    private async Task AssignArtworkIdToUnknownGroupAsync(ImportUnknownGroup group)
-    {
-        if (!group.CanAssignArtworkId) return;
 
-        var files = group.Files.ToList();
-        CaptureUndo(ManualAssignmentSource.Unknown, files);
 
-        UnknownGroups.Remove(group);
 
-        var artworkId = _importService.CreateManualArtworkId(group.ManualArtworkId);
 
-        await _artworkAssignment.ApplyAsync(files, artworkId, AnalyzingItems.Add, CancellationToken.None);
 
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
 
-    private bool CanAssignBatchAuthorIdToUnknown() =>
-        SelectedUnknownCount > 0 && !string.IsNullOrWhiteSpace(BatchManualAuthorId);
 
-    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToUnknown))]
-    private async Task AssignBatchAuthorIdToUnknownAsync()
-    {
-        var groups = UnknownGroups.Where(g => g.IsSelected).ToList();
-        if (groups.Count == 0 || string.IsNullOrWhiteSpace(BatchManualAuthorId))
-            return;
 
-        var files = groups.SelectMany(g => g.Files).ToList();
-        CaptureUndo(ManualAssignmentSource.Unknown, files);
 
-        var id = BatchManualAuthorId.Trim();
-        var author = ResolveAuthor(id, BatchManualAuthorProviderId);
-
-        ImportAuthorAssignment.Apply(files, id, author.Name, author.ProviderId, ImportAuthorAssignmentMode.Unknown);
-
-        foreach (var group in groups)
-            UnknownGroups.Remove(group);
-
-        foreach (var item in files)
-            PlaceItemInTree(item);
-
-        BatchManualAuthorId = null;
-        BatchManualAuthorProviderId = null;
-
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
-
-    private bool CanAssignBatchArtworkIdToUnknown() =>
-        SelectedUnknownCount > 0 && !string.IsNullOrWhiteSpace(BatchManualArtworkId);
-
-    [RelayCommand(CanExecute = nameof(CanAssignBatchArtworkIdToUnknown))]
-    private async Task AssignBatchArtworkIdToUnknownAsync()
-    {
-        var groups = UnknownGroups.Where(g => g.IsSelected).ToList();
-        if (groups.Count == 0 || string.IsNullOrWhiteSpace(BatchManualArtworkId))
-            return;
-
-        var files = groups.SelectMany(g => g.Files).ToList();
-        CaptureUndo(ManualAssignmentSource.Unknown, files);
-
-        var artworkId = _importService.CreateManualArtworkId(BatchManualArtworkId);
-
-        foreach (var group in groups)
-            UnknownGroups.Remove(group);
-
-        await _artworkAssignment.ApplyAsync(files, artworkId, AnalyzingItems.Add, CancellationToken.None);
-
-        BatchManualArtworkId = null;
-
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
-
-    [RelayCommand]
-    private void RemoveUnknownGroup(ImportUnknownGroup group)
-    {
-        var files = group.Files.ToList();
-        UnknownGroups.Remove(group);
-        foreach (var item in files)
-            Items.Remove(item);
-        UpdateCounts();
-    }
-
-    [RelayCommand]
-    private void RemoveUnknownItem(ImportItem item)
-    {
-        foreach (var group in UnknownGroups.ToList())
-        {
-            if (!group.Files.Remove(item)) continue;
-            if (group.Files.Count == 0)
-                UnknownGroups.Remove(group);
-            break;
-        }
-        Items.Remove(item);
-        UpdateCounts();
-    }
 
 
     // Cards from finished batches whose file name gave an artwork id. Checked
@@ -1183,7 +915,7 @@ public partial class ImportViewModel : ObservableObject
         finally
         {
             _suspendItemCollectionRefresh = false;
-            CanUndoManualAssignment = _manualHistory.RetainOnly(Items);
+            Assignment.RetainUndo(Items);
             UpdateCounts();
             UpdateAnalysisProgress();
             ReconcileReviewStatesIfVisible();
@@ -1192,104 +924,13 @@ public partial class ImportViewModel : ObservableObject
 
     private static string GetLocalizedString(string key) => UiText.Get(key);
 
-    [RelayCommand]
-    private async Task AssignAuthorAsync(ImportArtworkGroup group)
-    {
-        if (!group.CanAssignAuthor) return;
 
-        var files = group.Files.ToList();
-        CaptureUndo(ManualAssignmentSource.FetchFailed, files);
 
-        var authorId = group.ManualAuthorId.Trim();
-        var author = ResolveAuthor(authorId, group.ManualAuthorProviderId);
 
-        ImportAuthorAssignment.Apply(files, authorId, author.Name, author.ProviderId, ImportAuthorAssignmentMode.FetchFailedSingle);
 
-        FetchFailedGroups.Remove(group);
 
-        foreach (var item in files)
-            PlaceItemInTree(item);
 
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
 
-    private bool CanAssignBatchAuthorIdToFetchFailed() =>
-        SelectedFetchFailedCount > 0 && !string.IsNullOrWhiteSpace(BatchFetchFailedAuthorId);
-
-    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToFetchFailed))]
-    private async Task AssignBatchAuthorIdToFetchFailedAsync()
-    {
-        var groups = FetchFailedGroups.Where(g => g.IsSelected).ToList();
-        if (groups.Count == 0 || string.IsNullOrWhiteSpace(BatchFetchFailedAuthorId))
-            return;
-
-        var files = groups.SelectMany(g => g.Files).ToList();
-        if (files.Count == 0)
-            return;
-
-        CaptureUndo(ManualAssignmentSource.FetchFailed, files);
-
-        var authorId = BatchFetchFailedAuthorId.Trim();
-        var author = ResolveAuthor(authorId, BatchFetchFailedAuthorProviderId);
-
-        ImportAuthorAssignment.Apply(files, authorId, author.Name, author.ProviderId, ImportAuthorAssignmentMode.FetchFailedBatch);
-
-        foreach (var group in groups)
-            FetchFailedGroups.Remove(group);
-
-        foreach (var item in files)
-            PlaceItemInTree(item);
-
-        BatchFetchFailedAuthorId = null;
-        BatchFetchFailedAuthorProviderId = null;
-        UpdateSelectedFetchFailedCount();
-
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-    }
-
-    [RelayCommand(CanExecute = nameof(CanUndoManualAssignment))]
-    private async Task UndoManualAssignmentAsync()
-    {
-        var undo = _manualHistory.TakeUndo();
-        if (undo is null) return;
-        CanUndoManualAssignment = false;
-
-        var unknownItems = new List<ImportItem>();
-        foreach (var state in undo.Items)
-        {
-            RemoveItemFromManualContainers(state.Item);
-            ImportManualAssignmentHistory.Restore(state);
-
-            if (undo.Source == ManualAssignmentSource.FlatReview)
-            {
-                RemoveItemFromManualContainers(state.Item);
-                if (!string.IsNullOrWhiteSpace(state.Item.AuthorId)) PlaceItemInTree(state.Item);
-                else if (state.Item.ArtworkId is not null) MoveFetchFailed(state.Item);
-                else unknownItems.Add(state.Item);
-            }
-            else if (undo.Source == ManualAssignmentSource.Unknown)
-                unknownItems.Add(state.Item);
-            else if (undo.Source == ManualAssignmentSource.FetchFailed)
-                MoveFetchFailed(state.Item);
-        }
-
-        if (unknownItems.Count > 0)
-        {
-            AddUnknownGroups(GroupUnknownItems(unknownItems));
-
-            if (!_authorsLoaded && UnknownGroups.Count > 0)
-            {
-                _authorsLoaded = true;
-                LoadAvailableAuthorsAsync().Observe(_logger, "Import.RefreshAvailableAuthors");
-            }
-        }
-
-        await ReResolveDestinationsAsync();
-        UpdateCounts();
-        ReviewBatchStatusText = GetLocalizedString("Import_Review_Undone");
-    }
 
     [RelayCommand]
     private void Clear()
@@ -1297,7 +938,7 @@ public partial class ImportViewModel : ObservableObject
         Intake.CancelAll();
         _importService.CancelPendingResolution();
         Execution.Cancel();
-        _manualHistory.Clear();
+        Assignment.ClearHistory();
         CanUndoManualAssignment = false;
         Items.Clear();
         ClearMods();
@@ -1538,11 +1179,86 @@ public partial class ImportViewModel : ObservableObject
                                                         && string.IsNullOrWhiteSpace(i.DestinationPath));
     }
 
-    private void CaptureUndo(ManualAssignmentSource source, IReadOnlyList<ImportItem> items)
-    {
-        _manualHistory.Capture(source, items);
-        CanUndoManualAssignment = true;
-    }
+
 
     private void RemoveItemFromManualContainers(ImportItem item) => Board.RemoveItemFromManualContainers(item);
+
+    // ── Manual assignment (ImportAssignmentViewModel) ───────────────────────
+    public string? ResolveAuthorName(string authorId) => Assignment.ResolveAuthorName(authorId);
+
+    private void UpdateSelectionCounts() => Assignment.UpdateSelectionCounts();
+
+    [RelayCommand]
+    private void ToggleAllUnknownSelection() => Assignment.ToggleAllUnknownSelection();
+
+    [RelayCommand]
+    private void ToggleAllFetchFailedSelection() => Assignment.ToggleAllFetchFailedSelection();
+
+    [RelayCommand]
+    private void SetBatchRatingForFetchFailed(ContentRating rating) => Assignment.SetBatchRatingForFetchFailed(rating);
+
+    [RelayCommand]
+    private void SetBatchRatingForUnknown(ContentRating rating) => Assignment.SetBatchRatingForUnknown(rating);
+
+    [RelayCommand]
+    private Task AssignAuthorToUnknownGroupAsync(ImportUnknownGroup group) => Assignment.AssignAuthorToUnknownGroupAsync(group);
+
+    [RelayCommand]
+    private Task AssignArtworkIdToUnknownGroupAsync(ImportUnknownGroup group) => Assignment.AssignArtworkIdToUnknownGroupAsync(group);
+
+    private bool CanAssignBatchAuthorIdToUnknown() => Assignment.CanAssignBatchAuthorIdToUnknown();
+
+    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToUnknown))]
+    private Task AssignBatchAuthorIdToUnknownAsync() => Assignment.AssignBatchAuthorIdToUnknownAsync();
+
+    private bool CanAssignBatchArtworkIdToUnknown() => Assignment.CanAssignBatchArtworkIdToUnknown();
+
+    [RelayCommand(CanExecute = nameof(CanAssignBatchArtworkIdToUnknown))]
+    private Task AssignBatchArtworkIdToUnknownAsync() => Assignment.AssignBatchArtworkIdToUnknownAsync();
+
+    [RelayCommand]
+    private void RemoveUnknownGroup(ImportUnknownGroup group) => Assignment.RemoveUnknownGroup(group);
+
+    [RelayCommand]
+    private void RemoveUnknownItem(ImportItem item) => Assignment.RemoveUnknownItem(item);
+
+    [RelayCommand]
+    private Task AssignAuthorAsync(ImportArtworkGroup group) => Assignment.AssignAuthorAsync(group);
+
+    private bool CanAssignBatchAuthorIdToFetchFailed() => Assignment.CanAssignBatchAuthorIdToFetchFailed();
+
+    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToFetchFailed))]
+    private Task AssignBatchAuthorIdToFetchFailedAsync() => Assignment.AssignBatchAuthorIdToFetchFailedAsync();
+
+    [RelayCommand(CanExecute = nameof(CanUndoManualAssignment))]
+    private Task UndoManualAssignmentAsync() => Assignment.UndoManualAssignmentAsync();
+
+    private void CaptureUndo(ManualAssignmentSource source, IReadOnlyList<ImportItem> items) =>
+        Assignment.Capture(source, items);
+
+    private void OnAssignmentPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(e.PropertyName);
+        switch (e.PropertyName)
+        {
+            case nameof(SelectedUnknownCount):
+                AssignBatchAuthorIdToUnknownCommand.NotifyCanExecuteChanged();
+                AssignBatchArtworkIdToUnknownCommand.NotifyCanExecuteChanged();
+                break;
+            case nameof(SelectedFetchFailedCount):
+            case nameof(BatchFetchFailedAuthorId):
+                AssignBatchAuthorIdToFetchFailedCommand.NotifyCanExecuteChanged();
+                break;
+            case nameof(BatchManualAuthorId):
+                AssignBatchAuthorIdToUnknownCommand.NotifyCanExecuteChanged();
+                break;
+            case nameof(BatchManualArtworkId):
+                AssignBatchArtworkIdToUnknownCommand.NotifyCanExecuteChanged();
+                break;
+            case nameof(CanUndoManualAssignment):
+                UndoManualAssignmentCommand.NotifyCanExecuteChanged();
+                break;
+        }
+    }
+
 }
