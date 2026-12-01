@@ -24,6 +24,7 @@ public sealed partial class HomePage : Page
 {
     private readonly HomeViewModel _viewModel = App.Services.GetRequiredService<HomeViewModel>();
     private readonly CardStateService _states = App.Services.GetRequiredService<CardStateService>();
+    private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
     private readonly CardLoupe _loupe = new() { Margin = new Thickness(0, 0, 0, 16) };
     private readonly HomeFeatured _featured;
@@ -276,27 +277,33 @@ public sealed partial class HomePage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        PlayEntrance();
-        _featured.Resume();
-        _gallery.CardsReloaded += QueueRefresh;
-        _gallery.CardsReloaded += Reconcile;
-        // The sidecars are read after the cards: tags (for the themes) come then.
-        _viewModel.CardInfoChanged += QueueRefresh;
-        // The rating filter (title bar, settings switch) and the ratings themselves.
-        _gallery.RatingsChanged += QueueRefresh;
-        _gallery.PropertyChanged += Gallery_PropertyChanged;
-        // With a warm cache the whole library is on screen before the scan: the
-        // page is usable from then on, and corrects itself when the scan is done.
-        _gallery.CachedCardsShown += QueueRefresh;
-        _states.StateChanged += State_Changed;
-        // The panels ask for thumbnails of cards the gallery may not have
-        // shown, and leaving the gallery cancelled its thumbnail session.
-        _gallery.ActivateThumbnailRequests();
-        if (_gallery.Cards.Count == 0) _ = _gallery.LoadCardsCommand.ExecuteAsync(null);
-        await _states.EnsureLoadedAsync();
-        _viewModel.Refresh();
-        _stats.Refresh();
-        Reconcile();
+        try
+        {
+            PlayEntrance();
+            _featured.Resume();
+            _gallery.CardsReloaded += QueueRefresh;
+            _gallery.CardsReloaded += Reconcile;
+            // The sidecars are read after the cards: tags (for the themes) come then.
+            _viewModel.CardInfoChanged += QueueRefresh;
+            // The rating filter (title bar, settings switch) and the ratings themselves.
+            _gallery.RatingsChanged += QueueRefresh;
+            _gallery.PropertyChanged += Gallery_PropertyChanged;
+            // With a warm cache the whole library is on screen before the scan: the
+            // page is usable from then on, and corrects itself when the scan is done.
+            _gallery.CachedCardsShown += QueueRefresh;
+            _states.StateChanged += State_Changed;
+            // The panels ask for thumbnails of cards the gallery may not have
+            // shown, and leaving the gallery cancelled its thumbnail session.
+            _gallery.ActivateThumbnailRequests();
+            if (_gallery.Cards.Count == 0) _ = _gallery.LoadCardsCommand.ExecuteAsync(null);
+            await _states.EnsureLoadedAsync();
+            _viewModel.Refresh();
+            _stats.Refresh();
+            Reconcile();        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Home.OnNavigatedTo", ex);
+        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -350,7 +357,15 @@ public sealed partial class HomePage : Page
 
     private async void ToggleFlag(CardBase card, CardFlag flag)
     {
-        if (await _states.ToggleAsync(card.FilePath, flag) is null)
+        try
+        {
+            if (await _states.ToggleAsync(card.FilePath, flag) is null)
+                AppToast.Show(UiText.Get("CardState_SaveFailed"), InfoBarSeverity.Error, key: "card-state");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Home.ToggleFlag", ex);
             AppToast.Show(UiText.Get("CardState_SaveFailed"), InfoBarSeverity.Error, key: "card-state");
+        }
     }
 }
