@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -38,6 +38,10 @@
     <Compile Include="..\ViewModels\ImportReviewWorkspace.cs" Link="ViewModels\ImportReviewWorkspace.cs" />
     <Compile Include="..\ViewModels\ImportReviewRow.cs" Link="ViewModels\ImportReviewRow.cs" />
     <Compile Include="..\ViewModels\ImportReviewGroup.cs" Link="ViewModels\ImportReviewGroup.cs" />
+    <Compile Include="..\ViewModels\ImportGroupModels.cs" Link="ViewModels\ImportGroupModels.cs" />
+    <Compile Include="..\ViewModels\ImportConflict.cs" Link="ViewModels\ImportConflict.cs" />
+    <Compile Include="..\ViewModels\Import\ImportAuthorPickerModel.cs" Link="ViewModels\Import\ImportAuthorPickerModel.cs" />
+    <Compile Include="..\ViewModels\Import\ImportConflictDialogContent.cs" Link="ViewModels\Import\ImportConflictDialogContent.cs" />
     <Compile Include="..\ViewModels\ModReviewItem.cs" Link="ViewModels\ModReviewItem.cs" />
     <Compile Include="..\Services\Thumbnails\ThumbnailPriorityScheduler.cs" Link="Services\ThumbnailPriorityScheduler.cs" />
   </ItemGroup>

@@ -24,12 +24,23 @@ public sealed partial class ImportPage : Page
     // The auto-import switch is a saved setting, so it lives on the settings view model.
     public SettingsViewModel Settings { get; } = App.Services.GetRequiredService<SettingsViewModel>();
 
+    private readonly ImportAuthorPickerModel _authorPicker;
+    private readonly ImportClipboardWatcher _clipboardWatcher;
+
     public ImportPage()
     {
         ViewModel = App.Services.GetService<ImportViewModel>()!;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
+
+        _authorPicker = new(() => ViewModel.BatchAuthors, () => ViewModel.LibraryAuthors);
+        _clipboardWatcher = new ImportClipboardWatcher(
+            ReadClipboardTextAsync,
+            TryOfferAuthorCheck,
+            text => ViewModel.TryFillArtworkFromClipboard(text),
+            action => DispatcherQueue.TryEnqueue(() => action()),
+            App.Services.GetRequiredService<IAppLogger>());
 
         ViewModel.ResolveConflicts = ShowConflictDialogAsync;
         UpdateSteps();
@@ -373,42 +384,8 @@ public sealed partial class ImportPage : Page
 
     private async Task AddDroppedItemsAsync(IReadOnlyList<Windows.Storage.IStorageItem> storageItems)
     {
-        var paths = new List<string>();
-
-        foreach (var item in storageItems)
-        {
-            if (item is Windows.Storage.StorageFile file)
-            {
-                if (!string.IsNullOrEmpty(file.Path))
-                    paths.Add(file.Path);
-            }
-            else if (item is Windows.Storage.StorageFolder folder && !string.IsNullOrEmpty(folder.Path))
-            {
-                var folderPath = folder.Path;
-                // Returned rather than appended from the background thread, and
-                // unreadable subdirectories are skipped so one of them cannot
-                // discard everything already enumerated.
-                paths.AddRange(await Task.Run(() =>
-                {
-                    try
-                    {
-                        // Cards, and the zipmods authors ship beside them.
-                        return Directory.EnumerateFiles(folderPath, "*", new EnumerationOptions
-                        {
-                            RecurseSubdirectories = true,
-                            IgnoreInaccessible = true,
-                        }).Where(path => Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase)
-                                         || ZipmodManifestReader.HasModExtension(path)).ToArray();
-                    }
-                    catch (Exception ex)
-                    {
-                        App.Services.GetRequiredService<IAppLogger>()
-                            .LogError("Import.EnumerateDroppedFolder", ex, folderPath);
-                        return [];
-                    }
-                }));
-            }
-        }
+        var paths = await ImportDropCollector.CollectAsync(
+            storageItems, App.Services.GetRequiredService<IAppLogger>());
 
         if (paths.Count == 0) return;
         await PlayAddFilesAcceptedAsync();
@@ -418,13 +395,13 @@ public sealed partial class ImportPage : Page
     private void ImportPage_Loaded(object sender, RoutedEventArgs e)
     {
         UpdateCompactLayout(ActualWidth, ActualHeight);
-        Clipboard.ContentChanged += Clipboard_ContentChanged;
+        _clipboardWatcher.Start();
         // Not an author check: a link copied before this page was opened is not a request.
-        FillArtworkFromClipboard(allowAuthorCheck: false);
+        _clipboardWatcher.RequestFill(allowAuthorCheck: false);
     }
 
     private void ImportPage_Unloaded(object sender, RoutedEventArgs e)
-        => Clipboard.ContentChanged -= Clipboard_ContentChanged;
+        => _clipboardWatcher.Stop();
 
     // Regaining focus covers a copy made in the browser, which cannot be read while
     // this window is in the background.
@@ -433,35 +410,15 @@ public sealed partial class ImportPage : Page
         // GotFocus fires for every control the user clicks in the list. Reading the clipboard
         // is a call into another process that can stall the UI, so only do it when the
         // clipboard has changed since it was last read.
-        if (_clipboardUnread) FillArtworkFromClipboard(allowAuthorCheck: true);
+        _clipboardWatcher.FillOnFocus();
     }
 
-    // Set by a clipboard change (and on first load); cleared once a read succeeded.
-    private bool _clipboardUnread = true;
-
-    private void Clipboard_ContentChanged(object? sender, object e)
+    private static async Task<string?> ReadClipboardTextAsync()
     {
-        _clipboardUnread = true;
-        DispatcherQueue.TryEnqueue(() => FillArtworkFromClipboard(allowAuthorCheck: true));
+        var content = Clipboard.GetContent();
+        if (!content.Contains(StandardDataFormats.Text)) return null;
+        return await content.GetTextAsync();
     }
-
-    private void FillArtworkFromClipboard(bool allowAuthorCheck)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.ClipboardFill", async () =>
-        {
-            try
-            {
-                var content = Clipboard.GetContent();
-                if (!content.Contains(StandardDataFormats.Text)) { _clipboardUnread = false; return; }
-                var text = await content.GetTextAsync();
-                _clipboardUnread = false;
-                if (allowAuthorCheck && TryOfferAuthorCheck(text)) return;
-                ViewModel.TryFillArtworkFromClipboard(text);
-            }
-            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
-            {
-                // The clipboard is locked or this window is not allowed to read it yet.
-            }
-        });
 
     private void ImportPage_SizeChanged(object sender, SizeChangedEventArgs e)
         => UpdateCompactLayout(e.NewSize.Width, e.NewSize.Height);
@@ -588,8 +545,7 @@ public sealed partial class ImportPage : Page
         }
 
         // "Apply to all": the choices every row offers.
-        var common = Enum.GetValues<ImportConflictChoice>()
-            .Where(choice => conflicts.All(c => ImportConflictRules.ChoicesFor(c.Kind).Contains(choice))).ToList();
+        var common = ImportConflictDialogContent.CommonChoices(conflicts);
         var header = new StackPanel { Spacing = 10 };
         header.Children.Add(new TextBlock
         {
@@ -610,7 +566,7 @@ public sealed partial class ImportPage : Page
             };
             if (common.Count > 0) header.Children.Add(all);
         }
-        if (conflicts.Any(c => c.Kind == ImportConflictKind.InLibraryElsewhere))
+        if (ImportConflictDialogContent.NeedsLinkHint(conflicts))
             header.Children.Add(new TextBlock
             {
                 Text = UiText.Get("Import_Conflict_LinkHint"),
@@ -771,21 +727,6 @@ public sealed partial class ImportPage : Page
 
     private Flyout? _authorFlyout;
 
-    private List<SelectableAuthor> BuildFilteredList(string? query)
-    {
-        var result = new List<SelectableAuthor>();
-        bool Filter(SelectableAuthor a) =>
-            string.IsNullOrEmpty(query)
-            || a.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || a.Id.Contains(query, StringComparison.OrdinalIgnoreCase);
-
-        result.AddRange(ViewModel.BatchAuthors.Where(Filter));
-        result.AddRange(ViewModel.LibraryAuthors.Where(Filter));
-        return result;
-    }
-
-    private int _batchVisibleCount;
-
     private void ShowAuthorPickerFlyout(Button anchor)
     {
         var template = (DataTemplate)Resources["AuthorPickerItemTemplate"];
@@ -798,9 +739,8 @@ public sealed partial class ImportPage : Page
             ItemTemplate = template,
         };
 
-        var allItems = BuildFilteredList(null);
-        _batchVisibleCount = ViewModel.BatchAuthors.Count;
-        listView.ItemsSource = allItems;
+        var batchVisibleCount = _authorPicker.BatchVisibleCount(null);
+        listView.ItemsSource = _authorPicker.Filter(null);
         listView.SelectionChanged += AuthorPicker_SelectionChanged;
 
         var searchBox = new AutoSuggestBox
@@ -812,19 +752,15 @@ public sealed partial class ImportPage : Page
         searchBox.TextChanged += (s, _) =>
         {
             var query = s.Text.Trim();
-            var filtered = BuildFilteredList(string.IsNullOrEmpty(query) ? null : query);
-            _batchVisibleCount = string.IsNullOrEmpty(query)
-                ? ViewModel.BatchAuthors.Count
-                : ViewModel.BatchAuthors.Count(a =>
-                    a.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                    || a.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
-            listView.ItemsSource = filtered;
+            var normalized = string.IsNullOrEmpty(query) ? null : query;
+            listView.ItemsSource = _authorPicker.Filter(normalized);
+            batchVisibleCount = _authorPicker.BatchVisibleCount(normalized);
         };
 
         // Group header / separator via ContainerContentChanging
         listView.ContainerContentChanging += (_, args) =>
         {
-            if (args.ItemIndex == _batchVisibleCount && _batchVisibleCount > 0)
+            if (args.ItemIndex == batchVisibleCount && batchVisibleCount > 0)
                 args.ItemContainer.BorderThickness = new Thickness(0, 1, 0, 0);
             else
                 args.ItemContainer.BorderThickness = new Thickness(0);
@@ -1110,6 +1046,3 @@ public sealed partial class ImportPage : Page
     }
 
 }
-
-/// <summary>Files dropped on the window outside this page, to be added on arrival.</summary>
-public sealed record ImportDropRequest(IReadOnlyList<Windows.Storage.IStorageItem> Items);
