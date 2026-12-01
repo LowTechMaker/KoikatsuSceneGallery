@@ -34,6 +34,8 @@ public partial class ImportViewModel : ObservableObject
 
     internal ImportBoard Board { get; }
     internal ImportIntakeViewModel Intake { get; }
+    internal ImportModsViewModel ModsPane { get; }
+    internal ImportLinkMatchViewModel LinkMatch { get; }
     public IAsyncRelayCommand AddFilesCommand => Intake.AddFilesCommand;
 
     // Flat collection used by ImportService (source of truth for all items)
@@ -118,9 +120,7 @@ public partial class ImportViewModel : ObservableObject
     /// fetch succeeds (which empties the box) or the user clears it. A failed
     /// fetch leaves the text, and so the cards still unidentified, in place.
     /// </summary>
-    [ObservableProperty]
-    public partial bool IsArtworkLookupPending { get; set; }
-    partial void OnIsArtworkLookupPendingChanged(bool value) => NotifyReviewWorkspaceState();
+    public bool IsArtworkLookupPending => LinkMatch.IsArtworkLookupPending;
 
     /// <summary>
     /// Importable cards with no identified author. They go to the unknown
@@ -196,258 +196,41 @@ public partial class ImportViewModel : ObservableObject
     [ObservableProperty]
     public partial string? ReviewAuthorId { get; set; }
 
-    [ObservableProperty]
-    public partial string? ReviewArtworkProviderId { get; set; }
+    internal static int MissingNamesShown => ImportLinkMatchViewModel.MissingNamesShown;
+    internal static string NamesWithMore(IReadOnlyList<string> names) => ImportLinkMatchViewModel.NamesWithMore(names);
 
-    [ObservableProperty]
-    public partial string? ReviewArtworkId { get; set; }
-    // Only an empty box clears it: the user emptied it, or a fetch succeeded.
-    partial void OnReviewArtworkIdChanged(string? value)
+    public string? ReviewArtworkProviderId
     {
-        IsArtworkLookupPending = !string.IsNullOrWhiteSpace(value);
-        if (_autoFilledValue is not null && value?.Trim() != _autoFilledValue) _autoFilledValue = null;
-        ScheduleLinkMatch(value);
+        get => LinkMatch.ReviewArtworkProviderId;
+        set => LinkMatch.ReviewArtworkProviderId = value;
     }
 
-    // What the post's download links list, compared with the cards in the list.
-    [ObservableProperty]
-    public partial string LinkMatchText { get; set; } = string.Empty;
-    public Visibility LinkMatchVisibility => string.IsNullOrWhiteSpace(LinkMatchText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkMatchTextChanged(string value) => OnPropertyChanged(nameof(LinkMatchVisibility));
-
-    [ObservableProperty]
-    public partial string LinkMissingText { get; set; } = string.Empty;
-    public Visibility LinkMissingVisibility => string.IsNullOrWhiteSpace(LinkMissingText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkMissingTextChanged(string value) => OnPropertyChanged(nameof(LinkMissingVisibility));
-
-    // The files behind the two texts below, with their addresses, so the page can make each name a link.
-    [ObservableProperty]
-    public partial IReadOnlyList<ListedFile> LinkMissingFiles { get; set; } = [];
-
-    [ObservableProperty]
-    public partial IReadOnlyList<ListedFile> LinkInLibraryFiles { get; set; } = [];
-
-    // Folders of the share that nothing has been taken from: episodes not being worked on.
-    [ObservableProperty]
-    public partial IReadOnlyList<UnstartedFolder> LinkUnstartedFolders { get; set; } = [];
-
-    [ObservableProperty]
-    public partial string LinkUnstartedText { get; set; } = string.Empty;
-    public Visibility LinkUnstartedVisibility => string.IsNullOrWhiteSpace(LinkUnstartedText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkUnstartedTextChanged(string value) => OnPropertyChanged(nameof(LinkUnstartedVisibility));
-
-    // Listed files that no dropped card covers but the library already holds identically.
-    [ObservableProperty]
-    public partial string LinkInLibraryText { get; set; } = string.Empty;
-    public Visibility LinkInLibraryVisibility => string.IsNullOrWhiteSpace(LinkInLibraryText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkInLibraryTextChanged(string value) => OnPropertyChanged(nameof(LinkInLibraryVisibility));
-
-    internal const int MissingNamesShown = 8;
-    private static readonly TimeSpan LinkMatchDebounce = AppTiming.ImportLinkMatchDebounce;
-    private static readonly TimeSpan LinkMatchFetchWait = AppTiming.ImportFetchWait;
-    private readonly PostLinkLookup _postLinkLookup;
-    private CancellationTokenSource? _linkMatchCts;
-    private Task _linkMatchTask = Task.CompletedTask;
-
-    // The links of the post last looked up, so cards dropped in afterwards are matched at once.
-    private (string Input, string PostId, IReadOnlyList<PostLinkInfo> Links)? _linkCache;
-
-    // A fetch that succeeds empties the box, but the result of the match is still
-    // wanted afterwards, so only the user emptying the box clears it.
-    private bool _keepLinkMatchOnClear;
-
-    private void ScheduleLinkMatch(string? input)
+    public string? ReviewArtworkId
     {
-        _linkMatchCts?.Cancel();
-        _linkMatchCts?.Dispose();
-        _linkMatchCts = null;
-
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            if (!_keepLinkMatchOnClear) ClearLinkMatch();
-            return;
-        }
-        if (!_postLinkLookup.HasInspectors
-            || !Uri.TryCreate(input.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-            return;
-
-        var cts = _linkMatchCts = new CancellationTokenSource();
-        _linkMatchTask = RunLinkMatchAsync(input.Trim(), cts.Token);
+        get => LinkMatch.ReviewArtworkId;
+        set => LinkMatch.ReviewArtworkId = value;
     }
 
-    // The lookup found nothing to apply (no readable links, or no dropped card among the files).
-    // An address the clipboard put in the box would then sit there with the import
-    // button waiting on it, so take it back and keep the answer.
-    private void TakeBackAutoFilledAddress(string input)
-    {
-        if (_autoFilledValue is null || _autoFilledValue != input || ReviewArtworkId?.Trim() != input) return;
+    public string LinkMatchText => LinkMatch.LinkMatchText;
+    public Visibility LinkMatchVisibility => LinkMatch.LinkMatchVisibility;
+    public string LinkMissingText => LinkMatch.LinkMissingText;
+    public Visibility LinkMissingVisibility => LinkMatch.LinkMissingVisibility;
+    public IReadOnlyList<ListedFile> LinkMissingFiles => LinkMatch.LinkMissingFiles;
+    public IReadOnlyList<ListedFile> LinkInLibraryFiles => LinkMatch.LinkInLibraryFiles;
+    public IReadOnlyList<UnstartedFolder> LinkUnstartedFolders => LinkMatch.LinkUnstartedFolders;
+    public string LinkUnstartedText => LinkMatch.LinkUnstartedText;
+    public Visibility LinkUnstartedVisibility => LinkMatch.LinkUnstartedVisibility;
+    public string LinkInLibraryText => LinkMatch.LinkInLibraryText;
+    public Visibility LinkInLibraryVisibility => LinkMatch.LinkInLibraryVisibility;
 
-        _keepLinkMatchOnClear = true;
-        try { ReviewArtworkId = null; }
-        finally { _keepLinkMatchOnClear = false; }
-        _autoFilledValue = null;
-        _lastOfferedClipboardText = null; // copying the same address again is a new request
-    }
+    private void ScheduleLinkMatch(string? input) => LinkMatch.Schedule(input);
 
-    private void ClearLinkMatch()
-    {
-        _linkCache = null;
-        LinkMatchText = string.Empty;
-        LinkMissingFiles = [];
-        LinkInLibraryFiles = [];
-        LinkUnstartedFolders = [];
-        LinkUnstartedText = string.Empty;
-        LinkMissingText = string.Empty;
-        LinkInLibraryText = string.Empty;
-    }
-
-    // Runs in the background while the user looks at the post; nothing waits for it,
-    // and a post with no readable links leaves the page exactly as it was.
-    private async Task RunLinkMatchAsync(string input, CancellationToken ct)
-    {
-        try
-        {
-            string postId;
-            IReadOnlyList<PostLinkInfo> links;
-            if (_linkCache is { } cached && cached.Input == input)
-                (postId, links) = (cached.PostId, cached.Links);
-            else
-            {
-                await Task.Delay(LinkMatchDebounce, ct);
-                var artworkId = _importService.ResolveReviewArtworkInput(input, ReviewArtworkProviderId);
-                if (artworkId is null) return;
-
-                var info = await _importService.FetchArtworkInfoAsync(artworkId, ct);
-                if (info is null)
-                {
-                    ShowLinkStatus("Import_LinkMatch_NoPost", artworkId.Id);
-                    TakeBackAutoFilledAddress(input);
-                    return;
-                }
-                postId = info.ArtworkId.Id;
-                links = await _postLinkLookup.InspectAsync(info.Description, ct);
-                if (ct.IsCancellationRequested) return;
-                if (links.Count == 0)
-                {
-                    ShowLinkStatus("Import_LinkMatch_NoLinks", postId);
-                    TakeBackAutoFilledAddress(input);
-                    return;
-                }
-                _linkCache = (input, postId, links);
-            }
-
-            // The list can hold thousands of cards: take the names here, on the UI thread,
-            // and do the comparing, which runs a pattern per name, somewhere else.
-            var cardNames = ReviewStates.Where(state => state.CanSelect).Select(state => state.Item.FileName).ToList();
-        // Single-file links first: a big folder would otherwise fill the few names shown.
-            var listed = links.OrderBy(link => link.IsFolder).SelectMany(link => link.Files).Select(file => new ListedFile(file.Name, file.Size, file.Url, file.Folder, file.FolderUrl)).ToList();
-            var match = await Task.Run(() => PostLinkMatcher.MatchFiles(listed, cardNames, libraryHas: null), ct);
-            if (ct.IsCancellationRequested) return;
-            if (match.ListedCount == 0)
-            {
-                ShowLinkStatus("Import_LinkMatch_NoLinks", postId);
-                TakeBackAutoFilledAddress(input);
-                return;
-            }
-
-            if (match.Matched.Count > 0)
-            {
-                var matched = new HashSet<string>(match.Matched, StringComparer.OrdinalIgnoreCase);
-                _reviewWorkspace.SetSelection(state => matched.Contains(state.Item.FileName));
-            }
-
-            ShowLinkMatch(postId, match);
-
-            // The library scan can take a while the first time, so the selection and the
-            // first answer above do not wait for it; the answer is refined once it is in.
-            var inLibrary = await TryGetLibraryLookupAsync(ct);
-            if (inLibrary is not null && !ct.IsCancellationRequested)
-            {
-                // Asks the disk about each candidate's size, so also off the UI thread.
-                var refined = await Task.Run(() => PostLinkMatcher.MatchFiles(listed, cardNames, inLibrary), ct);
-                if (ct.IsCancellationRequested) return;
-                if (refined.InLibrary.Count > 0) ShowLinkMatch(postId, refined);
-            }
-
-            // Last, because emptying the box cancels this run. Nothing was selected, so
-            // there is nothing for the user to apply.
-            if (match.Matched.Count == 0) TakeBackAutoFilledAddress(input);
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            _logger.LogError("Import.LinkMatch", ex);
-        }
-    }
-
-    private async Task<Func<string, long?, bool>?> TryGetLibraryLookupAsync(CancellationToken ct)
-    {
-        Func<string, long?, bool> library;
-        try { library = await _importService.GetLibraryLookupAsync(ct); }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
-        {
-            _logger.LogError("Import.LinkMatch.Library", ex);
-            return null;
-        }
-
-        // A zipmod the post links lives in the game, not in the library: it is not missing when
-        // it is installed, or when it was dropped in to be installed.
-        var pendingMods = _mods.Select(mod => LibraryNameIndex.KeyOf(mod.Candidate.FileName)).ToHashSet(StringComparer.Ordinal);
-        Func<string, bool> installedMods = _ => false;
-        try { installedMods = await _modInstallService.GetInstalledNameLookupAsync(ct); }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { _logger.LogError("Import.LinkMatch.Mods", ex); }
-
-        return (name, size) => library(name, size)
-            || (ZipmodManifestReader.HasModExtension(name)
-                && (pendingMods.Contains(LibraryNameIndex.KeyOf(name)) || installedMods(name)));
-    }
-
-    internal static string NamesWithMore(IReadOnlyList<string> names)
-        => string.Join(", ", names.Take(MissingNamesShown))
-           + (names.Count > MissingNamesShown
-               ? string.Format(GetLocalizedString("Import_LinkMatch_MissingMore"), names.Count - MissingNamesShown)
-               : string.Empty);
-
-    // Says why nothing was matched: silence would look like the feature is broken.
-    private void ShowLinkStatus(string resourceKey, string postId)
-    {
-        LinkMatchText = string.Format(GetLocalizedString(resourceKey), postId);
-        LinkMissingFiles = [];
-        LinkInLibraryFiles = [];
-        LinkUnstartedFolders = [];
-        LinkUnstartedText = string.Empty;
-        LinkMissingText = string.Empty;
-        LinkInLibraryText = string.Empty;
-    }
-
-    private void ShowLinkMatch(string artworkId, PostLinkMatch match)
-    {
-        var missing = match.Missing.Count;
-        var inLibrary = match.InLibrary.Count;
-        LinkMatchText = match.Matched.Count == 0
-            ? string.Format(GetLocalizedString("Import_LinkMatch_NoMatch"), artworkId, match.ListedCount)
-            : missing == 0 && inLibrary == 0 && match.Unlisted.Count == 0 && match.UnstartedFolders.Count == 0
-                ? string.Format(GetLocalizedString("Import_LinkMatch_Complete"), artworkId, match.ListedCount, match.Matched.Count)
-                : string.Format(GetLocalizedString("Import_LinkMatch_Summary"),
-                    artworkId, match.ListedCount, match.Matched.Count, missing, match.Unlisted.Count);
-
-        // The files first: the page rebuilds its links when the text changes and reads them then.
-        LinkMissingFiles = match.MissingFiles;
-        LinkInLibraryFiles = match.InLibraryFiles;
-        LinkUnstartedFolders = match.UnstartedFolders;
-        LinkUnstartedText = match.UnstartedFolders.Count == 0 ? string.Empty : GetLocalizedString("Import_LinkMatch_Unstarted");
-        LinkMissingText = missing == 0 ? string.Empty : string.Format(
-            GetLocalizedString("Import_LinkMatch_Missing"), NamesWithMore(match.Missing));
-        LinkInLibraryText = inLibrary == 0 ? string.Empty : string.Format(
-            GetLocalizedString("Import_LinkMatch_InLibrary"), NamesWithMore(match.InLibrary));
-    }
+    private void ClearLinkMatch() => LinkMatch.Clear();
 
     // ── Checking an author's posts against the cards in the list ───────────────
 
     /// <summary>Whether an author check can work: something lists an author's posts and something reads their links.</summary>
-    public bool CanCheckAuthors => _capabilities.All<IAuthorPostSource>().Count > 0 && _postLinkLookup.HasInspectors;
+    public bool CanCheckAuthors => _capabilities.All<IAuthorPostSource>().Count > 0 && LinkMatch.HasInspectors;
     public Visibility AuthorCheckVisibility => CanCheckAuthors ? Visibility.Visible : Visibility.Collapsed;
 
     public bool HasReviewCards => Items.Count > 0;
@@ -476,11 +259,11 @@ public partial class ImportViewModel : ObservableObject
         if (lister is null)
             return new AuthorCheckResult(AuthorCheckStatus.ListFailed, 0, 0, 0, 0, [], cards);
 
-        var libraryHas = await TryGetLibraryLookupAsync(ct);
+        var libraryHas = await LinkMatch.GetLibraryLookupAsync(ct);
         var checker = new AuthorPostChecker(
             lister.ListPostsAsync,
             (id, token) => _importService.FetchArtworkInfoAsync(id, token),
-            (description, token) => _postLinkLookup.InspectAsync(description, token));
+            (description, token) => LinkMatch.InspectPostLinksAsync(description, token));
         return await checker.CheckAsync(author, cards, libraryHas, progress, ct);
     }
 
@@ -548,46 +331,11 @@ public partial class ImportViewModel : ObservableObject
 
     // Enter right after a paste: let the match that is already running finish, so the
     // fetch applies to the cards it selected. Bounded, because the fetch must not stall.
-    private async Task WaitForLinkMatchAsync()
-    {
-        if (_linkMatchTask.IsCompleted) return;
-        try { await _linkMatchTask.WaitAsync(LinkMatchFetchWait); }
-        catch (TimeoutException) { }
-    }
-
-    // Remembered so a box the user has emptied is not refilled by the same clipboard text.
-    private string? _lastOfferedClipboardText;
-
-    // What the clipboard put in the box and nobody has touched since. Such text is ours to
-    // replace or take back; text the user typed or pasted is theirs and is left alone.
-    private string? _autoFilledValue;
+    private Task WaitForLinkMatchAsync() => LinkMatch.WaitForMatchAsync();
 
     // Fills the post-URL box from clipboard text. Fetching and applying stay with the user.
     // Returns true when the box took the text.
-    public bool TryFillArtworkFromClipboard(string? text)
-    {
-        var value = text?.Trim();
-        if (string.IsNullOrEmpty(value) || value == _lastOfferedClipboardText) return false;
-        // Only while nothing is selected (user request): the paste-and-search is
-        // a browsing act, and a match would rewrite a selection the user already
-        // made. With cards selected the box stays where it is and the copy is
-        // not offered again later, either — deliberately: only the next copy
-        // counts.
-        if (HasSelectedReviewItems) return false;
-        // A box holding an address the clipboard filled earlier does not block a
-        // newer one: the row that holds the box is always visible now, so a
-        // stale address could otherwise sit there and stop every later copy.
-        var boxIsOurs = _autoFilledValue is not null && ReviewArtworkId?.Trim() == _autoFilledValue;
-        if (!IsReviewWorkspaceEnabled || ReviewStates.Count == 0
-            || (!string.IsNullOrWhiteSpace(ReviewArtworkId) && !boxIsOurs)) return false;
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return false;
-        if (_importService.ResolveReviewArtworkInput(value, null) is null) return false;
-
-        _lastOfferedClipboardText = value;
-        ReviewArtworkId = value;
-        _autoFilledValue = value; // after the assignment: changing the box resets it
-        return true;
-    }
+    public bool TryFillArtworkFromClipboard(string? text) => LinkMatch.TryFillFromClipboard(text);
 
     [ObservableProperty]
     public partial int ReviewRatingOverrideIndex { get; set; }
@@ -673,9 +421,7 @@ public partial class ImportViewModel : ObservableObject
     // Zipmods dropped with the cards get their own section of the list. They are not part of
     // the library: their box means "install", and the import button installs the checked ones
     // into the gallery's folder under each game's mods folder.
-    private readonly ModInstallService _modInstallService;
-    private readonly List<ModReviewItem> _mods = [];
-    public IReadOnlyList<ModReviewItem> Mods => _mods;
+    public IReadOnlyList<ModReviewItem> Mods => ModsPane.Items;
 
     /// <summary>The outcome of the last import: cards, mods, links and what was skipped, in one place.</summary>
     [ObservableProperty] public partial bool ShowImportResult { get; set; }
@@ -689,7 +435,7 @@ public partial class ImportViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ConfirmImportCommand))]
     public partial bool IncludeUnidentified { get; set; } = true;
 
-    public int ModsToInstallCount => _mods.Count(mod => mod.Install && mod.CanInstall);
+    public int ModsToInstallCount => ModsPane.InstallableCount;
     public int CardsToImportCount => IncludeUnidentified ? ImportableCount : ImportableCount - UnidentifiedImportableCount;
     public string IncludeUnidentifiedText => string.Format(GetLocalizedString("Import_IncludeUnidentified"), UnidentifiedImportableCount);
     public Visibility IncludeUnidentifiedVisibility => UnidentifiedImportableCount > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -712,165 +458,24 @@ public partial class ImportViewModel : ObservableObject
         }
     }
 
-    private string? ArchiveNameOf(string path) => Intake.ArchiveNameOf(path);
-
-    private async Task StageModsAsync(IReadOnlyList<string> filePaths)
-    {
-        var paths = filePaths
-            .Where(ZipmodManifestReader.HasModExtension)
-            .Where(path => _mods.All(mod => !string.Equals(mod.SourcePath, path, StringComparison.OrdinalIgnoreCase)))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        if (paths.Count == 0) return;
-
-        IReadOnlyList<ModInstallCandidate> candidates;
-        try { candidates = await _modInstallService.ReadCandidatesAsync(paths, CancellationToken.None); }
-        catch (Exception ex)
-        {
-            _logger.LogError("Import.Mods.Read", ex);
-            return;
-        }
-
-        // A .zip without a manifest that got here is not a mod (packs were unpacked before).
-        var added = candidates.Where(candidate => candidate.Manifest is not null)
-            .Select(candidate => new ModReviewItem(candidate, ArchiveNameOf(candidate.SourcePath)))
-            .ToList();
-        if (added.Count == 0) return;
-        foreach (var mod in added)
-        {
-            mod.PropertyChanged += OnModPropertyChanged;
-            _mods.Add(mod);
-        }
-        PublishMods();
-        await PlanModsAsync();
-    }
-
-    /// <summary>Works out, for every mod in the list, what installing it would do. Reading the mods folders can take a moment.</summary>
-    private async Task PlanModsAsync()
-    {
-        if (_mods.Count == 0) return;
-        var mods = _mods.ToList();
-        try
-        {
-            var targets = await _modInstallService.GetTargetsAsync();
-            if (targets.Count == 0)
-            {
-                foreach (var mod in mods)
-                    mod.ApplyPlan([], GetLocalizedString("Import_Mods_Status_NoGame"), GetLocalizedString("Import_Mods_NoGameBody"));
-                NotifyReviewWorkspaceState();
-                return;
-            }
-
-            var steps = await _modInstallService.PlanAsync(mods.Select(mod => mod.Candidate).ToList(), targets, CancellationToken.None);
-            foreach (var mod in mods)
-            {
-                var own = steps.Where(step => ReferenceEquals(step.Candidate, mod.Candidate)).ToList();
-                mod.ApplyPlan(own, DescribeModSteps(own), DescribeModCopies(own));
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Import.Mods.Plan", ex);
-            foreach (var mod in mods.Where(mod => mod.IsChecking))
-                mod.ApplyPlan([], GetLocalizedString("Import_Mods_Status_CheckFailed"), ex.Message);
-        }
-        NotifyReviewWorkspaceState();
-    }
-
-    private static string GameName(ModGame? game) => game is { } g ? GetLocalizedString($"Import_Mods_Game_{g}") : string.Empty;
-
-    private static string ModActionText(ModInstallStep step) => step.Action switch
-    {
-        ModInstallAction.Install => GetLocalizedString("Import_Mods_Action_Install"),
-        ModInstallAction.Update => string.Format(GetLocalizedString("Import_Mods_Action_Update"), step.ExistingCopy?.Manifest.Version ?? "?"),
-        ModInstallAction.AlreadyInstalled => GetLocalizedString("Import_Mods_Action_AlreadyInstalled"),
-        ModInstallAction.NewerInstalled => string.Format(GetLocalizedString("Import_Mods_Action_NewerInstalled"), step.ExistingCopy?.Manifest.Version ?? "?"),
-        ModInstallAction.NotForThisGame => GetLocalizedString("Import_Mods_Action_NotForThisGame"),
-        ModInstallAction.SupersededInBatch => GetLocalizedString("Import_Mods_Action_Superseded"),
-        _ => GetLocalizedString("Import_Mods_Action_NotAMod"),
-    };
-
-    // "Koikatsu: new · Sunshine: already installed"
-    private static string DescribeModSteps(IReadOnlyList<ModInstallStep> steps)
-        => string.Join("  ·  ", steps.Select(step => step.Game is null
-            ? ModActionText(step)
-            : UiText.Format("Format_LabelValue", GameName(step.Game), ModActionText(step))));
-
-    private static string DescribeModCopies(IReadOnlyList<ModInstallStep> steps)
-        => string.Join("\n", steps.SelectMany(step => step.OlderCopies.Select(copy => string.Format(
-            GetLocalizedString(step.ToBackUp.Contains(copy) ? "Import_Mods_Detail_BackUp" : "Import_Mods_Detail_KeptOld"),
-            copy.Manifest.Version ?? "?", copy.Path))).Distinct());
-
-    private void OnModPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(ModReviewItem.Install) or nameof(ModReviewItem.CanInstall))
-        {
-            _reviewWorkspace.RefreshModSelection();
-            NotifyReviewWorkspaceState();
-        }
-    }
-
-    private void PublishMods()
-    {
-        _reviewWorkspace.SetMods(_mods);
-        UpdateCounts();
-        NotifyReviewWorkspaceState();
-    }
+    private Task StageModsAsync(IReadOnlyList<string> filePaths) => ModsPane.StageAsync(filePaths);
 
     internal void RemoveMod(ModReviewItem mod)
     {
-        if (!IsReviewWorkspaceEnabled || !_mods.Remove(mod)) return;
-        mod.PropertyChanged -= OnModPropertyChanged;
-        PublishMods();
+        if (!IsReviewWorkspaceEnabled) return;
+        ModsPane.Remove(mod);
     }
 
     /// <summary>The Mods header's box: install every installable mod, or none.</summary>
     internal void ToggleAllMods()
     {
         if (!IsReviewWorkspaceEnabled) return;
-        var installable = _mods.Where(mod => mod.CanInstall).ToList();
-        var install = !installable.All(mod => mod.Install);
-        foreach (var mod in installable) mod.Install = install;
+        ModsPane.ToggleAll();
     }
 
-    private void ClearMods()
-    {
-        foreach (var mod in _mods) mod.PropertyChanged -= OnModPropertyChanged;
-        _mods.Clear();
-        _reviewWorkspace.SetMods(_mods);
-    }
+    private void ClearMods() => ModsPane.Clear();
 
-    private async Task<(int Installed, List<string> Failures)> InstallCheckedModsAsync()
-    {
-        var chosen = _mods.Where(mod => mod.Install && mod.CanInstall).ToList();
-        var steps = chosen.SelectMany(mod => mod.StepsToRun).ToList();
-        if (steps.Count == 0) return (0, []);
-
-        IReadOnlyList<ModInstallOutcome> outcomes;
-        try { outcomes = await _modInstallService.InstallAsync(steps, CancellationToken.None); }
-        catch (Exception ex)
-        {
-            _logger.LogError("Import.Mods.Install", ex);
-            return (0, [ex.Message]);
-        }
-
-        // What the details pane calls missing is read from the mods folders: look again now they changed.
-        if (outcomes.Any(outcome => outcome.Succeeded))
-            App.Services.GetService<InstalledModService>()?.RescanAsync().Observe(_logger, "Mods.Rescan");
-
-        var failures = outcomes.Where(outcome => !outcome.Succeeded)
-            .Select(outcome => $"{outcome.Step.Candidate.FileName}: {outcome.Error}").ToList();
-        var failedSources = outcomes.Where(outcome => !outcome.Succeeded)
-            .Select(outcome => outcome.Step.Candidate.SourcePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Installed mods leave the list; a mod with any failed copy stays, so it can be tried again.
-        foreach (var mod in chosen.Where(mod => !failedSources.Contains(mod.SourcePath)))
-        {
-            mod.PropertyChanged -= OnModPropertyChanged;
-            _mods.Remove(mod);
-        }
-        PublishMods();
-        return (outcomes.Count(outcome => outcome.Succeeded), failures);
-    }
+    private Task<(int Installed, List<string> Failures)> InstallCheckedModsAsync() => ModsPane.InstallCheckedAsync();
 
 
     [ObservableProperty]
@@ -899,10 +504,7 @@ public partial class ImportViewModel : ObservableObject
         _capabilities = capabilities;
         _dispatcher = dispatcher;
         _logger = logger;
-        _modInstallService = new ModInstallService(settingsService.LoadConfigAsync, logger,
-            () => App.Services.GetService<InstalledModService>());
 
-        _postLinkLookup = new PostLinkLookup(capabilities.All<ILinkInspector>(), logger);
         _reviewWorkspace = new ImportReviewWorkspace(GetLocalizedString,
             action => _dispatcher.TryEnqueue(() => action()));
         ReviewedItemsView = new AdvancedCollectionView(_reviewWorkspace.VisibleItems, false);
@@ -924,6 +526,23 @@ public partial class ImportViewModel : ObservableObject
         Intake = new ImportIntakeViewModel(
             importService, dispatcher, logger, Board, _settingsLoaded,
             StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync);
+
+        ModsPane = new ImportModsViewModel(settingsService, logger, path => Intake.ArchiveNameOf(path));
+        ModsPane.ModsChanged += OnModsChanged;
+        ModsPane.SelectionChanged += OnModSelectionChanged;
+        ModsPane.StatusChanged += () => NotifyReviewWorkspaceState();
+
+        LinkMatch = new ImportLinkMatchViewModel(
+            importService,
+            new PostLinkLookup(capabilities.All<ILinkInspector>(), logger),
+            logger,
+            () => ReviewStates,
+            () => HasSelectedReviewItems,
+            () => IsReviewWorkspaceEnabled,
+            predicate => _reviewWorkspace.SetSelection(predicate),
+            () => ModsPane.Items,
+            ct => ModsPane.GetInstalledNameLookupAsync(ct));
+        LinkMatch.PropertyChanged += OnLinkMatchPropertyChanged;
 
         Board.Reset += OnBoardReset;
         Board.ItemsChanged += OnBoardItemsChanged;
@@ -957,6 +576,26 @@ public partial class ImportViewModel : ObservableObject
 
     private void UpdateSelectedUnknownCount() =>
         SelectedUnknownCount = Board.UnknownGroups.Count(g => g.IsSelected);
+
+    private void OnModsChanged()
+    {
+        _reviewWorkspace.SetMods(ModsPane.Items);
+        UpdateCounts();
+        NotifyReviewWorkspaceState();
+    }
+
+    private void OnModSelectionChanged()
+    {
+        _reviewWorkspace.RefreshModSelection();
+        NotifyReviewWorkspaceState();
+    }
+
+    private void OnLinkMatchPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(e.PropertyName);
+        if (e.PropertyName is nameof(ImportLinkMatchViewModel.IsArtworkLookupPending))
+            NotifyReviewWorkspaceState();
+    }
 
     private void EnsureAuthorsLoaded()
     {
@@ -2307,9 +1946,9 @@ public partial class ImportViewModel : ObservableObject
             if (applyAuthor) { ReviewAuthorProviderId = null; ReviewAuthorId = null; }
             if (applyArtwork)
             {
-                _keepLinkMatchOnClear = true;
+                LinkMatch.KeepMatchOnClear = true;
                 try { ReviewArtworkProviderId = null; ReviewArtworkId = null; }
-                finally { _keepLinkMatchOnClear = false; }
+                finally { LinkMatch.KeepMatchOnClear = false; }
             }
             if (applyRating) ReviewRatingOverrideIndex = 0;
             ReviewBatchStatusText = GetLocalizedString("Import_Review_BatchApplied");
@@ -2334,7 +1973,7 @@ public partial class ImportViewModel : ObservableObject
 
     private void UpdateCounts()
     {
-        HasItems = Items.Count > 0 || _mods.Count > 0;
+        HasItems = Items.Count > 0 || ModsPane.Items.Count > 0;
         var ready = Items.Where(i => i.Status is ImportItemStatus.ReadyToImport or ImportItemStatus.Completed).ToList();
         R18GCount = ready.Count(i => i.Rating == ContentRating.R18G);
         R18Count = ready.Count(i => i.Rating == ContentRating.R18);
