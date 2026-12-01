@@ -44,7 +44,7 @@ internal class CharacterAnnotationStore
 
         return Path.Combine(
             Path.GetFullPath(directory),
-            LibraryMetadataDirectory.Name,
+            AppFiles.LibraryMetadataFolder,
             DocumentFileName);
     }
 
@@ -127,7 +127,7 @@ internal class CharacterAnnotationStore
 
             var metadataDirectory = Path.GetDirectoryName(documentPath)!;
             Directory.CreateDirectory(metadataDirectory);
-            LibraryMetadataDirectory.MarkHiddenOnWindows(metadataDirectory);
+            FileVisibility.MarkHiddenOnWindows(metadataDirectory);
             await WriteDocumentAtomicallyAsync(documentPath, document, cancellationToken).ConfigureAwait(false);
 
             // The app is the only writer, so the cache can be updated in place

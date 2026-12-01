@@ -27,7 +27,7 @@ internal enum SidecarUnbindResult
 /// </summary>
 internal sealed class PostMetadataStore
 {
-    public const string MetadataDirectoryName = LibraryMetadataDirectory.Name;
+    public const string MetadataDirectoryName = AppFiles.LibraryMetadataFolder;
     public const string FetchedDataDirectoryName = AppFiles.PostSidecarFolder;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -238,7 +238,7 @@ internal sealed class PostMetadataStore
                 metadataDirectory,
                 FetchedDataDirectoryName);
             Directory.CreateDirectory(fetchedDataDirectory);
-            LibraryMetadataDirectory.MarkHiddenOnWindows(metadataDirectory);
+            FileVisibility.MarkHiddenOnWindows(metadataDirectory);
 
             await WriteDocumentAtomicallyAsync(path, document, cancellationToken).ConfigureAwait(false);
             return new SidecarWriteReceipt(

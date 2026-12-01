@@ -39,7 +39,7 @@ internal sealed class LocalSourceStore
 
         return Path.Combine(
             Path.GetFullPath(sourceDirectory),
-            LibraryMetadataDirectory.Name,
+            AppFiles.LibraryMetadataFolder,
             DocumentFileName);
     }
 
@@ -60,7 +60,7 @@ internal sealed class LocalSourceStore
 
         var path = Path.GetFullPath(Path.Combine(
             Path.GetFullPath(sourceDirectory),
-            LibraryMetadataDirectory.Name,
+            AppFiles.LibraryMetadataFolder,
             fileName));
 
         return File.Exists(path) ? path : null;
@@ -92,12 +92,12 @@ internal sealed class LocalSourceStore
 
         var metadataDirectory = Path.Combine(
             Path.GetFullPath(sourceDirectory),
-            LibraryMetadataDirectory.Name);
+            AppFiles.LibraryMetadataFolder);
         var fileName = AvatarBaseName + extension.ToLowerInvariant();
         var destination = Path.Combine(metadataDirectory, fileName);
 
         Directory.CreateDirectory(metadataDirectory);
-        LibraryMetadataDirectory.MarkHiddenOnWindows(metadataDirectory);
+        FileVisibility.MarkHiddenOnWindows(metadataDirectory);
 
         var temporaryPath = $"{destination}.{Guid.NewGuid():N}.tmp";
         try
@@ -133,7 +133,7 @@ internal sealed class LocalSourceStore
         => DeleteOtherAvatarFiles(
             Path.Combine(
                 Path.GetFullPath(sourceDirectory),
-                LibraryMetadataDirectory.Name),
+                AppFiles.LibraryMetadataFolder),
             keep: null);
 
     private static void DeleteOtherAvatarFiles(string metadataDirectory, string? keep)
@@ -182,7 +182,7 @@ internal sealed class LocalSourceStore
         {
             var metadataDirectory = Path.GetDirectoryName(path)!;
             Directory.CreateDirectory(metadataDirectory);
-            LibraryMetadataDirectory.MarkHiddenOnWindows(metadataDirectory);
+            FileVisibility.MarkHiddenOnWindows(metadataDirectory);
 
             await WriteDocumentAtomicallyAsync(path, document, cancellationToken).ConfigureAwait(false);
         }

@@ -1,9 +1,7 @@
-namespace KoikatsuSceneGallery.Services;
+namespace KoikatsuSceneGallery.Helpers;
 
-internal static class LibraryMetadataDirectory
+internal static class FileVisibility
 {
-    public const string Name = AppFiles.LibraryMetadataFolder;
-
     // Callers create the directory and retain responsibility for handling errors.
     public static void MarkHiddenOnWindows(string path)
     {

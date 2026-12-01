@@ -235,7 +235,7 @@ public class SettingsService
         /// folder when resolving import destinations. Can be multi-level (e.g. "整理\pixiv").
         /// Empty = place directly under the root (legacy behaviour).
         /// </summary>
-        public string ImportSubfolder { get; set; } = "Organized";
+        public string ImportSubfolder { get; set; } = AppFiles.DefaultImportSubfolder;
 
         /// <summary>
         /// Folder name the built-in local source provider claims below

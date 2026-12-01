@@ -152,8 +152,8 @@ internal sealed record LayoutMigrationResult(
 internal static class LibraryLayoutMigration
 {
     public const string JournalPrefix = "layout_migration_";
-    private const string FetchedData = PostMetadataStore.FetchedDataDirectoryName;
-    private const string Metadata = LibraryMetadataDirectory.Name;
+    private const string FetchedData = AppFiles.PostSidecarFolder;
+    private const string Metadata = AppFiles.LibraryMetadataFolder;
 
     private static readonly JsonSerializerOptions JournalJson = new()
     {
@@ -350,9 +350,9 @@ internal static class LibraryLayoutMigration
             && name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             return LayoutDocumentKind.Sidecar;
         if (!string.Equals(parent, Metadata, PathComparison.Comparison)) return null;
-        if (string.Equals(name, CharacterAnnotationStore.DocumentFileName, PathComparison.Comparison))
+        if (string.Equals(name, AppFiles.CharacterAnnotations, PathComparison.Comparison))
             return LayoutDocumentKind.Characters;
-        if (string.Equals(name, LocalSourceStore.DocumentFileName, PathComparison.Comparison))
+        if (string.Equals(name, AppFiles.LocalSource, PathComparison.Comparison))
             return LayoutDocumentKind.LocalSource;
         return null;
     }

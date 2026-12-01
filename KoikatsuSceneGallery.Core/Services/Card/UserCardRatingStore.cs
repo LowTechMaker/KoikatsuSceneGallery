@@ -49,7 +49,7 @@ internal sealed class UserCardRatingStore
     public event Action<string>? RatingChanged;
 
     public static string GetFilePath(string root)
-        => Path.Combine(Path.GetFullPath(root), LibraryMetadataDirectory.Name, FileName);
+        => Path.Combine(Path.GetFullPath(root), AppFiles.LibraryMetadataFolder, FileName);
 
     /// <summary>
     /// Reads the rating files of <paramref name="roots"/>, unless exactly those
@@ -270,7 +270,7 @@ internal sealed class UserCardRatingStore
 
             var metadataDirectory = Path.GetDirectoryName(path)!;
             Directory.CreateDirectory(metadataDirectory);
-            LibraryMetadataDirectory.MarkHiddenOnWindows(metadataDirectory);
+            FileVisibility.MarkHiddenOnWindows(metadataDirectory);
             await AtomicJsonFile.WriteAsync(path, new UserCardRatingDocument(CurrentSchemaVersion, entries),
                 JsonOptions, cancellationToken).ConfigureAwait(false);
             Interlocked.Increment(ref _writeCount);

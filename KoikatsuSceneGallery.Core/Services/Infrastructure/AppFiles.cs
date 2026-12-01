@@ -49,6 +49,8 @@ internal static class AppFiles
     public const string UserRatings = "user_ratings.json";
     public const string CharacterAnnotations = "characters.json";
     public const string LocalSource = "source.json";
+    /// <summary>The folder the importer fills by default, when the user has not chosen one.</summary>
+    public const string DefaultImportSubfolder = "Organized";
 
     // ------------------------------------------------------------ naming helpers
 
@@ -62,6 +64,6 @@ internal static class AppFiles
         RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, ScenePostsSnapshot, SceneMetadataCache,
         CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, CrashLog,
         PluginsLog, StartupTimingLog, UsageLog, ModInstallLog, LibraryMetadataFolder, PostSidecarFolder,
-        CardStates, UserRatings, CharacterAnnotations, LocalSource,
+        CardStates, UserRatings, CharacterAnnotations, LocalSource, DefaultImportSubfolder,
     ];
 }

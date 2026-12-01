@@ -178,7 +178,7 @@ public partial class SettingsViewModel : ObservableObject
     public partial bool ShowRestartHint { get; set; }
 
     [ObservableProperty]
-    public partial string ImportSubfolder { get; set; } = "Organized";
+    public partial string ImportSubfolder { get; set; } = AppFiles.DefaultImportSubfolder;
 
     [ObservableProperty]
     public partial string LocalFolderName { get; set; } = "Local";

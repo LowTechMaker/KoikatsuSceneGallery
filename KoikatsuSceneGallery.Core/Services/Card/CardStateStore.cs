@@ -110,7 +110,7 @@ internal sealed class CardStateStore
     public event Action<string>? StateChanged;
 
     public static string GetFilePath(string root)
-        => Path.Combine(Path.GetFullPath(root), LibraryMetadataDirectory.Name, FileName);
+        => Path.Combine(Path.GetFullPath(root), AppFiles.LibraryMetadataFolder, FileName);
 
     /// <summary>
     /// Makes sure the state files of <paramref name="roots"/> are loaded.
@@ -466,7 +466,7 @@ internal sealed class CardStateStore
 
             var metadataDirectory = Path.GetDirectoryName(path)!;
             Directory.CreateDirectory(metadataDirectory);
-            LibraryMetadataDirectory.MarkHiddenOnWindows(metadataDirectory);
+            FileVisibility.MarkHiddenOnWindows(metadataDirectory);
             await AtomicJsonFile.WriteAsync(path, new CardStateDocument(CurrentSchemaVersion, entries),
                 JsonOptions, cancellationToken).ConfigureAwait(false);
             Interlocked.Increment(ref _writeCount);
