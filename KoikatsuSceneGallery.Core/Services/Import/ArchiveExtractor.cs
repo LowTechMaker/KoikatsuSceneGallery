@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using KoikatsuSceneGallery.Helpers;
 
 namespace KoikatsuSceneGallery.Services;
 
@@ -70,7 +71,7 @@ public static class ArchiveExtractor
             var target = Path.GetFullPath(Path.Combine(directory, SafeRelativePath(entry.FullName)));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { budget.Skipped++; continue; }
 
-            target = Unique(target);
+            target = PathNaming.Unique(target);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             entry.ExtractToFile(target, overwrite: false);
             budget.Bytes += entry.Length;
@@ -104,19 +105,6 @@ public static class ArchiveExtractor
             .Where(part => part.Length > 0)
             .ToArray();
         return parts.Length == 0 ? "_" : Path.Combine(parts);
-    }
-
-    private static string Unique(string path)
-    {
-        if (!File.Exists(path)) return path;
-        var directory = Path.GetDirectoryName(path)!;
-        var stem = Path.GetFileNameWithoutExtension(path);
-        var extension = Path.GetExtension(path);
-        for (var n = 2; ; n++)
-        {
-            var candidate = Path.Combine(directory, $"{stem} ({n}){extension}");
-            if (!File.Exists(candidate)) return candidate;
-        }
     }
 
     private static void TryDelete(string path)

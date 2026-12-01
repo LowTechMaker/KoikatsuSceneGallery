@@ -243,14 +243,7 @@ internal sealed class UserCardRatingStore
     }
 
     /// <summary>The deepest loaded root holding <paramref name="fullPath"/>. Call under the gate.</summary>
-    private string? FindRoot(string fullPath)
-    {
-        var path = Path.GetFullPath(fullPath);
-        return _roots
-            .Where(root => path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar,
-                PathComparison.Comparison))
-            .MaxBy(root => root.Length);
-    }
+    private string? FindRoot(string fullPath) => LibraryRootResolver.FindDeepest(_roots, fullPath);
 
     private async Task WriteRootAsync(string root, CancellationToken cancellationToken)
     {

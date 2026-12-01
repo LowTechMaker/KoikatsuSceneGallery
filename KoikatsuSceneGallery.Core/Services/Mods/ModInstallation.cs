@@ -254,7 +254,7 @@ public static class ModInstaller
             {
                 var folder = Path.Combine(backupDirectory, step.Game?.ToString() ?? "Unknown");
                 Directory.CreateDirectory(folder);
-                var backup = Unique(Path.Combine(folder, Path.GetFileName(copy.Path)));
+                var backup = PathNaming.Unique(Path.Combine(folder, Path.GetFileName(copy.Path)));
                 File.Move(copy.Path, backup);
                 moved.Add((copy.Path, backup));
             }
@@ -270,19 +270,6 @@ public static class ModInstaller
                 try { File.Move(to, from); } catch (Exception restore) when (restore is IOException or UnauthorizedAccessException) { }
             }
             return new ModInstallOutcome(step, false, ex.Message, []);
-        }
-    }
-
-    private static string Unique(string path)
-    {
-        if (!File.Exists(path)) return path;
-        var directory = Path.GetDirectoryName(path)!;
-        var stem = Path.GetFileNameWithoutExtension(path);
-        var extension = Path.GetExtension(path);
-        for (var n = 2; ; n++)
-        {
-            var candidate = Path.Combine(directory, $"{stem} ({n}){extension}");
-            if (!File.Exists(candidate)) return candidate;
         }
     }
 
