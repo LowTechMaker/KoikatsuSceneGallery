@@ -16,7 +16,7 @@ public enum AuthorSortMode
     Name,
 }
 
-public partial class AuthorGroupViewModel(string key, string header, bool showHeader = true) : ObservableObject
+public partial class AuthorGroupViewModel(string key, string header, bool showHeader = true, IEnumerable<AuthorSummary>? authors = null) : ObservableObject
 {
     public string Key { get; } = key;
 
@@ -25,7 +25,9 @@ public partial class AuthorGroupViewModel(string key, string header, bool showHe
     [ObservableProperty]
     public partial bool ShowHeader { get; set; } = showHeader;
 
-    public ObservableCollection<AuthorSummary> Authors { get; } = [];
+    public ObservableCollection<AuthorSummary> Authors { get; } = authors is null
+        ? new ObservableCollection<AuthorSummary>()
+        : new ObservableCollection<AuthorSummary>(authors);
 
     public int AuthorCount => Authors.Count;
 
@@ -317,21 +319,12 @@ public partial class AuthorsViewModel : ObservableObject
             .GroupBy(s => GetGroupKey(s.Display.Name))
             .OrderBy(g => GetGroupOrder(g.Key))
             .ThenBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g =>
-            {
-                var group = new AuthorGroupViewModel(g.Key, GetGroupHeader(g.Key));
-                foreach (var author in g)
-                    group.Authors.Add(author);
-                return group;
-            })
+            .Select(g => new AuthorGroupViewModel(g.Key, GetGroupHeader(g.Key), authors: g))
             .ToList();
 
     private static AuthorGroupViewModel BuildUngroupedAuthors(IReadOnlyList<AuthorSummary> summaries)
     {
-        var group = new AuthorGroupViewModel("__all", string.Empty, showHeader: false);
-        foreach (var author in summaries)
-            group.Authors.Add(author);
-        return group;
+        return new AuthorGroupViewModel("__all", string.Empty, showHeader: false, authors: summaries);
     }
 
     private static string GetGroupKey(string name)

@@ -78,7 +78,13 @@ public partial class AuthorDetailViewModel : ObservableObject
     public ObservableCollection<CoordinateCard> Coordinates { get; } = [];
     public ObservableCollection<AuthorPost> Posts { get; } = [];
     public ObservableCollection<PostImageGroupViewModel> PostGroups { get; } = [];
-    public ObservableCollection<UnassignedAuthorImage> UnassignedImages { get; } = [];
+    public IReadOnlyList<UnassignedAuthorImage> UnassignedImages { get; private set; } = [];
+
+    private void SetUnassignedImages(IReadOnlyList<UnassignedAuthorImage> images)
+    {
+        UnassignedImages = images;
+        OnPropertyChanged(nameof(UnassignedImages));
+    }
     public ObservableCollection<SceneCard> ScenePreviews { get; } = [];
     public ObservableCollection<CharacterCard> CharacterPreviews { get; } = [];
     public ObservableCollection<CoordinateCard> CoordinatePreviews { get; } = [];
@@ -149,7 +155,7 @@ public partial class AuthorDetailViewModel : ObservableObject
         PostGroups.Clear();
         PostPreviews.Clear();
         PostCount = 0;
-        UnassignedImages.Clear();
+        SetUnassignedImages([]);
         UnassignedImageCount = 0;
 
         RefreshCards();
@@ -217,9 +223,7 @@ public partial class AuthorDetailViewModel : ObservableObject
             PostCount = Posts.Count;
             RefreshOverviewPreviews();
 
-            UnassignedImages.Clear();
-            foreach (var image in scanResult.UnassignedImages)
-                UnassignedImages.Add(image);
+            SetUnassignedImages(scanResult.UnassignedImages);
             UnassignedImageCount = UnassignedImages.Count;
         }
         catch (OperationCanceledException ex) { _logger.LogError("AuthorDetail.LoadPostsCanceled", ex, Author?.Key.Id); }

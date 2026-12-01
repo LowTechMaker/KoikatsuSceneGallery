@@ -466,7 +466,17 @@ internal sealed class HomeViewModel
         // Untouched when nothing changed: resetting the collection would drop
         // and reload every tile's thumbnail.
         if (shelf.Cards.SequenceEqual(wanted)) return;
-        shelf.Cards.Clear();
-        foreach (var card in wanted) shelf.Cards.Add(card);
+        // Reconcile in place rather than Clear+Add: a reset notifies every tile
+        // and makes the whole row rebuild even when most cards stay the same.
+        var shared = Math.Min(wanted.Length, shelf.Cards.Count);
+        for (var index = 0; index < shared; index++)
+        {
+            if (!ReferenceEquals(shelf.Cards[index], wanted[index]))
+                shelf.Cards[index] = wanted[index];
+        }
+        for (var index = shelf.Cards.Count - 1; index >= wanted.Length; index--)
+            shelf.Cards.RemoveAt(index);
+        for (var index = shelf.Cards.Count; index < wanted.Length; index++)
+            shelf.Cards.Add(wanted[index]);
     }
 }
