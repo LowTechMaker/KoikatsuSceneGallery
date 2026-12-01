@@ -42,6 +42,7 @@
     <Compile Include="..\ViewModels\ImportConflict.cs" Link="ViewModels\ImportConflict.cs" />
     <Compile Include="..\ViewModels\Import\ImportAuthorPickerModel.cs" Link="ViewModels\Import\ImportAuthorPickerModel.cs" />
     <Compile Include="..\ViewModels\Import\ImportConflictDialogContent.cs" Link="ViewModels\Import\ImportConflictDialogContent.cs" />
+    <Compile Include="..\ViewModels\Import\ImportBoard.cs" Link="ViewModels\Import\ImportBoard.cs" />
     <Compile Include="..\ViewModels\ModReviewItem.cs" Link="ViewModels\ModReviewItem.cs" />
     <Compile Include="..\Services\Thumbnails\ThumbnailPriorityScheduler.cs" Link="Services\ThumbnailPriorityScheduler.cs" />
   </ItemGroup>

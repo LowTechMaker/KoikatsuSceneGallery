@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -9,9 +9,9 @@ using CommunityToolkit.WinUI.Collections;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
+using KoikatsuSceneGallery.Services.Plugins;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.Windows.ApplicationModel.Resources;
 using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.ViewModels;
@@ -25,29 +25,30 @@ public partial class ImportViewModel : ObservableObject
     /// </summary>
     internal Func<IReadOnlyList<string>, IEnumerable<ImportItem>, Task>? FileCommittedRatings { get; set; }
 
-    private static readonly ResourceLoader ResLoader = new();
-
     private readonly ImportService _importService;
     private readonly ImportArtworkAssignment _artworkAssignment;
     private readonly ImportReviewEditService _reviewEditService;
     private readonly ImportExecutionCoordinator _executionCoordinator;
-    private readonly PluginService _pluginService;
+    private readonly CapabilityRegistry _capabilities;
     private readonly DispatcherQueue _dispatcher;
-    private readonly ImportAnalysisTracker _analysisTracker = new();
+
+    internal ImportBoard Board { get; }
+    internal ImportIntakeViewModel Intake { get; }
+    public IAsyncRelayCommand AddFilesCommand => Intake.AddFilesCommand;
 
     // Flat collection used by ImportService (source of truth for all items)
-    public ObservableCollection<ImportItem> Items { get; } = [];
+    public ObservableCollection<ImportItem> Items => Board.Items;
 
     // Tree collections for the matched tab
-    public ObservableCollection<ImportItem> AnalyzingItems { get; } = [];
-    public ObservableCollection<ImportRatingGroup> MatchedGroups { get; } = [];
+    public ObservableCollection<ImportItem> AnalyzingItems => Board.AnalyzingItems;
+    public ObservableCollection<ImportRatingGroup> MatchedGroups => Board.MatchedGroups;
 
     // Items whose artwork ID was parsed but API fetch returned null (deleted/private),
     // grouped by artwork ID so multi-page posts stay together.
-    public ObservableCollection<ImportArtworkGroup> FetchFailedGroups { get; } = [];
+    public ObservableCollection<ImportArtworkGroup> FetchFailedGroups => Board.FetchFailedGroups;
 
     // Grouped collection for the unknown tab (filename didn't match any provider pattern)
-    public ObservableCollection<ImportUnknownGroup> UnknownGroups { get; } = [];
+    public ObservableCollection<ImportUnknownGroup> UnknownGroups => Board.UnknownGroups;
 
     // Flattened, UI-only projection of all workspace items. This deliberately does
     // not replace the legacy groups used by the manual-assignment workflows.
@@ -61,19 +62,11 @@ public partial class ImportViewModel : ObservableObject
     public ObservableCollection<SelectableAuthor> LibraryAuthors { get; } = [];
     private bool _authorsLoaded;
 
-    private readonly CollectionItemObserver<ImportItem> _itemsObserver;
-    private readonly CollectionItemObserver<ImportArtworkGroup> _fetchFailedObserver;
-    private readonly List<ImportItem> _pendingUnknownItems = [];
-    private readonly CollectionItemObserver<ImportUnknownGroup> _unknownObserver;
     private readonly ImportManualAssignmentHistory _manualHistory = new();
-    private int _unknownGroupCounter;
     private readonly ImportReviewWorkspace _reviewWorkspace;
     private bool _suspendItemCollectionRefresh;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanConfirmImport))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshLibraryIndexCommand), nameof(ConfirmImportCommand))]
-    public partial bool IsAnalyzing { get; set; }
+    public bool IsAnalyzing => Intake.IsAnalyzing;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanConfirmImport))]
@@ -454,7 +447,7 @@ public partial class ImportViewModel : ObservableObject
     // ── Checking an author's posts against the cards in the list ───────────────
 
     /// <summary>Whether an author check can work: something lists an author's posts and something reads their links.</summary>
-    public bool CanCheckAuthors => _pluginService.AuthorPostListers.Count > 0 && _postLinkLookup.HasInspectors;
+    public bool CanCheckAuthors => _capabilities.All<IAuthorPostSource>().Count > 0 && _postLinkLookup.HasInspectors;
     public Visibility AuthorCheckVisibility => CanCheckAuthors ? Visibility.Visible : Visibility.Collapsed;
 
     public bool HasReviewCards => Items.Count > 0;
@@ -467,7 +460,7 @@ public partial class ImportViewModel : ObservableObject
     {
         var value = text?.Trim();
         if (string.IsNullOrEmpty(value)) return null;
-        foreach (var lister in _pluginService.AuthorPostListers)
+        foreach (var lister in _capabilities.All<IAuthorPostSource>())
         {
             try { if (lister.TryParseAuthorUrl(value) is { } key) return key; }
             catch (Exception ex) { _logger.LogError("Import.AuthorUrl", ex); }
@@ -479,8 +472,7 @@ public partial class ImportViewModel : ObservableObject
         AuthorKey author, IProgress<AuthorCheckProgress> progress, CancellationToken ct)
     {
         var cards = ReviewCardNames; // taken before the first await, while still on the UI thread
-        var lister = _pluginService.AuthorPostListers.FirstOrDefault(candidate =>
-            candidate.ProviderId.Equals(author.ProviderId, StringComparison.OrdinalIgnoreCase));
+        var lister = _capabilities.ForProvider<IAuthorPostSource>(author.ProviderId);
         if (lister is null)
             return new AuthorCheckResult(AuthorCheckStatus.ListFailed, 0, 0, 0, 0, [], cards);
 
@@ -625,27 +617,11 @@ public partial class ImportViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(UnknownEmptyVisibility), nameof(UnknownLoadingVisibility))]
     public partial bool HasUnknownItems { get; set; }
 
-    public int AnalysisPendingCount => AnalyzingItems.Count;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AnalysisProgressPercent))]
-    [NotifyPropertyChangedFor(nameof(AnalysisStatusText))]
-    public partial int AnalysisTotalCount { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AnalysisProgressPercent))]
-    [NotifyPropertyChangedFor(nameof(AnalysisStatusText))]
-    public partial int AnalysisCompletedCount { get; set; }
-
-    public int AnalysisProgressPercent =>
-        AnalysisTotalCount <= 0
-            ? 0
-            : (int)Math.Round((double)AnalysisCompletedCount / AnalysisTotalCount * 100);
-
-    public string AnalysisStatusText =>
-        AnalysisTotalCount <= 0
-            ? string.Empty
-            : $"{AnalysisCompletedCount}/{AnalysisTotalCount} ({AnalysisProgressPercent}%)";
+    public int AnalysisPendingCount => Board.AnalyzingItems.Count;
+    public int AnalysisTotalCount => Intake.AnalysisTotalCount;
+    public int AnalysisCompletedCount => Intake.AnalysisCompletedCount;
+    public int AnalysisProgressPercent => Intake.AnalysisProgressPercent;
+    public string AnalysisStatusText => Intake.AnalysisStatusText;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedUnknownItems))]
@@ -701,11 +677,6 @@ public partial class ImportViewModel : ObservableObject
     private readonly List<ModReviewItem> _mods = [];
     public IReadOnlyList<ModReviewItem> Mods => _mods;
 
-    // Cards and mods unpacked from an archive, by staged path: the archive they came from.
-    private readonly Dictionary<string, string> _archiveOrigins = new(StringComparer.OrdinalIgnoreCase);
-
-    private static string StagingRoot => Path.Combine(AppPaths.LocalFolder, AppFiles.ImportStagingFolder);
-
     /// <summary>The outcome of the last import: cards, mods, links and what was skipped, in one place.</summary>
     [ObservableProperty] public partial bool ShowImportResult { get; set; }
     [ObservableProperty] public partial string ImportResultTitle { get; set; } = string.Empty;
@@ -741,49 +712,7 @@ public partial class ImportViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Unpacks the archives among <paramref name="filePaths"/> that are not mods, and returns
-    /// the list with each such archive replaced by what came out of it.
-    /// </summary>
-    private async Task<IReadOnlyList<string>> ExpandArchivesAsync(IReadOnlyList<string> filePaths)
-    {
-        var archives = filePaths.Where(ArchiveExtractor.IsCandidateArchive).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (archives.Count == 0) return filePaths;
-
-        var expanded = await Task.Run(() =>
-        {
-            var result = new List<string>();
-            foreach (var archive in archives)
-            {
-                if (ZipmodManifestReader.TryRead(archive) is not null) { result.Add(archive); continue; } // a mod, not a pack
-                var staging = Path.Combine(StagingRoot, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}"[..24],
-                    PathSanitizer.SanitizeFolderName(Path.GetFileNameWithoutExtension(archive)));
-                try
-                {
-                    var extraction = ArchiveExtractor.Extract(archive, staging);
-                    foreach (var file in extraction.Files)
-                    {
-                        lock (_archiveOrigins) _archiveOrigins[file.Path] = file.ArchivePath;
-                        result.Add(file.Path);
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-                {
-                    _logger.LogError("Import.ExtractArchive", ex, archive);
-                }
-            }
-            return result;
-        });
-
-        var archiveSet = archives.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return filePaths.Where(path => !archiveSet.Contains(path)).Concat(expanded).ToList();
-    }
-
-    private string? ArchiveNameOf(string path)
-    {
-        lock (_archiveOrigins)
-            return _archiveOrigins.TryGetValue(path, out var archive) ? Path.GetFileName(archive) : null;
-    }
+    private string? ArchiveNameOf(string path) => Intake.ArchiveNameOf(path);
 
     private async Task StageModsAsync(IReadOnlyList<string> filePaths)
     {
@@ -943,12 +872,6 @@ public partial class ImportViewModel : ObservableObject
         return (outcomes.Count(outcome => outcome.Succeeded), failures);
     }
 
-    /// <summary>Nothing is pending when the app starts, so what an earlier run unpacked can go.</summary>
-    private static void DeleteStaging()
-    {
-        try { if (Directory.Exists(StagingRoot)) Directory.Delete(StagingRoot, recursive: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UndoManualAssignmentCommand))]
@@ -965,7 +888,7 @@ public partial class ImportViewModel : ObservableObject
     private readonly IAppLogger _logger;
     private Task _settingsLoaded;
 
-    internal ImportViewModel(ImportService importService, ImportExecutionCoordinator executionCoordinator, SettingsService settingsService, PluginService pluginService, DispatcherQueue dispatcher, IAppLogger logger)
+    internal ImportViewModel(ImportService importService, ImportExecutionCoordinator executionCoordinator, SettingsService settingsService, CapabilityRegistry capabilities, DispatcherQueue dispatcher, IAppLogger logger)
     {
         _importService = importService;
         _artworkAssignment = new ImportArtworkAssignment(importService.FetchArtworkInfoAsync);
@@ -973,67 +896,116 @@ public partial class ImportViewModel : ObservableObject
             importService.FetchArtworkInfoAsync, (id, provider) => ResolveAuthor(id, provider).Name);
         _executionCoordinator = executionCoordinator;
         _settingsService = settingsService;
-        _pluginService = pluginService;
+        _capabilities = capabilities;
         _dispatcher = dispatcher;
         _logger = logger;
         _modInstallService = new ModInstallService(settingsService.LoadConfigAsync, logger,
             () => App.Services.GetService<InstalledModService>());
-        _ = Task.Run(DeleteStaging);
 
-        _postLinkLookup = new PostLinkLookup(pluginService.PostLinkInspectors, logger);
+        _postLinkLookup = new PostLinkLookup(capabilities.All<ILinkInspector>(), logger);
         _reviewWorkspace = new ImportReviewWorkspace(GetLocalizedString,
             action => _dispatcher.TryEnqueue(() => action()));
         ReviewedItemsView = new AdvancedCollectionView(_reviewWorkspace.VisibleItems, false);
         _reviewWorkspace.Changed += OnReviewWorkspaceChanged;
         _reviewWorkspace.RowsChanged += OnReviewRowsChanged;
-        foreach (var id in _pluginService.AuthorProviders.Select(p => p.ProviderId).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var id in capabilities.All<IAuthorSource>().Select(p => p.ProviderId).Distinct(StringComparer.OrdinalIgnoreCase))
             ReviewAuthorProviderIds.Add(id);
-        foreach (var id in _pluginService.ImportProviders.Select(p => p.ProviderId).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var id in capabilities.All<IArtworkSource>().Select(p => p.ProviderId).Distinct(StringComparer.OrdinalIgnoreCase))
             ReviewArtworkProviderIds.Add(id);
 
         _settingsLoaded = LoadSettingsAsync();
 
-        _itemsObserver = new(Items, OnItemPropertyChanged, e => OnItemsCollectionChanged(Items, e));
-        AnalyzingItems.CollectionChanged += OnAnalyzingItemsCollectionChanged;
-        _fetchFailedObserver = new(FetchFailedGroups, OnFetchFailedGroupPropertyChanged, OnFetchFailedGroupsChanged);
-        _unknownObserver = new(UnknownGroups, OnUnknownGroupPropertyChanged, OnUnknownGroupsChanged);
+        Board = new ImportBoard(
+            () => UseVisualSimilarity,
+            items => CardGroupingService.GroupByVisualSimilarity(items),
+            _manualHistory.RememberBaseline,
+            AddBatchAuthorIfLoaded,
+            EnsureAuthorsLoaded);
+        Intake = new ImportIntakeViewModel(
+            importService, dispatcher, logger, Board, _settingsLoaded,
+            StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync);
+
+        Board.Reset += OnBoardReset;
+        Board.ItemsChanged += OnBoardItemsChanged;
+        Board.ItemChanged += OnBoardItemChanged;
+        Board.AnalyzingChanged += OnBoardAnalyzingChanged;
+        Board.FetchFailedChanged += OnBoardFetchFailedChanged;
+        Board.UnknownChanged += OnBoardUnknownChanged;
+        Intake.PropertyChanged += OnIntakePropertyChanged;
     }
 
-    private void OnAnalyzingItemsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnBoardAnalyzingChanged()
     {
-        HasAnalyzingItems = AnalyzingItems.Count > 0;
+        HasAnalyzingItems = Board.AnalyzingItems.Count > 0;
         OnPropertyChanged(nameof(AnalysisPendingCount));
     }
 
-    private void OnFetchFailedGroupsChanged()
+    private void OnBoardFetchFailedChanged()
     {
-        HasFetchFailedItems = FetchFailedGroups.Count > 0;
+        HasFetchFailedItems = Board.FetchFailedGroups.Count > 0;
         UpdateSelectedFetchFailedCount();
     }
 
-    private void OnFetchFailedGroupPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(ImportArtworkGroup.IsSelected))
-            UpdateSelectedFetchFailedCount();
-    }
-
     private void UpdateSelectedFetchFailedCount() =>
-        SelectedFetchFailedCount = FetchFailedGroups.Count(g => g.IsSelected);
+        SelectedFetchFailedCount = Board.FetchFailedGroups.Count(g => g.IsSelected);
 
-    private void OnUnknownGroupsChanged()
+    private void OnBoardUnknownChanged()
     {
-        HasUnknownItems = UnknownGroups.Count > 0;
+        HasUnknownItems = Board.UnknownGroups.Count > 0;
         UpdateSelectedUnknownCount();
     }
 
-    private void OnUnknownGroupPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void UpdateSelectedUnknownCount() =>
+        SelectedUnknownCount = Board.UnknownGroups.Count(g => g.IsSelected);
+
+    private void EnsureAuthorsLoaded()
     {
-        if (e.PropertyName == nameof(ImportUnknownGroup.IsSelected))
-            UpdateSelectedUnknownCount();
+        if (_authorsLoaded) return;
+        _authorsLoaded = true;
+        LoadAvailableAuthorsAsync().Observe(_logger, "Import.LoadAvailableAuthors");
     }
 
-    private void UpdateSelectedUnknownCount() =>
-        SelectedUnknownCount = UnknownGroups.Count(g => g.IsSelected);
+    private void OnIntakePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ImportIntakeViewModel.IsAnalyzing):
+                OnPropertyChanged(nameof(IsAnalyzing));
+                OnPropertyChanged(nameof(IsIdle));
+                OnPropertyChanged(nameof(CanConfirmImport));
+                OnPropertyChanged(nameof(AnalysisLoadingVisibility));
+                OnPropertyChanged(nameof(UnknownEmptyVisibility));
+                OnPropertyChanged(nameof(UnknownLoadingVisibility));
+                RefreshLibraryIndexCommand.NotifyCanExecuteChanged();
+                ConfirmImportCommand.NotifyCanExecuteChanged();
+                OnIntakeIsAnalyzingChanged();
+                break;
+            case nameof(ImportIntakeViewModel.AnalysisTotalCount):
+            case nameof(ImportIntakeViewModel.AnalysisCompletedCount):
+                OnPropertyChanged(nameof(AnalysisTotalCount));
+                OnPropertyChanged(nameof(AnalysisCompletedCount));
+                OnPropertyChanged(nameof(AnalysisProgressPercent));
+                OnPropertyChanged(nameof(AnalysisStatusText));
+                break;
+        }
+    }
+
+    private void OnIntakeIsAnalyzingChanged()
+    {
+        if (Intake.IsAnalyzing)
+        {
+            // New cards are coming: a result kept from the previous post no longer describes the list.
+            if (string.IsNullOrWhiteSpace(ReviewArtworkId)) ClearLinkMatch();
+            NotifyReviewWorkspaceState();
+            return;
+        }
+
+        ReconcileReviewStates();
+        // After the reconcile: a match started earlier would see the list without the new cards.
+        // A URL is waiting, so match the cards that just arrived.
+        if (!string.IsNullOrWhiteSpace(ReviewArtworkId))
+            ScheduleLinkMatch(ReviewArtworkId);
+    }
 
     [RelayCommand]
     private void ToggleAllUnknownSelection()
@@ -1075,57 +1047,32 @@ public partial class ImportViewModel : ObservableObject
         UpdateCounts();
     }
 
-    private void OnItemsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnBoardReset()
     {
-        if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null)
-        {
-            foreach (ImportItem item in e.NewItems)
-            {
-                PlaceNewItem(item);
-            }
-        }
-        else if (e.Action == NotifyCollectionChangedAction.Reset)
-        {
-            AnalyzingItems.Clear();
-            FetchFailedGroups.Clear();
-            UnknownGroups.Clear();
-            MatchedGroups.Clear();
-            BatchAuthors.Clear();
-            LibraryAuthors.Clear();
-            _pendingUnknownItems.Clear();
-            _unknownGroupCounter = 0;
-            SelectedUnknownCount = 0;
-            SelectedFetchFailedCount = 0;
-            BatchManualAuthorId = null;
-            BatchManualArtworkId = null;
-            BatchFetchFailedAuthorId = null;
-            BatchManualAuthorProviderId = null;
-            BatchFetchFailedAuthorProviderId = null;
-            _manualHistory.Clear();
-            _analysisTracker.ResetProgress();
-            AnalysisTotalCount = 0;
-            AnalysisCompletedCount = 0;
-            CanUndoManualAssignment = false;
-            _authorsLoaded = false;
-            ClearReviewStates();
-        }
+        BatchAuthors.Clear();
+        LibraryAuthors.Clear();
+        SelectedUnknownCount = 0;
+        SelectedFetchFailedCount = 0;
+        BatchManualAuthorId = null;
+        BatchManualArtworkId = null;
+        BatchFetchFailedAuthorId = null;
+        BatchManualAuthorProviderId = null;
+        BatchFetchFailedAuthorProviderId = null;
+        _manualHistory.Clear();
+        Intake.ResetProgress();
+        CanUndoManualAssignment = false;
+        _authorsLoaded = false;
+        ClearReviewStates();
+    }
+
+    private void OnBoardItemsChanged()
+    {
         if (_suspendItemCollectionRefresh) return;
         // Adding files raises this once per file. The analysis state has to be right at once
         // (it decides whether the loading indicator shows); the counts and the review list are
         // refreshed once per dispatcher turn, not once per file.
         UpdateAnalysisProgress();
         QueueItemRefresh();
-    }
-
-    private void PlaceNewItem(ImportItem item)
-    {
-        if (item.ArtworkId is null)
-        {
-            _manualHistory.RememberBaseline(item);
-            _pendingUnknownItems.Add(item);
-            return;
-        }
-        AnalyzingItems.Add(item);
     }
 
     // Every property an import step sets on a card lands here. A step touches hundreds of
@@ -1149,9 +1096,8 @@ public partial class ImportViewModel : ObservableObject
         ReconcileReviewStatesIfVisible();
     }
 
-    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnBoardItemChanged(ImportItem item, PropertyChangedEventArgs e)
     {
-        if (sender is not ImportItem item) return;
         if (e.PropertyName == nameof(ImportItem.Rating))
         {
             QueueItemRefresh();
@@ -1174,77 +1120,21 @@ public partial class ImportViewModel : ObservableObject
         // destination pass can therefore have observed this item while it was
         // still Analyzing and skipped it.  Coalesce one final pass after Ready
         // transitions so every accepted card receives a destination.
-        if (AnalyzingItems.Contains(item))
+        if (Board.AnalyzingItems.Contains(item))
         {
             if (item.AuthorId is not null)
-                PlaceItemInTree(item);
+                Board.PlaceItemInTree(item);
             else
-                MoveFetchFailed(item);
+                Board.MoveFetchFailed(item);
         }
 
         DebouncedReResolveAsync().Observe(_logger, "Import.ReadyStateResolve");
         QueueItemRefresh();
     }
 
-    private void PlaceItemInTree(ImportItem item)
-    {
-        AnalyzingItems.Remove(item);
+    private void PlaceItemInTree(ImportItem item) => Board.PlaceItemInTree(item);
 
-        // Find or create the rating group (G < R18 < R18G order)
-        var ratingGroup = MatchedGroups.FirstOrDefault(g => g.Rating == item.Rating);
-        if (ratingGroup is null)
-        {
-            ratingGroup = new ImportRatingGroup(item.Rating);
-            var insertAt = MatchedGroups.Count(g => (int)g.Rating < (int)item.Rating);
-            MatchedGroups.Insert(insertAt, ratingGroup);
-        }
-
-        // Find or create the author group
-        var providerId = item.ArtworkId?.ProviderId ?? item.AuthorProviderId;
-        var authorGroup = ratingGroup.Authors.FirstOrDefault(a =>
-            a.AuthorId == item.AuthorId
-            && string.Equals(a.ProviderId, providerId, StringComparison.OrdinalIgnoreCase));
-        if (authorGroup is null)
-        {
-            authorGroup = new ImportAuthorGroup(item.AuthorName!, item.AuthorId!, providerId);
-            ratingGroup.Authors.Add(authorGroup);
-            AddBatchAuthorIfLoaded(authorGroup.AuthorName, authorGroup.AuthorId, authorGroup.ProviderId);
-        }
-
-        // Find or create the artwork group
-        var artworkId = item.ArtworkId?.Id ?? item.FileName;
-        var artworkGroup = authorGroup.Artworks.FirstOrDefault(a => a.ArtworkId == artworkId);
-        if (artworkGroup is null)
-        {
-            artworkGroup = new ImportArtworkGroup(item.Title, artworkId);
-            authorGroup.Artworks.Add(artworkGroup);
-        }
-
-        artworkGroup.Files.Add(item);
-    }
-
-    private void MoveFetchFailed(ImportItem item)
-    {
-        AnalyzingItems.Remove(item);
-        _manualHistory.RememberBaseline(item);
-
-        var artworkId = item.ArtworkId!.Id;
-        var group = FetchFailedGroups.FirstOrDefault(g => g.ArtworkId == artworkId);
-        if (group is null)
-        {
-            group = new ImportArtworkGroup(null, artworkId);
-            var insertAt = FetchFailedGroups.Count(g =>
-                string.Compare(g.ArtworkId, artworkId, StringComparison.Ordinal) < 0);
-            FetchFailedGroups.Insert(insertAt, group);
-        }
-        group.Files.Add(item);
-
-        if (!_authorsLoaded)
-        {
-            _authorsLoaded = true;
-            LoadAvailableAuthorsAsync().Observe(_logger, "Import.LoadAvailableAuthors");
-        }
-    }
+    private void MoveFetchFailed(ImportItem item) => Board.MoveFetchFailed(item);
 
     private async Task LoadAvailableAuthorsAsync()
     {
@@ -1325,13 +1215,13 @@ public partial class ImportViewModel : ObservableObject
         if (files.All(f => LocalSourceIdentity.IsLocal(f.AuthorProviderId)))
             return null;
 
-        var apiKey = GetReverseImageSearchApiKey();
-        if (string.IsNullOrWhiteSpace(apiKey))
-            throw new InvalidOperationException("SauceNao API key is not set.");
+        // The key is the plugin's own setting now; the host only needs to
+        // know whether the service can run at all.
+        if (_importService.ReverseImageSearch is not { IsConfigured: true })
+            throw new InvalidOperationException("The reverse image search service is not configured.");
 
         var result = await _importService.SearchReverseImageAsync(
             files[0].SourceFilePath,
-            apiKey,
             ct);
 
         return result is null
@@ -1358,14 +1248,6 @@ public partial class ImportViewModel : ObservableObject
                 AuthorName = authorInfo.Name,
                 AuthorId = authorInfo.Key.Id,
             };
-    }
-
-    private string? GetReverseImageSearchApiKey()
-    {
-        if (_pluginService.ReverseImageSearchProvider is not IPluginSettingsProvider settingsProvider)
-            return null;
-
-        return settingsProvider.GetSettingValue("sauceNaoApiKey")?.Trim();
     }
 
     public async Task ApplySauceNaoResultToFetchFailedGroupAsync(
@@ -1429,45 +1311,9 @@ public partial class ImportViewModel : ObservableObject
         BatchAuthors.Add(new SelectableAuthor(authorName, authorId, providerId));
     }
 
-    private void MoveToUnknown(ImportItem item)
-    {
-        _manualHistory.RememberBaseline(item);
-        var groupId = $"Group {++_unknownGroupCounter}";
-        var group = new ImportUnknownGroup(groupId, [item]);
-        UnknownGroups.Add(group);
+    private void MoveToUnknown(ImportItem item) => Board.MoveToUnknown(item);
 
-        if (!_authorsLoaded)
-        {
-            _authorsLoaded = true;
-            LoadAvailableAuthorsAsync().Observe(_logger, "Import.ReloadAvailableAuthors");
-        }
-    }
-
-    private void FlushPendingUnknowns()
-    {
-        if (_pendingUnknownItems.Count == 0) return;
-
-        var items = _pendingUnknownItems.ToList();
-        _pendingUnknownItems.Clear();
-
-        // Include existing unknown items so new items can merge into existing groups
-        var allUnknownItems = new List<ImportItem>();
-        foreach (var existing in UnknownGroups)
-            foreach (var file in existing.Files)
-                allUnknownItems.Add(file);
-        allUnknownItems.AddRange(items);
-
-        // Remove old groups and rebuild from the combined set
-        UnknownGroups.Clear();
-
-        AddUnknownGroups(GroupUnknownItems(allUnknownItems));
-
-        if (!_authorsLoaded && UnknownGroups.Count > 0)
-        {
-            _authorsLoaded = true;
-            LoadAvailableAuthorsAsync().Observe(_logger, "Import.ReloadAvailableAuthors");
-        }
-    }
+    private void FlushPendingUnknowns() => Board.FlushPendingUnknowns();
 
     [RelayCommand]
     private async Task AssignAuthorToUnknownGroupAsync(ImportUnknownGroup group)
@@ -1589,73 +1435,41 @@ public partial class ImportViewModel : ObservableObject
         UpdateCounts();
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task AddFilesAsync(IReadOnlyList<string> filePaths)
-    {
-        if (filePaths.Count == 0) return;
-
-        filePaths = await ExpandArchivesAsync(filePaths);
-        await StageModsAsync(filePaths);
-
-        var newPaths = filePaths
-            .Where(p => Path.GetExtension(p).Equals(".png", StringComparison.OrdinalIgnoreCase))
-            .Where(p => Items.All(existing => !string.Equals(existing.SourceFilePath, p, StringComparison.OrdinalIgnoreCase)))
-            .Where(p => !_analysisTracker.ContainsPath(p))
-            .ToList();
-
-        if (newPaths.Count == 0) return;
-
-        var batch = _analysisTracker.Begin(newPaths);
-        UpdateAnalysisProgress();
-        var rejected = 0;
-
-        try
-        {
-            await _settingsLoaded;
-
-            rejected = await _importService.AnalyzeAsync(newPaths, Items, _dispatcher, batch.Token);
-            batch.AddRejectedCount(rejected);
-            UpdateAnalysisProgress();
-
-            // Compute fingerprints for subfolder decisions and optional unknown visual grouping.
-            var newPathSet = new HashSet<string>(newPaths, StringComparer.OrdinalIgnoreCase);
-            var newItems = Items.Where(i => newPathSet.Contains(i.SourceFilePath)).ToList();
-            lock (_archiveOrigins)
-                foreach (var item in newItems)
-                    if (_archiveOrigins.TryGetValue(item.SourceFilePath, out var archive)) item.ArchivePath = archive;
-            await _importService.ComputeFingerprintsAsync(newItems, batch.Token);
-
-            // Flush buffered unknowns into groups (fingerprints already computed above)
-            FlushPendingUnknowns();
-
-            // Re-resolve destinations after publishing unknown groups. Destination
-            // resolution can involve library I/O; it must not delay or suppress the
-            // cards that already need manual identification.
-            await ReResolveDestinationsAsync(batch.Token);
-
-            // Only an id read from the file name counts: the user has not
-            // touched these cards yet, so nothing about them came from a guess.
-            foreach (var item in newItems.Where(static item => item.ArtworkId is not null))
-                _autoImportCandidates.Add(item);
-
-            if (rejected > 0)
-                ShowRejectedFiles(rejected);
-        }
-        catch (OperationCanceledException ex) { _logger.LogError("Import.AnalysisCanceled", ex); }
-        finally
-        {
-            batch.Dispose();
-            UpdateAnalysisProgress();
-            UpdateCounts();
-        }
-
-        await AutoImportIdentifiedAsync();
-    }
 
     // Cards from finished batches whose file name gave an artwork id. Checked
     // once nothing else runs, then cleared; whatever does not qualify stays
     // in the review workspace like any other card.
     private readonly HashSet<ImportItem> _autoImportCandidates = [];
+
+    /// <summary>
+    /// Everything a finished analysis batch sets off: publish the unknown groups, resolve
+    /// destinations, remember the cards the auto-import may take, and report rejected files.
+    /// </summary>
+    private async Task OnBatchAnalyzedAsync(IReadOnlyList<ImportItem> newItems, int rejected, CancellationToken ct)
+    {
+        // Flush buffered unknowns into groups (fingerprints already computed above)
+        Board.FlushPendingUnknowns();
+
+        // Re-resolve destinations after publishing unknown groups. Destination
+        // resolution can involve library I/O; it must not delay or suppress the
+        // cards that already need manual identification.
+        await ReResolveDestinationsAsync(ct);
+
+        // Only an id read from the file name counts: the user has not
+        // touched these cards yet, so nothing about them came from a guess.
+        foreach (var item in newItems.Where(static item => item.ArtworkId is not null))
+            _autoImportCandidates.Add(item);
+
+        if (rejected > 0)
+            ShowRejectedFiles(rejected);
+    }
+
+    /// <summary>Runs once the batch has finished and stopped counting as analysis.</summary>
+    private async Task AfterBatchAsync()
+    {
+        UpdateCounts();
+        await AutoImportIdentifiedAsync();
+    }
 
     /// <summary>
     /// Imports the candidates whose post was found, without waiting for the
@@ -2131,19 +1945,7 @@ public partial class ImportViewModel : ObservableObject
         }
     }
 
-    private static string GetLocalizedString(string key)
-    {
-        try
-        {
-            var value = ResLoader.GetString(key.Replace('.', '/'));
-            return string.IsNullOrEmpty(value) ? key : value;
-        }
-        catch (COMException ex) when (ex.HResult == unchecked((int)0x80073B17))
-        {
-            // A missing UI string must never abort an import collection update.
-            return key;
-        }
-    }
+    private static string GetLocalizedString(string key) => UiText.Get(key);
 
     [RelayCommand]
     private async Task AssignAuthorAsync(ImportArtworkGroup group)
@@ -2247,15 +2049,15 @@ public partial class ImportViewModel : ObservableObject
     [RelayCommand]
     private void Clear()
     {
-        _analysisTracker.CancelAll();
+        Intake.CancelAll();
         _importService.CancelPendingResolution();
         _executionCoordinator.Cancel();
         _manualHistory.Clear();
         CanUndoManualAssignment = false;
         Items.Clear();
         ClearMods();
-        lock (_archiveOrigins) _archiveOrigins.Clear();
-        _ = Task.Run(DeleteStaging);
+        Intake.ClearArchiveOrigins();
+        Intake.DeleteStagingInBackground();
         ShowImportResult = false;
         HasItems = false;
         UpdateCounts();
@@ -2297,29 +2099,11 @@ public partial class ImportViewModel : ObservableObject
             DebouncedReResolveAsync().Observe(_logger, "Import.DebouncedResolve");
     }
 
-    private List<List<ImportItem>> GroupUnknownItems(IReadOnlyList<ImportItem> items) =>
-        UseVisualSimilarity
-            ? CardGroupingService.GroupByVisualSimilarity(items)
-            : items.Select(item => new List<ImportItem> { item }).ToList();
+    private List<List<ImportItem>> GroupUnknownItems(IReadOnlyList<ImportItem> items) => Board.GroupUnknownItems(items);
 
-    private void AddUnknownGroups(IEnumerable<List<ImportItem>> groups)
-    {
-        foreach (var groupItems in groups)
-        {
-            var groupId = $"Group {++_unknownGroupCounter}";
-            var group = new ImportUnknownGroup(groupId, groupItems);
-            UnknownGroups.Add(group);
-        }
-    }
+    private void AddUnknownGroups(IEnumerable<List<ImportItem>> groups) => Board.AddUnknownGroups(groups);
 
-    private void RegroupUnknowns()
-    {
-        if (UnknownGroups.Count == 0) return;
-
-        var allUnknownItems = UnknownGroups.SelectMany(group => group.Files).ToList();
-        UnknownGroups.Clear();
-        AddUnknownGroups(GroupUnknownItems(allUnknownItems));
-    }
+    private void RegroupUnknowns() => Board.RegroupUnknowns();
 
     private async Task DebouncedReResolveAsync()
     {
@@ -2355,38 +2139,7 @@ public partial class ImportViewModel : ObservableObject
         ReconcileReviewStatesIfVisible();
     }
 
-    private void UpdateAnalysisProgress()
-    {
-        var progress = _analysisTracker.GetProgress(Items
-            .Where(item => item.Status != ImportItemStatus.Analyzing)
-            .Select(item => item.SourceFilePath));
-        AnalysisTotalCount = progress.TotalCount;
-        AnalysisCompletedCount = progress.CompletedCount;
-        IsAnalyzing = progress.IsAnalyzing;
-    }
-
-    partial void OnIsAnalyzingChanged(bool value)
-    {
-        if (value)
-        {
-            // New cards are coming: a result kept from the previous post no longer describes the list.
-            if (string.IsNullOrWhiteSpace(ReviewArtworkId)) ClearLinkMatch();
-        }
-
-        OnPropertyChanged(nameof(AnalysisLoadingVisibility));
-        OnPropertyChanged(nameof(UnknownEmptyVisibility));
-        OnPropertyChanged(nameof(UnknownLoadingVisibility));
-        if (!value)
-        {
-            ReconcileReviewStates();
-            // After the reconcile: a match started earlier would see the list without the new cards.
-            // A URL is waiting, so match the cards that just arrived.
-            if (!string.IsNullOrWhiteSpace(ReviewArtworkId))
-                ScheduleLinkMatch(ReviewArtworkId);
-        }
-        else
-            NotifyReviewWorkspaceState();
-    }
+    private void UpdateAnalysisProgress() => Intake.UpdateAnalysisProgress();
 
     [RelayCommand]
     private void SetReviewFilter(string filter) => _reviewWorkspace.SetFilter(filter);
@@ -2600,55 +2353,5 @@ public partial class ImportViewModel : ObservableObject
         CanUndoManualAssignment = true;
     }
 
-    private void RemoveItemFromManualContainers(ImportItem item)
-    {
-        AnalyzingItems.Remove(item);
-        _pendingUnknownItems.Remove(item);
-        RemoveItemFromUnknownGroups(item);
-        RemoveItemFromFetchFailed(item);
-        RemoveItemFromTree(item);
-    }
-
-    private void RemoveItemFromUnknownGroups(ImportItem item)
-    {
-        foreach (var group in UnknownGroups.ToList())
-        {
-            if (!group.Files.Remove(item)) continue;
-            if (group.Files.Count == 0)
-                UnknownGroups.Remove(group);
-            return;
-        }
-    }
-
-    private void RemoveItemFromFetchFailed(ImportItem item)
-    {
-        foreach (var group in FetchFailedGroups.ToList())
-        {
-            if (!group.Files.Remove(item)) continue;
-            if (group.Files.Count == 0)
-                FetchFailedGroups.Remove(group);
-            return;
-        }
-    }
-
-    private void RemoveItemFromTree(ImportItem item)
-    {
-        foreach (var ratingGroup in MatchedGroups.ToList())
-        {
-            foreach (var authorGroup in ratingGroup.Authors.ToList())
-            {
-                foreach (var artworkGroup in authorGroup.Artworks.ToList())
-                {
-                    if (!artworkGroup.Files.Remove(item)) continue;
-                    if (artworkGroup.Files.Count == 0)
-                        authorGroup.Artworks.Remove(artworkGroup);
-                    if (authorGroup.Artworks.Count == 0)
-                        ratingGroup.Authors.Remove(authorGroup);
-                    if (ratingGroup.Authors.Count == 0)
-                        MatchedGroups.Remove(ratingGroup);
-                    return;
-                }
-            }
-        }
-    }
+    private void RemoveItemFromManualContainers(ImportItem item) => Board.RemoveItemFromManualContainers(item);
 }
