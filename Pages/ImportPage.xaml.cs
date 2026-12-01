@@ -446,8 +446,8 @@ public sealed partial class ImportPage : Page
 
     private void SelectAllBox_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.SelectAllReview(ViewModel.IsAllReviewSelected != true);
-        SelectAllBox.IsChecked = ViewModel.IsAllReviewSelected;
+        ViewModel.SelectAllReview(ViewModel.Review.IsAllReviewSelected != true);
+        SelectAllBox.IsChecked = ViewModel.Review.IsAllReviewSelected;
     }
 
     private void ClearSelection_Click(object sender, RoutedEventArgs e) => ViewModel.SelectAllReview(false);
@@ -461,7 +461,7 @@ public sealed partial class ImportPage : Page
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.SelectionRating", async () =>
         {
             if (sender is not FrameworkElement { Tag: string tag } || !int.TryParse(tag, out var index)) return;
-            ViewModel.ReviewRatingOverrideIndex = index;
+            ViewModel.Review.ReviewRatingOverrideIndex = index;
             await ViewModel.ApplyReviewRatingCommand.ExecuteAsync(null);
         });
 
@@ -622,7 +622,7 @@ public sealed partial class ImportPage : Page
     private void SearchSelected_Click(object sender, RoutedEventArgs e)
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.SearchSelected", async () =>
         {
-            var selected = ViewModel.SelectedVisibleReviewItems;
+            var selected = ViewModel.Review.SelectedVisibleReviewItems;
             if (selected.Count == 0 || !ViewModel.IsReviewWorkspaceEnabled) return;
             ReviewEditFlyout.Hide();
             var context = UiText.Format("Import_ReverseSelectionContext", selected[0].FileName, selected.Count);
@@ -645,7 +645,7 @@ public sealed partial class ImportPage : Page
             };
             if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
             ViewModel.IsResolvingReview = true;
-            ViewModel.ReviewBatchStatusText = UiText.Get("Import_Review_Working");
+            ViewModel.Review.ReviewBatchStatusText = UiText.Get("Import_Review_Working");
             try
             {
                 var result = await ViewModel.SearchSauceNaoForFilesAsync(selected, CancellationToken.None);
@@ -654,17 +654,17 @@ public sealed partial class ImportPage : Page
                 if (await ShowSauceNaoResultDialog(result, context) is { } rating)
                 {
                     await ViewModel.ApplySearchResultToSelectionAsync(selected, result, rating);
-                    ViewModel.ReviewBatchStatusText = UiText.Get("Import_Review_BatchApplied");
+                    ViewModel.Review.ReviewBatchStatusText = UiText.Get("Import_Review_BatchApplied");
                 }
-                else ViewModel.ReviewBatchStatusText = string.Empty;
+                else ViewModel.Review.ReviewBatchStatusText = string.Empty;
             }
             catch (InvalidOperationException)
             { await ShowMessageDialog(UiText.Get("Import_SauceNaoApiKeyMissingTitle"), UiText.Get("Import_SauceNaoApiKeyMissingMessage")); }
             finally
             {
                 ViewModel.IsResolvingReview = false;
-                if (ViewModel.ReviewBatchStatusText == UiText.Get("Import_Review_Working"))
-                    ViewModel.ReviewBatchStatusText = string.Empty;
+                if (ViewModel.Review.ReviewBatchStatusText == UiText.Get("Import_Review_Working"))
+                    ViewModel.Review.ReviewBatchStatusText = string.Empty;
             }
         });
 
@@ -791,8 +791,8 @@ public sealed partial class ImportPage : Page
         if (_pickReviewAuthor)
         {
             _pickReviewAuthor = false;
-            ViewModel.ReviewAuthorId = author.Id;
-            ViewModel.ReviewAuthorProviderId = author.ProviderId;
+            ViewModel.Review.ReviewAuthorId = author.Id;
+            ViewModel.Review.ReviewAuthorProviderId = author.ProviderId;
             await ViewModel.ApplyReviewAuthorCommand.ExecuteAsync(null);
         }
         else if (_pickTarget is not null)

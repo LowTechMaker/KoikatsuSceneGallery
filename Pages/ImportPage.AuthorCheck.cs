@@ -28,8 +28,8 @@ public sealed partial class ImportPage
     {
         var url = text?.Trim();
         if (string.IsNullOrEmpty(url) || _authorCheckOpen || url == _lastOfferedAuthorUrl) return false;
-        if (!ViewModel.CanCheckAuthors || !ViewModel.IsReviewWorkspaceEnabled
-            || !ViewModel.HasReviewCards || ViewModel.TryParseAuthorUrl(url) is null)
+        if (!ViewModel.AuthorCheck.CanCheckAuthors || !ViewModel.IsReviewWorkspaceEnabled
+            || !ViewModel.AuthorCheck.HasReviewCards || ViewModel.AuthorCheck.TryParseAuthorUrl(url) is null)
             return false;
 
         _lastOfferedAuthorUrl = url;
@@ -50,7 +50,7 @@ public sealed partial class ImportPage
                 if (content.Contains(StandardDataFormats.Text))
                 {
                     var text = (await content.GetTextAsync()).Trim();
-                    if (ViewModel.TryParseAuthorUrl(text) is not null) prefill = text;
+                    if (ViewModel.AuthorCheck.TryParseAuthorUrl(text) is not null) prefill = text;
                 }
             }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
@@ -121,9 +121,9 @@ public sealed partial class ImportPage
             async Task StartAsync()
             {
                 if (running) return;
-                var author = ViewModel.TryParseAuthorUrl(urlBox.Text);
+                var author = ViewModel.AuthorCheck.TryParseAuthorUrl(urlBox.Text);
                 if (author is null) { status.Text = UiText.Get("Import_AuthorCheck_NotAuthor"); return; }
-                if (!ViewModel.HasReviewCards) { status.Text = UiText.Get("Import_AuthorCheck_NoCards"); return; }
+                if (!ViewModel.AuthorCheck.HasReviewCards) { status.Text = UiText.Get("Import_AuthorCheck_NoCards"); return; }
 
                 running = true;
                 startButton.IsEnabled = false;
@@ -146,7 +146,7 @@ public sealed partial class ImportPage
 
                 try
                 {
-                    var result = await ViewModel.CheckAuthorPostsAsync(author, progress, cts.Token);
+                    var result = await ViewModel.AuthorCheck.CheckAuthorPostsAsync(author, progress, cts.Token);
                     progressBar.Visibility = Visibility.Collapsed;
                     ShowAuthorCheckSummary(result, status, results, secondary);
                     lastResult = result;
@@ -181,7 +181,7 @@ public sealed partial class ImportPage
                     status.Text = UiText.Get("Import_AuthorCheck_Applying");
                     try
                     {
-                        var (cards, posts) = await ViewModel.ApplyAuthorCheckAsync(lastResult.Entries);
+                        var (cards, posts) = await ViewModel.AuthorCheck.ApplyAuthorCheckAsync(lastResult.Entries);
                         status.Text = UiText.Format("Import_AuthorCheck_Applied", cards, posts);
                         applyButton.Visibility = Visibility.Collapsed;
                     }

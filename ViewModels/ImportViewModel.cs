@@ -47,10 +47,6 @@ public partial class ImportViewModel : ObservableObject
 
     // Flattened, UI-only projection of all workspace items. This deliberately does
     // not replace the legacy groups used by the manual-assignment workflows.
-    public ObservableCollection<ImportItemReviewState> ReviewStates => Review.ReviewStates;
-    public AdvancedCollectionView ReviewedItemsView => Review.ReviewedItemsView;
-    public ObservableCollection<string> ReviewAuthorProviderIds => Review.ReviewAuthorProviderIds;
-    public ObservableCollection<string> ReviewArtworkProviderIds => Review.ReviewArtworkProviderIds;
 
     internal ImportReviewViewModel Review { get; }
     internal ImportExecutionViewModel Execution { get; }
@@ -103,53 +99,27 @@ public partial class ImportViewModel : ObservableObject
         ImportReviewPolicy.CanExecute(item.Status, item.DestinationPath)
         && !ImportReviewPolicy.IsIdentified(item.Status, !string.IsNullOrWhiteSpace(item.AuthorId)));
     public Visibility AnalysisLoadingVisibility => IsAnalyzing ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility FlatReviewWorkspaceVisibility => Review.FlatReviewWorkspaceVisibility;
-    public Visibility EmptyReviewWorkspaceVisibility => !IsAnalyzing && ReviewStates.Count == 0
-        ? Visibility.Visible
-        : Visibility.Collapsed;
-    public Visibility FilteredReviewEmptyVisibility => !IsAnalyzing && ReviewStates.Count > 0 && Review.ReviewedItemsView.Count == 0
-        ? Visibility.Visible
-        : Visibility.Collapsed;
     public Visibility UnknownEmptyVisibility => !IsAnalyzing && !HasUnknownItems
         ? Visibility.Visible
         : Visibility.Collapsed;
     public Visibility UnknownLoadingVisibility => IsAnalyzing && !HasUnknownItems
         ? Visibility.Visible
         : Visibility.Collapsed;
-    public int ReviewFilterIndex { get => Review.ReviewFilterIndex; set => Review.ReviewFilterIndex = value; }
-    public ObservableCollection<ImportReviewRow> ReviewRows => Review.ReviewRows;
-    public IReadOnlyList<ImportItem> SelectedVisibleReviewItems => Review.SelectedVisibleReviewItems;
 
-    public string ReviewSummaryText => Review.ReviewSummaryText;
-    public string ReviewSelectionText => Review.ReviewSelectionText;
+    public Visibility EmptyReviewWorkspaceVisibility => !IsAnalyzing && Review.ReviewStates.Count == 0
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+    public Visibility FilteredReviewEmptyVisibility => !IsAnalyzing && Review.ReviewStates.Count > 0 && Review.ReviewedItemsView.Count == 0
+        ? Visibility.Visible
+        : Visibility.Collapsed;
     public string ImportActionText => LinkMatch.IsArtworkLookupPending
         ? GetLocalizedString("Import_Action_LookupPending")
         : string.Format(GetLocalizedString("Import_ActionCount"), ImportableCount);
     public string ImportCompactActionText => LinkMatch.IsArtworkLookupPending
         ? GetLocalizedString("Import_Action_LookupPendingCompact")
         : string.Format(GetLocalizedString("Import_ActionCountCompact"), ImportableCount);
-    public Visibility ReviewSelectionEditorVisibility => Review.ReviewSelectionEditorVisibility;
-    public Visibility ReviewSelectionPromptVisibility => Review.ReviewSelectionPromptVisibility;
-    public string ReviewEmptyTitle => Review.ReviewEmptyTitle;
-    public string ReviewEmptyDescription => Review.ReviewEmptyDescription;
 
-    public int SelectedReviewCount => Review.SelectedReviewCount;
-    public bool HasSelectedReviewItems => Review.HasSelectedReviewItems;
-    public string SelectedReviewCountText => Review.SelectedReviewCountText;
-    public bool? IsAllReviewSelected { get => Review.IsAllReviewSelected; set => Review.IsAllReviewSelected = value; }
-    public string SelectedReviewFilter { get => Review.SelectedReviewFilter; set => Review.SelectedReviewFilter = value; }
 
-    public string? ReviewAuthorProviderId
-    {
-        get => Review.ReviewAuthorProviderId;
-        set => Review.ReviewAuthorProviderId = value;
-    }
-
-    public string? ReviewAuthorId
-    {
-        get => Review.ReviewAuthorId;
-        set => Review.ReviewAuthorId = value;
-    }
 
     internal static int MissingNamesShown => ImportLinkMatchViewModel.MissingNamesShown;
     internal static string NamesWithMore(IReadOnlyList<string> names) => ImportLinkMatchViewModel.NamesWithMore(names);
@@ -162,18 +132,9 @@ public partial class ImportViewModel : ObservableObject
     private void ClearLinkMatch() => LinkMatch.Clear();
     internal ImportAuthorCheckViewModel AuthorCheck { get; }
 
-    public bool CanCheckAuthors => AuthorCheck.CanCheckAuthors;
-    public Visibility AuthorCheckVisibility => AuthorCheck.AuthorCheckVisibility;
-    public bool HasReviewCards => AuthorCheck.HasReviewCards;
 
-    public AuthorKey? TryParseAuthorUrl(string? text) => AuthorCheck.TryParseAuthorUrl(text);
 
-    internal Task<AuthorCheckResult> CheckAuthorPostsAsync(
-        AuthorKey author, IProgress<AuthorCheckProgress> progress, CancellationToken ct) =>
-        AuthorCheck.CheckAuthorPostsAsync(author, progress, ct);
 
-    internal Task<(int Cards, int Posts)> ApplyAuthorCheckAsync(IReadOnlyList<AuthorPostCheckEntry> entries) =>
-        AuthorCheck.ApplyAuthorCheckAsync(entries);
 
     // Enter right after a paste: let the match that is already running finish, so the
     // fetch applies to the cards it selected. Bounded, because the fetch must not stall.
@@ -182,21 +143,8 @@ public partial class ImportViewModel : ObservableObject
     // Fills the post-URL box from clipboard text. Fetching and applying stay with the user.
     // Returns true when the box took the text.
 
-    public int ReviewRatingOverrideIndex
-    {
-        get => Review.ReviewRatingOverrideIndex;
-        set => Review.ReviewRatingOverrideIndex = value;
-    }
 
-    public string ReviewBatchStatusText
-    {
-        get => Review.ReviewBatchStatusText;
-        set => Review.ReviewBatchStatusText = value;
-    }
 
-    public Visibility ReviewBatchStatusVisibility => Review.ReviewBatchStatusVisibility;
-    public Visibility ClearReviewRatingFilterVisibility => Review.ClearReviewRatingFilterVisibility;
-    public string ReviewFilterEmptyText => Review.ReviewFilterEmptyText;
 
 
     [ObservableProperty]
@@ -270,7 +218,6 @@ public partial class ImportViewModel : ObservableObject
     [ObservableProperty] public partial int CoordCount { get; set; }
     [ObservableProperty] public partial int CompletedCount { get; set; }
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ReviewEmptyTitle), nameof(ReviewEmptyDescription))]
     public partial int ReadyWithoutDestinationCount { get; set; }
 
     [ObservableProperty] public partial bool ShowRejectedWarning { get; set; }
@@ -396,8 +343,8 @@ public partial class ImportViewModel : ObservableObject
             importService,
             new PostLinkLookup(capabilities.All<ILinkInspector>(), logger),
             logger,
-            () => ReviewStates,
-            () => HasSelectedReviewItems,
+            () => Review.ReviewStates,
+            () => Review.HasSelectedReviewItems,
             () => IsReviewWorkspaceEnabled,
             predicate => Review.Workspace.SetSelection(predicate),
             () => ModsPane.Items,
@@ -938,7 +885,7 @@ public partial class ImportViewModel : ObservableObject
     private void RemoveReviewSelection()
     {
         if (!IsIdle) return;
-        var selected = ReviewedItemsView.OfType<ImportItemReviewState>()
+        var selected = Review.ReviewedItemsView.OfType<ImportItemReviewState>()
             .Where(s => s.IsSelected && s.CanSelect).Select(s => s.Item).ToArray();
         RemoveItemsFromWorkspace(selected);
     }
@@ -1001,27 +948,27 @@ public partial class ImportViewModel : ObservableObject
     private async Task ApplyReviewChangesAsync(bool applyArtwork, bool applyAuthor, bool applyRating)
     {
         if (!IsReviewWorkspaceEnabled) return;
-        var selected = SelectedVisibleReviewItems;
+        var selected = Review.SelectedVisibleReviewItems;
         if (selected.Count == 0) return;
 
         var request = new ImportReviewEditRequest(applyArtwork, applyAuthor, applyRating,
-            LinkMatch.ReviewArtworkId, LinkMatch.ReviewArtworkProviderId, ReviewAuthorId, ReviewAuthorProviderId,
-            ReviewRatingOverrideIndex);
+            LinkMatch.ReviewArtworkId, LinkMatch.ReviewArtworkProviderId, Review.ReviewAuthorId, Review.ReviewAuthorProviderId,
+            Review.ReviewRatingOverrideIndex);
         var validation = ImportReviewEditService.Validate(request);
         if (validation != ImportReviewEditStatus.Ready)
         {
-            ReviewBatchStatusText = ReviewEditStatusText(validation);
+            Review.ReviewBatchStatusText = ReviewEditStatusText(validation);
             return;
         }
 
         IsResolvingReview = true;
-        ReviewBatchStatusText = GetLocalizedString("Import_Review_Working");
+        Review.ReviewBatchStatusText = GetLocalizedString("Import_Review_Working");
         try
         {
             var result = await _reviewEditService.PrepareAsync(request, CancellationToken.None);
             if (result.Status != ImportReviewEditStatus.Ready)
             {
-                ReviewBatchStatusText = ReviewEditStatusText(result.Status);
+                Review.ReviewBatchStatusText = ReviewEditStatusText(result.Status);
                 return;
             }
 
@@ -1040,21 +987,21 @@ public partial class ImportViewModel : ObservableObject
             await ReResolveDestinationsAsync();
             UpdateCounts();
             Review.Workspace.SetSelection(_ => false); // one recount, not one per selected card
-            if (applyAuthor) { ReviewAuthorProviderId = null; ReviewAuthorId = null; }
+            if (applyAuthor) { Review.ReviewAuthorProviderId = null; Review.ReviewAuthorId = null; }
             if (applyArtwork)
             {
                 LinkMatch.KeepMatchOnClear = true;
                 try { LinkMatch.ReviewArtworkProviderId = null; LinkMatch.ReviewArtworkId = null; }
                 finally { LinkMatch.KeepMatchOnClear = false; }
             }
-            if (applyRating) ReviewRatingOverrideIndex = 0;
-            ReviewBatchStatusText = GetLocalizedString("Import_Review_BatchApplied");
+            if (applyRating) Review.ReviewRatingOverrideIndex = 0;
+            Review.ReviewBatchStatusText = GetLocalizedString("Import_Review_BatchApplied");
             ReconcileReviewStatesIfVisible();
         }
         catch (Exception ex)
         {
             _logger.LogError("Import.ReviewEdit", ex);
-            ReviewBatchStatusText = GetLocalizedString("Import_Review_ActionFailed");
+            Review.ReviewBatchStatusText = GetLocalizedString("Import_Review_ActionFailed");
         }
         finally { IsResolvingReview = false; }
     }
