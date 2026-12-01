@@ -23,23 +23,23 @@
   <ItemGroup>
     <ProjectReference Include="..\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
     <ProjectReference Include="..\PluginSdk\SceneGallery.PluginSdk.csproj" />
-    <Compile Include="..\Helpers\Glyphs.cs" Link="Helpers\Glyphs.cs" />
+    <Compile Include="..\Helpers\Shell\Glyphs.cs" Link="Helpers\Glyphs.cs" />
     <Compile Include="..\Models\ImportItem.cs" Link="Models\ImportItem.cs" />
     <Compile Include="..\ViewModels\ImportAuthorAssignment.cs" Link="ViewModels\ImportAuthorAssignment.cs" />
     <Compile Include="..\ViewModels\ImportSearchResultAssignment.cs" Link="ViewModels\ImportSearchResultAssignment.cs" />
     <Compile Include="..\ViewModels\ImportArtworkAssignment.cs" Link="ViewModels\ImportArtworkAssignment.cs" />
     <Compile Include="..\ViewModels\ImportReviewEditService.cs" Link="ViewModels\ImportReviewEditService.cs" />
-    <Compile Include="..\Services\PostMetadataMapper.cs" Link="Services\PostMetadataMapper.cs" />
-    <Compile Include="..\Services\CardGroupingService.cs" Link="Services\CardGroupingService.cs" />
-    <Compile Include="..\Services\ResolveDiagnosticCollector.cs" Link="Services\ResolveDiagnosticCollector.cs" />
-    <Compile Include="..\Services\ResolveDiagnosticResult.cs" Link="Services\ResolveDiagnosticResult.cs" />
+    <Compile Include="..\Services\Post\PostMetadataMapper.cs" Link="Services\PostMetadataMapper.cs" />
+    <Compile Include="..\Services\Card\CardGroupingService.cs" Link="Services\CardGroupingService.cs" />
+    <Compile Include="..\Services\Import\ResolveDiagnosticCollector.cs" Link="Services\ResolveDiagnosticCollector.cs" />
+    <Compile Include="..\Services\Import\ResolveDiagnosticResult.cs" Link="Services\ResolveDiagnosticResult.cs" />
     <Compile Include="..\ViewModels\ImportManualAssignmentHistory.cs" Link="ViewModels\ImportManualAssignmentHistory.cs" />
     <Compile Include="..\ViewModels\ImportItemReviewState.cs" Link="ViewModels\ImportItemReviewState.cs" />
     <Compile Include="..\ViewModels\ImportReviewWorkspace.cs" Link="ViewModels\ImportReviewWorkspace.cs" />
     <Compile Include="..\ViewModels\ImportReviewRow.cs" Link="ViewModels\ImportReviewRow.cs" />
     <Compile Include="..\ViewModels\ImportReviewGroup.cs" Link="ViewModels\ImportReviewGroup.cs" />
     <Compile Include="..\ViewModels\ModReviewItem.cs" Link="ViewModels\ModReviewItem.cs" />
-    <Compile Include="..\Services\ThumbnailPriorityScheduler.cs" Link="Services\ThumbnailPriorityScheduler.cs" />
+    <Compile Include="..\Services\Thumbnails\ThumbnailPriorityScheduler.cs" Link="Services\ThumbnailPriorityScheduler.cs" />
   </ItemGroup>
 
 </Project>
