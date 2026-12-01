@@ -317,9 +317,9 @@
                 <controls:ImportDropZoneContent PickFilesRequested="PickFiles_Click"
                                                 Visibility="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space16}"
-                            Visibility="{x:Bind ViewModel.IsAnalyzing, Mode=OneWay}">
+                            Visibility="{x:Bind ViewModel.Intake.IsAnalyzing, Mode=OneWay}">
                     <ProgressRing Width="56" Height="56" IsActive="True" HorizontalAlignment="Center" />
-                    <TextBlock Text="{x:Bind ViewModel.AnalysisStatusText, Mode=OneWay}"
+                    <TextBlock Text="{x:Bind ViewModel.Intake.AnalysisStatusText, Mode=OneWay}"
                                Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
                 </StackPanel>
             </Grid>
@@ -349,7 +349,7 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center"
                                 Visibility="{x:Bind ViewModel.AnalysisLoadingVisibility, Mode=OneWay}">
                         <ProgressRing Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" IsActive="True" />
-                        <TextBlock Text="{x:Bind ViewModel.AnalysisStatusText, Mode=OneWay}" VerticalAlignment="Center"
+                        <TextBlock Text="{x:Bind ViewModel.Intake.AnalysisStatusText, Mode=OneWay}" VerticalAlignment="Center"
                                    Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
@@ -556,7 +556,7 @@
                         <MenuFlyout Placement="TopEdgeAlignedLeft">
                             <MenuFlyoutItem x:Uid="Import_More_Undo"
                                             Command="{x:Bind ViewModel.UndoManualAssignmentCommand}"
-                                            Visibility="{x:Bind ViewModel.CanUndoManualAssignment, Mode=OneWay}" />
+                                            Visibility="{x:Bind ViewModel.Assignment.CanUndoManualAssignment, Mode=OneWay}" />
                             <MenuFlyoutItem x:Uid="Import_More_Clear"
                                             Command="{x:Bind ViewModel.ClearCommand}"
                                             IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />

@@ -107,9 +107,9 @@ public sealed partial class MainWindow : Window
     private void ImportViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ViewModels.ImportViewModel.IsImporting)
-            or nameof(ViewModels.ImportViewModel.IsAnalyzing)
+            or nameof(ViewModels.ImportViewModel.Intake.IsAnalyzing)
             or nameof(ViewModels.ImportViewModel.AnalysisPendingCount)
-            or nameof(ViewModels.ImportViewModel.AnalysisStatusText))
+            or nameof(ViewModels.ImportViewModel.Intake.AnalysisStatusText))
         {
             UpdateImportNavBadge();
         }
@@ -127,7 +127,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (viewModel.IsAnalyzing)
+        if (viewModel.Intake.IsAnalyzing)
         {
             var pendingCount = viewModel.AnalysisPendingCount;
             ImportNavItem.InfoBadge = pendingCount > 0

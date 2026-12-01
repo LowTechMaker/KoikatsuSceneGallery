@@ -58,8 +58,8 @@ public sealed partial class MainWindow
             import.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(ImportViewModel.IsImporting) or nameof(ImportExecutionViewModel.ExecutionProgress)
-                    or nameof(ImportExecutionViewModel.TransactionStatusText) or nameof(ImportViewModel.IsAnalyzing)
-                    or nameof(ImportViewModel.AnalysisStatusText))
+                    or nameof(ImportExecutionViewModel.TransactionStatusText) or nameof(ImportViewModel.Intake.IsAnalyzing)
+                    or nameof(ImportViewModel.Intake.AnalysisStatusText))
                     OnUi(() => TrackImport(import));
             };
             TrackImport(import);
@@ -160,13 +160,13 @@ public sealed partial class MainWindow
         }
         else Remove("import");
 
-        if (import.IsAnalyzing)
+        if (import.Intake.IsAnalyzing)
         {
             var item = Upsert("import-analysis");
             item.Title = UiText.Get("Activity_ImportAnalysis");
-            item.Detail = import.AnalysisStatusText;
-            item.Progress = import.AnalysisTotalCount > 0
-                ? (double)import.AnalysisCompletedCount / import.AnalysisTotalCount
+            item.Detail = import.Intake.AnalysisStatusText;
+            item.Progress = import.Intake.AnalysisTotalCount > 0
+                ? (double)import.Intake.AnalysisCompletedCount / import.Intake.AnalysisTotalCount
                 : null;
         }
         else Remove("import-analysis");

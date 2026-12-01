@@ -449,7 +449,7 @@ public partial class App : Application
                 importService, cardStates, _userCardRatings, _characterAnnotations, _localSourceRegistry,
                 Services.GetRequiredService<LibraryRegistry>(),
                 _sceneCardService, _characterCardService, _coordinateCardService,
-                () => importViewModel is { IsImporting: true } or { IsAnalyzing: true } || localImportViewModel.IsImporting,
+                () => importViewModel is { IsImporting: true } or { Intake.IsAnalyzing: true } || localImportViewModel.IsImporting,
                 _logger));
         }
         if (importViewModel is not null) Services.Add(importViewModel);

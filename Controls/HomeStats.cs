@@ -133,18 +133,18 @@ internal sealed class HomeStats : UserControl
 
     private void Import_Changed(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ImportViewModel.IsImporting) or nameof(ImportViewModel.IsAnalyzing) or nameof(ImportViewModel.AnalysisPendingCount))
+        if (e.PropertyName is nameof(ImportViewModel.IsImporting) or nameof(ImportViewModel.Intake.IsAnalyzing) or nameof(ImportViewModel.AnalysisPendingCount))
             DispatcherQueue.TryEnqueue(ShowImport);
     }
 
     private void ShowImport()
     {
-        var busy = _import is { IsImporting: true } or { IsAnalyzing: true };
+        var busy = _import is { IsImporting: true } or { Intake.IsAnalyzing: true };
         var text = _import switch
         {
             null => UiText.Get("Home_StatsImportIdle"),
             { IsImporting: true } => UiText.Get("Home_StatsImporting"),
-            { IsAnalyzing: true } i => UiText.Format("Home_StatsAnalyzing", i.AnalysisPendingCount),
+            { Intake.IsAnalyzing: true } i => UiText.Format("Home_StatsAnalyzing", i.AnalysisPendingCount),
             _ => UiText.Get("Home_StatsImportIdle"),
         };
         SetLine(_importLine, text);

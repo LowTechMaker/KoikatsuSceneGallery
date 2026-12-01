@@ -34,7 +34,7 @@ public sealed partial class ImportPage : Page
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
 
-        _authorPicker = new(() => ViewModel.BatchAuthors, () => ViewModel.LibraryAuthors);
+        _authorPicker = new(() => ViewModel.Assignment.BatchAuthors, () => ViewModel.Assignment.LibraryAuthors);
         _clipboardWatcher = new ImportClipboardWatcher(
             ReadClipboardTextAsync,
             TryOfferAuthorCheck,
@@ -66,7 +66,7 @@ public sealed partial class ImportPage : Page
                 or nameof(ImportExecutionViewModel.ImportResultSeverity):
                 UpdateMessageBar();
                 break;
-            case nameof(ImportViewModel.HasItems) or nameof(ImportViewModel.IsAnalyzing) or nameof(ImportViewModel.IsImporting):
+            case nameof(ImportViewModel.HasItems) or nameof(ImportViewModel.Intake.IsAnalyzing) or nameof(ImportViewModel.IsImporting):
                 UpdateSteps();
                 break;
         }
@@ -85,7 +85,7 @@ public sealed partial class ImportPage : Page
                 UiText.Get("Import_StepImport"));
             StepsHost.Child = _steps;
         }
-        _steps.SetCurrent((int)ImportPagePolicy.CurrentStep(ViewModel.HasItems, ViewModel.IsAnalyzing, ViewModel.IsImporting));
+        _steps.SetCurrent((int)ImportPagePolicy.CurrentStep(ViewModel.HasItems, ViewModel.Intake.IsAnalyzing, ViewModel.IsImporting));
     }
 
     /// <summary>Shows the most urgent open message; the rest wait behind it.</summary>
@@ -336,7 +336,7 @@ public sealed partial class ImportPage : Page
             var paths = (files ?? []).Select(f => f.Path).Where(path => !string.IsNullOrEmpty(path)).ToArray();
             if (paths.Length == 0) return; // Cancelled picker leaves the overlay open.
             await PlayAddFilesAcceptedAsync();
-            await ViewModel.AddFilesCommand.ExecuteAsync(paths);
+            await ViewModel.Intake.AddFilesCommand.ExecuteAsync(paths);
         });
 
     private void Page_DragOver(object sender, DragEventArgs e)
@@ -389,7 +389,7 @@ public sealed partial class ImportPage : Page
 
         if (paths.Count == 0) return;
         await PlayAddFilesAcceptedAsync();
-        await ViewModel.AddFilesCommand.ExecuteAsync(paths);
+        await ViewModel.Intake.AddFilesCommand.ExecuteAsync(paths);
     }
 
     private void ImportPage_Loaded(object sender, RoutedEventArgs e)
@@ -811,15 +811,15 @@ public sealed partial class ImportPage : Page
         }
         else if (_pickBatchUnknownAuthor)
         {
-            ViewModel.BatchManualAuthorId = author.Id;
-            ViewModel.BatchManualAuthorProviderId = author.ProviderId;
+            ViewModel.Assignment.BatchManualAuthorId = author.Id;
+            ViewModel.Assignment.BatchManualAuthorProviderId = author.ProviderId;
             await ViewModel.AssignBatchAuthorIdToUnknownCommand.ExecuteAsync(null);
             _pickBatchUnknownAuthor = false;
         }
         else if (_pickBatchFetchFailedAuthor)
         {
-            ViewModel.BatchFetchFailedAuthorId = author.Id;
-            ViewModel.BatchFetchFailedAuthorProviderId = author.ProviderId;
+            ViewModel.Assignment.BatchFetchFailedAuthorId = author.Id;
+            ViewModel.Assignment.BatchFetchFailedAuthorProviderId = author.ProviderId;
             await ViewModel.AssignBatchAuthorIdToFetchFailedCommand.ExecuteAsync(null);
             _pickBatchFetchFailedAuthor = false;
         }

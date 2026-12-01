@@ -29,21 +29,16 @@ public partial class ImportViewModel : ObservableObject
     internal ImportIntakeViewModel Intake { get; }
     internal ImportModsViewModel ModsPane { get; }
     internal ImportLinkMatchViewModel LinkMatch { get; }
-    public IAsyncRelayCommand AddFilesCommand => Intake.AddFilesCommand;
 
     // Flat collection used by ImportService (source of truth for all items)
     public ObservableCollection<ImportItem> Items => Board.Items;
 
     // Tree collections for the matched tab
-    public ObservableCollection<ImportItem> AnalyzingItems => Board.AnalyzingItems;
-    public ObservableCollection<ImportRatingGroup> MatchedGroups => Board.MatchedGroups;
 
     // Items whose artwork ID was parsed but API fetch returned null (deleted/private),
     // grouped by artwork ID so multi-page posts stay together.
-    public ObservableCollection<ImportArtworkGroup> FetchFailedGroups => Board.FetchFailedGroups;
 
     // Grouped collection for the unknown tab (filename didn't match any provider pattern)
-    public ObservableCollection<ImportUnknownGroup> UnknownGroups => Board.UnknownGroups;
 
     // Flattened, UI-only projection of all workspace items. This deliberately does
     // not replace the legacy groups used by the manual-assignment workflows.
@@ -53,11 +48,8 @@ public partial class ImportViewModel : ObservableObject
     internal ImportAssignmentViewModel Assignment { get; }
 
     // Authors available for manual assignment, split for grouped display
-    public ObservableCollection<SelectableAuthor> BatchAuthors => Assignment.BatchAuthors;
-    public ObservableCollection<SelectableAuthor> LibraryAuthors => Assignment.LibraryAuthors;
     private bool _suspendItemCollectionRefresh;
 
-    public bool IsAnalyzing => Intake.IsAnalyzing;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanConfirmImport))]
@@ -75,7 +67,7 @@ public partial class ImportViewModel : ObservableObject
     public partial bool HasItems { get; set; }
 
     public bool IsEmpty => !HasItems;
-    public bool IsIdle => !IsAnalyzing && !IsImporting;
+    public bool IsIdle => !Intake.IsAnalyzing && !IsImporting;
     public bool IsReviewWorkspaceEnabled => IsIdle && !IsResolvingReview;
     [ObservableProperty]
     public partial bool IsResolvingReview { get; set; }
@@ -98,18 +90,18 @@ public partial class ImportViewModel : ObservableObject
     public int UnidentifiedImportableCount => Items.Count(item =>
         ImportReviewPolicy.CanExecute(item.Status, item.DestinationPath)
         && !ImportReviewPolicy.IsIdentified(item.Status, !string.IsNullOrWhiteSpace(item.AuthorId)));
-    public Visibility AnalysisLoadingVisibility => IsAnalyzing ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility UnknownEmptyVisibility => !IsAnalyzing && !HasUnknownItems
+    public Visibility AnalysisLoadingVisibility => Intake.IsAnalyzing ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility UnknownEmptyVisibility => !Intake.IsAnalyzing && !HasUnknownItems
         ? Visibility.Visible
         : Visibility.Collapsed;
-    public Visibility UnknownLoadingVisibility => IsAnalyzing && !HasUnknownItems
+    public Visibility UnknownLoadingVisibility => Intake.IsAnalyzing && !HasUnknownItems
         ? Visibility.Visible
         : Visibility.Collapsed;
 
-    public Visibility EmptyReviewWorkspaceVisibility => !IsAnalyzing && Review.ReviewStates.Count == 0
+    public Visibility EmptyReviewWorkspaceVisibility => !Intake.IsAnalyzing && Review.ReviewStates.Count == 0
         ? Visibility.Visible
         : Visibility.Collapsed;
-    public Visibility FilteredReviewEmptyVisibility => !IsAnalyzing && Review.ReviewStates.Count > 0 && Review.ReviewedItemsView.Count == 0
+    public Visibility FilteredReviewEmptyVisibility => !Intake.IsAnalyzing && Review.ReviewStates.Count > 0 && Review.ReviewedItemsView.Count == 0
         ? Visibility.Visible
         : Visibility.Collapsed;
     public string ImportActionText => LinkMatch.IsArtworkLookupPending
@@ -158,56 +150,8 @@ public partial class ImportViewModel : ObservableObject
     public partial bool HasUnknownItems { get; set; }
 
     public int AnalysisPendingCount => Board.AnalyzingItems.Count;
-    public int AnalysisTotalCount => Intake.AnalysisTotalCount;
-    public int AnalysisCompletedCount => Intake.AnalysisCompletedCount;
-    public int AnalysisProgressPercent => Intake.AnalysisProgressPercent;
-    public string AnalysisStatusText => Intake.AnalysisStatusText;
 
-    public int SelectedUnknownCount
-    {
-        get => Assignment.SelectedUnknownCount;
-        set => Assignment.SelectedUnknownCount = value;
-    }
 
-    public bool HasSelectedUnknownItems => Assignment.HasSelectedUnknownItems;
-
-    public int SelectedFetchFailedCount
-    {
-        get => Assignment.SelectedFetchFailedCount;
-        set => Assignment.SelectedFetchFailedCount = value;
-    }
-
-    public bool HasSelectedFetchFailedGroups => Assignment.HasSelectedFetchFailedGroups;
-
-    public string? BatchManualAuthorId
-    {
-        get => Assignment.BatchManualAuthorId;
-        set => Assignment.BatchManualAuthorId = value;
-    }
-
-    public string? BatchManualAuthorProviderId
-    {
-        get => Assignment.BatchManualAuthorProviderId;
-        set => Assignment.BatchManualAuthorProviderId = value;
-    }
-
-    public string? BatchManualArtworkId
-    {
-        get => Assignment.BatchManualArtworkId;
-        set => Assignment.BatchManualArtworkId = value;
-    }
-
-    public string? BatchFetchFailedAuthorId
-    {
-        get => Assignment.BatchFetchFailedAuthorId;
-        set => Assignment.BatchFetchFailedAuthorId = value;
-    }
-
-    public string? BatchFetchFailedAuthorProviderId
-    {
-        get => Assignment.BatchFetchFailedAuthorProviderId;
-        set => Assignment.BatchFetchFailedAuthorProviderId = value;
-    }
 
     // Summary counts
     [ObservableProperty] public partial int R18GCount { get; set; }
@@ -278,13 +222,6 @@ public partial class ImportViewModel : ObservableObject
     private void ClearMods() => ModsPane.Clear();
 
     private Task<(int Installed, List<string> Failures)> InstallCheckedModsAsync() => ModsPane.InstallCheckedAsync();
-
-
-    public bool CanUndoManualAssignment
-    {
-        get => Assignment.CanUndoManualAssignment;
-        set => Assignment.CanUndoManualAssignment = value;
-    }
 
     [ObservableProperty]
     public partial double ArtworkSubfolderThreshold { get; set; } = 1;
@@ -483,7 +420,7 @@ public partial class ImportViewModel : ObservableObject
         switch (e.PropertyName)
         {
             case nameof(ImportIntakeViewModel.IsAnalyzing):
-                OnPropertyChanged(nameof(IsAnalyzing));
+                OnPropertyChanged("IsAnalyzing");
                 OnPropertyChanged(nameof(IsIdle));
                 OnPropertyChanged(nameof(CanConfirmImport));
                 OnPropertyChanged(nameof(AnalysisLoadingVisibility));
@@ -495,10 +432,10 @@ public partial class ImportViewModel : ObservableObject
                 break;
             case nameof(ImportIntakeViewModel.AnalysisTotalCount):
             case nameof(ImportIntakeViewModel.AnalysisCompletedCount):
-                OnPropertyChanged(nameof(AnalysisTotalCount));
-                OnPropertyChanged(nameof(AnalysisCompletedCount));
-                OnPropertyChanged(nameof(AnalysisProgressPercent));
-                OnPropertyChanged(nameof(AnalysisStatusText));
+                OnPropertyChanged("AnalysisTotalCount");
+                OnPropertyChanged("AnalysisCompletedCount");
+                OnPropertyChanged("AnalysisProgressPercent");
+                OnPropertyChanged("AnalysisStatusText");
                 break;
         }
     }
@@ -790,7 +727,7 @@ public partial class ImportViewModel : ObservableObject
         _importService.CancelPendingResolution();
         Execution.Cancel();
         Assignment.ClearHistory();
-        CanUndoManualAssignment = false;
+        Assignment.CanUndoManualAssignment = false;
         Items.Clear();
         ClearMods();
         Intake.ClearArchiveOrigins();
@@ -1092,18 +1029,18 @@ public partial class ImportViewModel : ObservableObject
         OnPropertyChanged(e.PropertyName);
         switch (e.PropertyName)
         {
-            case nameof(SelectedUnknownCount):
+            case nameof(ImportAssignmentViewModel.SelectedUnknownCount):
                 AssignBatchAuthorIdToUnknownCommand.NotifyCanExecuteChanged();
                 AssignBatchArtworkIdToUnknownCommand.NotifyCanExecuteChanged();
                 break;
-            case nameof(SelectedFetchFailedCount):
-            case nameof(BatchFetchFailedAuthorId):
+            case nameof(ImportAssignmentViewModel.SelectedFetchFailedCount):
+            case nameof(ImportAssignmentViewModel.BatchFetchFailedAuthorId):
                 AssignBatchAuthorIdToFetchFailedCommand.NotifyCanExecuteChanged();
                 break;
-            case nameof(BatchManualAuthorId):
+            case nameof(ImportAssignmentViewModel.BatchManualAuthorId):
                 AssignBatchAuthorIdToUnknownCommand.NotifyCanExecuteChanged();
                 break;
-            case nameof(BatchManualArtworkId):
+            case nameof(ImportAssignmentViewModel.BatchManualArtworkId):
                 AssignBatchArtworkIdToUnknownCommand.NotifyCanExecuteChanged();
                 break;
             case nameof(CanUndoManualAssignment):
@@ -1111,5 +1048,7 @@ public partial class ImportViewModel : ObservableObject
                 break;
         }
     }
+
+    private bool CanUndoManualAssignment() => Assignment.CanUndoManualAssignment;
 
 }
