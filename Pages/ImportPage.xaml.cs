@@ -2,7 +2,6 @@ using System.IO;
 using KoikatsuSceneGallery.Controls;
 using KoikatsuSceneGallery.Helpers;
 using Windows.ApplicationModel.DataTransfer;
-using Microsoft.Windows.ApplicationModel.Resources;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using KoikatsuSceneGallery.ViewModels;
@@ -20,25 +19,17 @@ namespace KoikatsuSceneGallery.Pages;
 
 public sealed partial class ImportPage : Page
 {
-    private static readonly ResourceLoader ResLoader = new();
-
     public ImportViewModel ViewModel { get; }
 
     // The auto-import switch is a saved setting, so it lives on the settings view model.
     public SettingsViewModel Settings { get; } = App.Services.GetRequiredService<SettingsViewModel>();
 
-    private readonly IReadOnlyList<ICookieSetupProvider> _cookieSetupProviders;
-
     public ImportPage()
     {
         ViewModel = App.Services.GetService<ImportViewModel>()!;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
-        _cookieSetupProviders = App.Services.GetRequiredService<PluginService>().CookieSetupProviders;
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
-
-        if (_cookieSetupProviders.Count > 0)
-            CookieSetupButton.Visibility = Visibility.Visible;
 
         ViewModel.ResolveConflicts = ShowConflictDialogAsync;
         UpdateSteps();
@@ -78,9 +69,9 @@ public sealed partial class ImportPage : Page
         if (_steps is null)
         {
             _steps = new StepIndicator(
-                ResLoader.GetString("Import_StepAdd"),
-                ResLoader.GetString("Import_StepReview"),
-                ResLoader.GetString("Import_StepImport"));
+                UiText.Get("Import_StepAdd"),
+                UiText.Get("Import_StepReview"),
+                UiText.Get("Import_StepImport"));
             StepsHost.Child = _steps;
         }
         _steps.SetCurrent((int)ImportPagePolicy.CurrentStep(ViewModel.HasItems, ViewModel.IsAnalyzing, ViewModel.IsImporting));
@@ -108,8 +99,8 @@ public sealed partial class ImportPage : Page
                 break;
             case ImportMessageKind.Rejected:
                 ImportMessageBar.Severity = InfoBarSeverity.Warning;
-                ImportMessageBar.Title = ResLoader.GetString("Import_RejectedWarningTitle");
-                ImportMessageBar.Message = string.Format(ResLoader.GetString("Import_RejectedWarningMessage"), ViewModel.RejectedCount);
+                ImportMessageBar.Title = UiText.Get("Import_RejectedWarningTitle");
+                ImportMessageBar.Message = UiText.Format("Import_RejectedWarningMessage", ViewModel.RejectedCount);
                 break;
             default:
                 ImportMessageBar.Severity = ViewModel.ImportResultSeverity;
@@ -118,7 +109,7 @@ public sealed partial class ImportPage : Page
                 break;
         }
 
-        ImportMessageMore.Text = string.Format(ResLoader.GetString("Import_MessagesMore"), open.Count - 1);
+        ImportMessageMore.Text = UiText.Format("Import_MessagesMore", open.Count - 1);
         ImportMessageMore.Visibility = open.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         ImportMessageBar.IsOpen = true;
     }
@@ -334,8 +325,7 @@ public sealed partial class ImportPage : Page
             var paths = (files ?? []).Select(f => f.Path).Where(path => !string.IsNullOrEmpty(path)).ToArray();
             if (paths.Length == 0) return; // Cancelled picker leaves the overlay open.
             await PlayAddFilesAcceptedAsync();
-            if (await EnsureRequiredCookieSetupAsync(paths))
-                await ViewModel.AddFilesCommand.ExecuteAsync(paths);
+            await ViewModel.AddFilesCommand.ExecuteAsync(paths);
         });
 
     private void Page_DragOver(object sender, DragEventArgs e)
@@ -422,8 +412,7 @@ public sealed partial class ImportPage : Page
 
         if (paths.Count == 0) return;
         await PlayAddFilesAcceptedAsync();
-        if (await EnsureRequiredCookieSetupAsync(paths))
-            await ViewModel.AddFilesCommand.ExecuteAsync(paths);
+        await ViewModel.AddFilesCommand.ExecuteAsync(paths);
     }
 
     private void ImportPage_Loaded(object sender, RoutedEventArgs e)
@@ -550,7 +539,7 @@ public sealed partial class ImportPage : Page
         var pickers = new List<(ImportConflict Conflict, ComboBox Box)>();
         var list = new StackPanel { Spacing = 14 };
 
-        static string ChoiceText(ImportConflictChoice choice) => ResLoader.GetString("Import_Conflict_Choice_" + choice);
+        static string ChoiceText(ImportConflictChoice choice) => UiText.Get("Import_Conflict_Choice_" + choice);
 
         foreach (var conflict in conflicts)
         {
@@ -576,7 +565,7 @@ public sealed partial class ImportPage : Page
             text.Children.Add(new TextBlock { Text = conflict.Item.FileName, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock
             {
-                Text = ResLoader.GetString("Import_Conflict_Kind_" + conflict.Kind),
+                Text = UiText.Get("Import_Conflict_Kind_" + conflict.Kind),
                 Style = caption, Foreground = secondary, TextWrapping = TextWrapping.Wrap,
             });
             text.Children.Add(new TextBlock
@@ -604,13 +593,13 @@ public sealed partial class ImportPage : Page
         var header = new StackPanel { Spacing = 10 };
         header.Children.Add(new TextBlock
         {
-            Text = string.Format(ResLoader.GetString("Import_Conflict_Intro"), conflicts.Count),
+            Text = UiText.Format("Import_Conflict_Intro", conflicts.Count),
             TextWrapping = TextWrapping.Wrap,
         });
         if (conflicts.Count > 1)
         {
-            var all = new ComboBox { Header = ResLoader.GetString("Import_Conflict_ApplyAll"), MinWidth = 200 };
-            all.Items.Add(new ComboBoxItem { Content = ResLoader.GetString("Import_Conflict_ApplyAllEach") });
+            var all = new ComboBox { Header = UiText.Get("Import_Conflict_ApplyAll"), MinWidth = 200 };
+            all.Items.Add(new ComboBoxItem { Content = UiText.Get("Import_Conflict_ApplyAllEach") });
             foreach (var choice in common) all.Items.Add(new ComboBoxItem { Content = ChoiceText(choice), Tag = choice });
             all.SelectedIndex = 0;
             all.SelectionChanged += (_, _) =>
@@ -624,7 +613,7 @@ public sealed partial class ImportPage : Page
         if (conflicts.Any(c => c.Kind == ImportConflictKind.InLibraryElsewhere))
             header.Children.Add(new TextBlock
             {
-                Text = ResLoader.GetString("Import_Conflict_LinkHint"),
+                Text = UiText.Get("Import_Conflict_LinkHint"),
                 Style = caption, Foreground = secondary, TextWrapping = TextWrapping.Wrap,
             });
 
@@ -635,10 +624,10 @@ public sealed partial class ImportPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = ResLoader.GetString("Import_Conflict_Title"),
+            Title = UiText.Get("Import_Conflict_Title"),
             Content = content,
-            PrimaryButtonText = ResLoader.GetString("Import_Conflict_Apply"),
-            CloseButtonText = ResLoader.GetString("Import_Conflict_Later"),
+            PrimaryButtonText = UiText.Get("Import_Conflict_Apply"),
+            CloseButtonText = UiText.Get("Import_Conflict_Later"),
             DefaultButton = ContentDialogButton.Primary,
         };
         dialog.Resources["ContentDialogMaxWidth"] = 900.0;
@@ -680,11 +669,11 @@ public sealed partial class ImportPage : Page
             var selected = ViewModel.SelectedVisibleReviewItems;
             if (selected.Count == 0 || !ViewModel.IsReviewWorkspaceEnabled) return;
             ReviewEditFlyout.Hide();
-            var context = string.Format(ResLoader.GetString("Import_ReverseSelectionContext"), selected[0].FileName, selected.Count);
+            var context = UiText.Format("Import_ReverseSelectionContext", selected[0].FileName, selected.Count);
             var confirmation = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = ResLoader.GetString("Import_ReverseConfirmTitle"),
+                Title = UiText.Get("Import_ReverseConfirmTitle"),
                 Content = new StackPanel
                 {
                     Spacing = 12,
@@ -694,31 +683,31 @@ public sealed partial class ImportPage : Page
                         new TextBlock { Text = context, TextWrapping = TextWrapping.Wrap }
                     }
                 },
-                PrimaryButtonText = ResLoader.GetString("Import_ReverseStart"),
-                CloseButtonText = ResLoader.GetString("Import_SauceNaoCancelButton"),
+                PrimaryButtonText = UiText.Get("Import_ReverseStart"),
+                CloseButtonText = UiText.Get("Import_SauceNaoCancelButton"),
                 DefaultButton = ContentDialogButton.Primary
             };
             if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
             ViewModel.IsResolvingReview = true;
-            ViewModel.ReviewBatchStatusText = ResLoader.GetString("Import_Review_Working");
+            ViewModel.ReviewBatchStatusText = UiText.Get("Import_Review_Working");
             try
             {
                 var result = await ViewModel.SearchSauceNaoForFilesAsync(selected, CancellationToken.None);
                 if (result is null)
-                { await ShowMessageDialog(ResLoader.GetString("Import_SauceNaoNoResultTitle"), ResLoader.GetString("Import_SauceNaoNoResultMessage")); return; }
+                { await ShowMessageDialog(UiText.Get("Import_SauceNaoNoResultTitle"), UiText.Get("Import_SauceNaoNoResultMessage")); return; }
                 if (await ShowSauceNaoResultDialog(result, context) is { } rating)
                 {
                     await ViewModel.ApplySearchResultToSelectionAsync(selected, result, rating);
-                    ViewModel.ReviewBatchStatusText = ResLoader.GetString("Import_Review_BatchApplied");
+                    ViewModel.ReviewBatchStatusText = UiText.Get("Import_Review_BatchApplied");
                 }
                 else ViewModel.ReviewBatchStatusText = string.Empty;
             }
             catch (InvalidOperationException)
-            { await ShowMessageDialog(ResLoader.GetString("Import_SauceNaoApiKeyMissingTitle"), ResLoader.GetString("Import_SauceNaoApiKeyMissingMessage")); }
+            { await ShowMessageDialog(UiText.Get("Import_SauceNaoApiKeyMissingTitle"), UiText.Get("Import_SauceNaoApiKeyMissingMessage")); }
             finally
             {
                 ViewModel.IsResolvingReview = false;
-                if (ViewModel.ReviewBatchStatusText == ResLoader.GetString("Import_Review_Working"))
+                if (ViewModel.ReviewBatchStatusText == UiText.Get("Import_Review_Working"))
                     ViewModel.ReviewBatchStatusText = string.Empty;
             }
         });
@@ -816,7 +805,7 @@ public sealed partial class ImportPage : Page
 
         var searchBox = new AutoSuggestBox
         {
-            PlaceholderText = ResLoader.GetString("Import_SearchAuthor"),
+            PlaceholderText = UiText.Get("Import_SearchAuthor"),
             QueryIcon = new SymbolIcon(Symbol.Find),
             Margin = new Thickness(0, 0, 0, 8),
         };
@@ -928,8 +917,8 @@ public sealed partial class ImportPage : Page
             if (result is null)
             {
                 await ShowMessageDialog(
-                    ResLoader.GetString("Import_SauceNaoNoResultTitle"),
-                    ResLoader.GetString("Import_SauceNaoNoResultMessage"));
+                    UiText.Get("Import_SauceNaoNoResultTitle"),
+                    UiText.Get("Import_SauceNaoNoResultMessage"));
                 return;
             }
 
@@ -942,8 +931,8 @@ public sealed partial class ImportPage : Page
         catch (InvalidOperationException)
         {
             await ShowMessageDialog(
-                ResLoader.GetString("Import_SauceNaoApiKeyMissingTitle"),
-                ResLoader.GetString("Import_SauceNaoApiKeyMissingMessage"));
+                UiText.Get("Import_SauceNaoApiKeyMissingTitle"),
+                UiText.Get("Import_SauceNaoApiKeyMissingMessage"));
         }
         finally
         {
@@ -966,8 +955,8 @@ public sealed partial class ImportPage : Page
             if (result is null)
             {
                 await ShowMessageDialog(
-                    ResLoader.GetString("Import_SauceNaoNoResultTitle"),
-                    ResLoader.GetString("Import_SauceNaoNoResultMessage"));
+                    UiText.Get("Import_SauceNaoNoResultTitle"),
+                    UiText.Get("Import_SauceNaoNoResultMessage"));
                 return;
             }
 
@@ -980,8 +969,8 @@ public sealed partial class ImportPage : Page
         catch (InvalidOperationException)
         {
             await ShowMessageDialog(
-                ResLoader.GetString("Import_SauceNaoApiKeyMissingTitle"),
-                ResLoader.GetString("Import_SauceNaoApiKeyMissingMessage"));
+                UiText.Get("Import_SauceNaoApiKeyMissingTitle"),
+                UiText.Get("Import_SauceNaoApiKeyMissingMessage"));
         }
         finally
         {
@@ -1006,7 +995,7 @@ public sealed partial class ImportPage : Page
             panel.Children.Add(new TextBlock { Text = selectionContext, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock
         {
-            Text = string.Format(ResLoader.GetString("Import_SauceNaoAuthor"), result.AuthorName, result.AuthorId),
+            Text = UiText.Format("Import_SauceNaoAuthor", result.AuthorName, result.AuthorId),
             TextWrapping = TextWrapping.Wrap,
         });
 
@@ -1028,14 +1017,14 @@ public sealed partial class ImportPage : Page
 
         panel.Children.Add(new TextBlock
         {
-            Text = string.Format(
-                ResLoader.GetString("Import_SauceNaoTitle"),
+            Text = UiText.Format(
+                "Import_SauceNaoTitle",
                 string.IsNullOrWhiteSpace(result.Title) ? "-" : result.Title),
             TextWrapping = TextWrapping.Wrap,
         });
         panel.Children.Add(new TextBlock
         {
-            Text = string.Format(ResLoader.GetString("Import_SauceNaoSimilarity"), result.Similarity),
+            Text = UiText.Format("Import_SauceNaoSimilarity", result.Similarity),
         });
 
         if (result.Similarity < 50)
@@ -1045,21 +1034,21 @@ public sealed partial class ImportPage : Page
                 IsOpen = true,
                 IsClosable = false,
                 Severity = InfoBarSeverity.Warning,
-                Title = ResLoader.GetString("Import_SauceNaoLowSimilarityTitle"),
-                Message = ResLoader.GetString("Import_SauceNaoLowSimilarityMessage"),
+                Title = UiText.Get("Import_SauceNaoLowSimilarityTitle"),
+                Message = UiText.Get("Import_SauceNaoLowSimilarityMessage"),
             });
         }
 
-        panel.Children.Add(new TextBlock { Text = ResLoader.GetString("Import_SauceNaoRating") });
+        panel.Children.Add(new TextBlock { Text = UiText.Get("Import_SauceNaoRating") });
         panel.Children.Add(ratingBox);
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = ResLoader.GetString("Import_SauceNaoResultTitle"),
+            Title = UiText.Get("Import_SauceNaoResultTitle"),
             Content = panel,
-            PrimaryButtonText = ResLoader.GetString("Import_SauceNaoImportButton"),
-            CloseButtonText = ResLoader.GetString("Import_SauceNaoCancelButton"),
+            PrimaryButtonText = UiText.Get("Import_SauceNaoImportButton"),
+            CloseButtonText = UiText.Get("Import_SauceNaoCancelButton"),
             DefaultButton = ContentDialogButton.Primary,
         };
 
@@ -1079,7 +1068,7 @@ public sealed partial class ImportPage : Page
             XamlRoot = XamlRoot,
             Title = title,
             Content = message,
-            CloseButtonText = ResLoader.GetString("Import_SauceNaoCloseButton"),
+            CloseButtonText = UiText.Get("Import_SauceNaoCloseButton"),
         };
         await dialog.ShowAsync();
     }
@@ -1120,62 +1109,6 @@ public sealed partial class ImportPage : Page
             ViewModel.RemoveUnknownItemCommand.Execute(item);
     }
 
-    private void CookieSetup_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.CookieSetup", async () =>
-        {
-        var provider = _cookieSetupProviders.FirstOrDefault(p => p.NeedsCookieSetup)
-            ?? _cookieSetupProviders.FirstOrDefault();
-        if (provider is null) return;
-
-        await ShowCookieSetupDialogAsync(provider);
-        });
-
-    private async Task<bool> EnsureRequiredCookieSetupAsync(IReadOnlyList<string> filePaths)
-    {
-        while (await FindRequiredCookieSetupProviderAsync(filePaths) is { } provider)
-        {
-            if (!await ShowCookieSetupDialogAsync(provider))
-                return false;
-        }
-
-        return true;
-    }
-
-    private async Task<ICookieSetupProvider?> FindRequiredCookieSetupProviderAsync(IReadOnlyList<string> filePaths)
-    {
-        foreach (var provider in _cookieSetupProviders)
-        {
-            if (!AppliesToAnyPath(provider, filePaths))
-                continue;
-
-            if (provider.NeedsCookieSetup)
-                return provider;
-
-            if (provider is ICookieSetupValidator validator
-                && !await validator.HasUsableCookiesAsync(CancellationToken.None))
-            {
-                return provider;
-            }
-        }
-
-        return null;
-    }
-
-    private static bool AppliesToAnyPath(ICookieSetupProvider provider, IReadOnlyList<string> filePaths)
-    {
-        if (provider is not ICardImportProvider importProvider)
-            return true;
-
-        return filePaths.Any(path => importProvider.TryParseFilename(Path.GetFileName(path)) is not null);
-    }
-
-    private Task<bool> ShowCookieSetupDialogAsync(ICookieSetupProvider provider)
-        => CookieSetupDialogService.ShowAsync(
-            XamlRoot,
-            DispatcherQueue,
-            provider,
-            ResLoader.GetString("Import_SauceNaoCloseButton"),
-            App.Services.GetRequiredService<IAppLogger>());
 }
 
 /// <summary>Files dropped on the window outside this page, to be added on arrival.</summary>
