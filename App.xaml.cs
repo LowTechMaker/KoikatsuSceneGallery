@@ -413,7 +413,7 @@ public partial class App : Application
                     InfoBarSeverity.Warning, key: "import-ratings", sticky: true);
         }
         localImportViewModel.FileCommittedRatings = FileCommittedRatings;
-        if (importViewModel is not null) importViewModel.FileCommittedRatings = FileCommittedRatings;
+        if (importViewModel is not null) importViewModel.Execution.FileCommittedRatings = FileCommittedRatings;
         cardStates.StateChanged += galleryViewModel.RefreshFiledRatings;
         _ = cardStates.EnsureLoadedAsync().ContinueWith(_ =>
         {

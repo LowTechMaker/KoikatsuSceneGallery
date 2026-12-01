@@ -57,8 +57,8 @@ public sealed partial class MainWindow
         {
             import.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName is nameof(ImportViewModel.IsImporting) or nameof(ImportViewModel.ExecutionProgress)
-                    or nameof(ImportViewModel.TransactionStatusText) or nameof(ImportViewModel.IsAnalyzing)
+                if (e.PropertyName is nameof(ImportViewModel.IsImporting) or nameof(ImportExecutionViewModel.ExecutionProgress)
+                    or nameof(ImportExecutionViewModel.TransactionStatusText) or nameof(ImportViewModel.IsAnalyzing)
                     or nameof(ImportViewModel.AnalysisStatusText))
                     OnUi(() => TrackImport(import));
             };
@@ -151,12 +151,12 @@ public sealed partial class MainWindow
         {
             var item = Upsert("import");
             item.Title = UiText.Get("Activity_Import");
-            var counts = import.TransactionProgressCountsText;
-            item.Detail = string.Join(" · ", new[] { import.TransactionStatusText, counts }.Where(s => s.Length > 0));
-            item.Progress = import.ExecutionProgress is { TotalCount: > 0 } progress
+            var counts = import.Execution.TransactionProgressCountsText;
+            item.Detail = string.Join(" · ", new[] { import.Execution.TransactionStatusText, counts }.Where(s => s.Length > 0));
+            item.Progress = import.Execution.ExecutionProgress is { TotalCount: > 0 } progress
                 ? (double)progress.CompletedCount / progress.TotalCount
                 : null;
-            item.Cancel = () => import.CancelImportCommand.Execute(null);
+            item.Cancel = () => import.Execution.CancelImportCommand.Execute(null);
         }
         else Remove("import");
 

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
@@ -105,6 +106,9 @@ internal sealed partial class ImportExecutionViewModel : ObservableObject
     }
 
     internal void Cancel() => _coordinator.Cancel();
+
+    [RelayCommand]
+    private void CancelImport() => Cancel();
 
     /// <summary>
     /// Imports every importable card (the unidentified ones too when included), then asks about

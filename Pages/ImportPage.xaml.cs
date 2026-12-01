@@ -38,32 +38,32 @@ public sealed partial class ImportPage : Page
         _clipboardWatcher = new ImportClipboardWatcher(
             ReadClipboardTextAsync,
             TryOfferAuthorCheck,
-            text => ViewModel.TryFillArtworkFromClipboard(text),
+            text => ViewModel.LinkMatch.TryFillFromClipboard(text),
             action => DispatcherQueue.TryEnqueue(() => action()),
             App.Services.GetRequiredService<IAppLogger>());
 
-        ViewModel.ResolveConflicts = ShowConflictDialogAsync;
+        ViewModel.Execution.ResolveConflicts = ShowConflictDialogAsync;
         UpdateSteps();
         UpdateMessageBar();
     }
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ImportViewModel.LinkMissingText))
-            FillLinkedNames(LinkMissingBlock, "Import_LinkMatch_Missing", ViewModel.LinkMissingFiles, CautionBrush);
-        else if (e.PropertyName == nameof(ImportViewModel.LinkUnstartedText))
-            FillUnstartedFolders(LinkUnstartedBlock, ViewModel.LinkUnstartedFolders,
+        if (e.PropertyName == nameof(ImportLinkMatchViewModel.LinkMissingText))
+            FillLinkedNames(LinkMissingBlock, "Import_LinkMatch_Missing", ViewModel.LinkMatch.LinkMissingFiles, CautionBrush);
+        else if (e.PropertyName == nameof(ImportLinkMatchViewModel.LinkUnstartedText))
+            FillUnstartedFolders(LinkUnstartedBlock, ViewModel.LinkMatch.LinkUnstartedFolders,
                 (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]);
-        else if (e.PropertyName == nameof(ImportViewModel.LinkInLibraryText))
-            FillLinkedNames(LinkInLibraryBlock, "Import_LinkMatch_InLibrary", ViewModel.LinkInLibraryFiles, OrangeBrush);
+        else if (e.PropertyName == nameof(ImportLinkMatchViewModel.LinkInLibraryText))
+            FillLinkedNames(LinkInLibraryBlock, "Import_LinkMatch_InLibrary", ViewModel.LinkMatch.LinkInLibraryFiles, OrangeBrush);
 
         switch (e.PropertyName)
         {
             case nameof(ImportViewModel.ShowRejectedWarning) or nameof(ImportViewModel.RejectedCount)
-                or nameof(ImportViewModel.ShowImportFailure) or nameof(ImportViewModel.ImportFailureTitle)
-                or nameof(ImportViewModel.ImportFailureMessage) or nameof(ImportViewModel.ShowImportResult)
-                or nameof(ImportViewModel.ImportResultTitle) or nameof(ImportViewModel.ImportResultMessage)
-                or nameof(ImportViewModel.ImportResultSeverity):
+                or nameof(ImportExecutionViewModel.ShowImportFailure) or nameof(ImportExecutionViewModel.ImportFailureTitle)
+                or nameof(ImportExecutionViewModel.ImportFailureMessage) or nameof(ImportExecutionViewModel.ShowImportResult)
+                or nameof(ImportExecutionViewModel.ImportResultTitle) or nameof(ImportExecutionViewModel.ImportResultMessage)
+                or nameof(ImportExecutionViewModel.ImportResultSeverity):
                 UpdateMessageBar();
                 break;
             case nameof(ImportViewModel.HasItems) or nameof(ImportViewModel.IsAnalyzing) or nameof(ImportViewModel.IsImporting):
@@ -91,7 +91,7 @@ public sealed partial class ImportPage : Page
     /// <summary>Shows the most urgent open message; the rest wait behind it.</summary>
     private void UpdateMessageBar()
     {
-        var open = ImportPagePolicy.OpenMessages(ViewModel.ShowImportFailure, ViewModel.ShowRejectedWarning, ViewModel.ShowImportResult);
+        var open = ImportPagePolicy.OpenMessages(ViewModel.Execution.ShowImportFailure, ViewModel.ShowRejectedWarning, ViewModel.Execution.ShowImportResult);
         if (open.Count == 0)
         {
             _shownMessage = null;
@@ -105,8 +105,8 @@ public sealed partial class ImportPage : Page
         {
             case ImportMessageKind.Failure:
                 ImportMessageBar.Severity = InfoBarSeverity.Error;
-                ImportMessageBar.Title = ViewModel.ImportFailureTitle;
-                ImportMessageBar.Message = ViewModel.ImportFailureMessage;
+                ImportMessageBar.Title = ViewModel.Execution.ImportFailureTitle;
+                ImportMessageBar.Message = ViewModel.Execution.ImportFailureMessage;
                 break;
             case ImportMessageKind.Rejected:
                 ImportMessageBar.Severity = InfoBarSeverity.Warning;
@@ -114,9 +114,9 @@ public sealed partial class ImportPage : Page
                 ImportMessageBar.Message = UiText.Format("Import_RejectedWarningMessage", ViewModel.RejectedCount);
                 break;
             default:
-                ImportMessageBar.Severity = ViewModel.ImportResultSeverity;
-                ImportMessageBar.Title = ViewModel.ImportResultTitle;
-                ImportMessageBar.Message = ViewModel.ImportResultMessage;
+                ImportMessageBar.Severity = ViewModel.Execution.ImportResultSeverity;
+                ImportMessageBar.Title = ViewModel.Execution.ImportResultTitle;
+                ImportMessageBar.Message = ViewModel.Execution.ImportResultMessage;
                 break;
         }
 
@@ -129,9 +129,9 @@ public sealed partial class ImportPage : Page
     {
         switch (_shownMessage)
         {
-            case ImportMessageKind.Failure: ViewModel.ShowImportFailure = false; break;
+            case ImportMessageKind.Failure: ViewModel.Execution.ShowImportFailure = false; break;
             case ImportMessageKind.Rejected: ViewModel.ShowRejectedWarning = false; break;
-            case ImportMessageKind.Result: ViewModel.ShowImportResult = false; break;
+            case ImportMessageKind.Result: ViewModel.Execution.ShowImportResult = false; break;
         }
         // The bar closes itself on this click; the next message, if any, reopens it.
         DispatcherQueue.TryEnqueue(UpdateMessageBar);
@@ -605,7 +605,7 @@ public sealed partial class ImportPage : Page
 
     private void ConfirmImport_Click(object sender, RoutedEventArgs e)
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.Confirm",
-            () => ViewModel.ImportAllAsync());
+            () => ViewModel.Execution.ImportAllAsync());
 
     private bool _pickReviewAuthor;
     private void PickReviewAuthor_Click(object sender, RoutedEventArgs e)

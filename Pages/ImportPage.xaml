@@ -433,37 +433,37 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="ReviewArtworkInput" x:Uid="Import_LookupInput"
-                                 Text="{x:Bind ViewModel.ReviewArtworkId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Text="{x:Bind ViewModel.LinkMatch.ReviewArtworkId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  KeyDown="ReviewArtworkInput_KeyDown" />
                         <ComboBox Grid.Column="1" x:Uid="Import_LookupProvider" MinWidth="110"
                                   ItemsSource="{x:Bind ViewModel.ReviewArtworkProviderIds}"
-                                  SelectedItem="{x:Bind ViewModel.ReviewArtworkProviderId, Mode=TwoWay}" />
+                                  SelectedItem="{x:Bind ViewModel.LinkMatch.ReviewArtworkProviderId, Mode=TwoWay}" />
                         <Button Grid.Column="2" x:Uid="Import_LookupFetch" Style="{StaticResource AccentButtonStyle}"
                                 IsEnabled="{x:Bind ViewModel.HasSelectedReviewItems, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.FetchReviewArtworkCommand}" />
                     </Grid>
-                    <TextBlock Text="{x:Bind ViewModel.LinkMatchText, Mode=OneWay}"
+                    <TextBlock Text="{x:Bind ViewModel.LinkMatch.LinkMatchText, Mode=OneWay}"
                                TextWrapping="Wrap"
-                               Visibility="{x:Bind ViewModel.LinkMatchVisibility, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.LinkMatch.LinkMatchVisibility, Mode=OneWay}"
                                AutomationProperties.LiveSetting="Polite"
                                Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="LinkMissingBlock"
                                TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                Style="{StaticResource CaptionTextBlockStyle}"
-                               Visibility="{x:Bind ViewModel.LinkMissingVisibility, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.LinkMatch.LinkMissingVisibility, Mode=OneWay}"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                     <!-- Episodes of the share nothing was taken from: not missing, just not started. -->
                     <TextBlock x:Name="LinkUnstartedBlock" TextWrapping="Wrap"
                                Style="{StaticResource CaptionTextBlockStyle}"
-                               Visibility="{x:Bind ViewModel.LinkUnstartedVisibility, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.LinkMatch.LinkUnstartedVisibility, Mode=OneWay}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <!-- Orange rather than the caution yellow: not lost, the library has it. -->
                     <TextBlock x:Name="LinkInLibraryBlock"
                                TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource AttentionTextBrush}"
-                               Visibility="{x:Bind ViewModel.LinkInLibraryVisibility, Mode=OneWay}" />
+                               Visibility="{x:Bind ViewModel.LinkMatch.LinkInLibraryVisibility, Mode=OneWay}" />
                 </StackPanel>
             </Border>
             <!-- Appears with a selection: everything that can be done to the selected cards, in one row. -->
@@ -593,22 +593,22 @@
         <StackPanel MaxWidth="720" Spacing="{StaticResource Space8}"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
 
-            <TextBlock Text="{x:Bind ViewModel.TransactionStatusText, Mode=OneWay}"
+            <TextBlock Text="{x:Bind ViewModel.Execution.TransactionStatusText, Mode=OneWay}"
                        Style="{ThemeResource SubtitleTextBlockStyle}"
                        HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
             <ProgressBar Minimum="0"
-                         Maximum="{x:Bind ViewModel.ExecutionProgress.TotalCount, Mode=OneWay}"
-                         Value="{x:Bind ViewModel.ExecutionProgress.CompletedCount, Mode=OneWay}"
+                         Maximum="{x:Bind ViewModel.Execution.ExecutionProgress.TotalCount, Mode=OneWay}"
+                         Value="{x:Bind ViewModel.Execution.ExecutionProgress.CompletedCount, Mode=OneWay}"
                          Height="4" HorizontalAlignment="Stretch" />
-            <TextBlock Text="{x:Bind ViewModel.TransactionProgressCountsText, Mode=OneWay}"
+            <TextBlock Text="{x:Bind ViewModel.Execution.TransactionProgressCountsText, Mode=OneWay}"
                        HorizontalAlignment="Center"
                        Style="{ThemeResource CaptionTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <Button x:Uid="Import_CancelButton"
                     HorizontalAlignment="Center"
                     Style="{ThemeResource AccentButtonStyle}"
-                    Command="{x:Bind ViewModel.CancelImportCommand}"
-                    Visibility="{x:Bind ViewModel.ExecutionProgress.Phase, Mode=OneWay, Converter={StaticResource PhaseToCancelButtonVisibilityConverter}}" />
+                    Command="{x:Bind ViewModel.Execution.CancelImportCommand}"
+                    Visibility="{x:Bind ViewModel.Execution.ExecutionProgress.Phase, Mode=OneWay, Converter={StaticResource PhaseToCancelButtonVisibilityConverter}}" />
         </StackPanel>
     </Grid>
     </Grid>

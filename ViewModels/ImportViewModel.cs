@@ -18,15 +18,6 @@ namespace KoikatsuSceneGallery.ViewModels;
 
 public partial class ImportViewModel : ObservableObject
 {
-    /// <summary>
-    /// Files the rating of the cards an import committed. Forwarded to the execution child;
-    /// set by the app, null in tests that build this view model alone.
-    /// </summary>
-    internal Func<IReadOnlyList<string>, IEnumerable<ImportItem>, Task>? FileCommittedRatings
-    {
-        get => Execution.FileCommittedRatings;
-        set => Execution.FileCommittedRatings = value;
-    }
 
     private readonly ImportService _importService;
     private readonly ImportArtworkAssignment _artworkAssignment;
@@ -78,31 +69,10 @@ public partial class ImportViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RefreshLibraryIndexCommand), nameof(ConfirmImportCommand))]
     public partial bool IsImporting { get; set; }
 
-    internal ImportExecutionProgressSnapshot? ExecutionProgress => Execution.ExecutionProgress;
 
-    public string TransactionStatusText
-    {
-        get => Execution.TransactionStatusText;
-        set => Execution.TransactionStatusText = value;
-    }
 
-    public bool ShowImportFailure
-    {
-        get => Execution.ShowImportFailure;
-        set => Execution.ShowImportFailure = value;
-    }
 
-    public string ImportFailureTitle
-    {
-        get => Execution.ImportFailureTitle;
-        set => Execution.ImportFailureTitle = value;
-    }
 
-    public string ImportFailureMessage
-    {
-        get => Execution.ImportFailureMessage;
-        set => Execution.ImportFailureMessage = value;
-    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
@@ -121,16 +91,9 @@ public partial class ImportViewModel : ObservableObject
             AutoImportIdentifiedAsync().Observe(_logger, "Import.AutoImport");
     }
     public int ImportableCount => Items.Count(item => ImportReviewPolicy.CanExecute(item.Status, item.DestinationPath));
-    public bool CanConfirmImport => IsReviewWorkspaceEnabled && !IsArtworkLookupPending
-        && (CardsToImportCount > 0 || ModsToInstallCount > 0);
+    public bool CanConfirmImport => IsReviewWorkspaceEnabled && !LinkMatch.IsArtworkLookupPending
+        && (CardsToImportCount > 0 || ModsPane.InstallableCount > 0);
 
-    /// <summary>
-    /// A post URL typed but not yet applied. Importing then would file the
-    /// cards it was meant for without that post, so the import waits until a
-    /// fetch succeeds (which empties the box) or the user clears it. A failed
-    /// fetch leaves the text, and so the cards still unidentified, in place.
-    /// </summary>
-    public bool IsArtworkLookupPending => LinkMatch.IsArtworkLookupPending;
 
     /// <summary>
     /// Importable cards with no identified author. They go to the unknown
@@ -159,10 +122,10 @@ public partial class ImportViewModel : ObservableObject
 
     public string ReviewSummaryText => Review.ReviewSummaryText;
     public string ReviewSelectionText => Review.ReviewSelectionText;
-    public string ImportActionText => IsArtworkLookupPending
+    public string ImportActionText => LinkMatch.IsArtworkLookupPending
         ? GetLocalizedString("Import_Action_LookupPending")
         : string.Format(GetLocalizedString("Import_ActionCount"), ImportableCount);
-    public string ImportCompactActionText => IsArtworkLookupPending
+    public string ImportCompactActionText => LinkMatch.IsArtworkLookupPending
         ? GetLocalizedString("Import_Action_LookupPendingCompact")
         : string.Format(GetLocalizedString("Import_ActionCountCompact"), ImportableCount);
     public Visibility ReviewSelectionEditorVisibility => Review.ReviewSelectionEditorVisibility;
@@ -191,29 +154,8 @@ public partial class ImportViewModel : ObservableObject
     internal static int MissingNamesShown => ImportLinkMatchViewModel.MissingNamesShown;
     internal static string NamesWithMore(IReadOnlyList<string> names) => ImportLinkMatchViewModel.NamesWithMore(names);
 
-    public string? ReviewArtworkProviderId
-    {
-        get => LinkMatch.ReviewArtworkProviderId;
-        set => LinkMatch.ReviewArtworkProviderId = value;
-    }
 
-    public string? ReviewArtworkId
-    {
-        get => LinkMatch.ReviewArtworkId;
-        set => LinkMatch.ReviewArtworkId = value;
-    }
 
-    public string LinkMatchText => LinkMatch.LinkMatchText;
-    public Visibility LinkMatchVisibility => LinkMatch.LinkMatchVisibility;
-    public string LinkMissingText => LinkMatch.LinkMissingText;
-    public Visibility LinkMissingVisibility => LinkMatch.LinkMissingVisibility;
-    public IReadOnlyList<ListedFile> LinkMissingFiles => LinkMatch.LinkMissingFiles;
-    public IReadOnlyList<ListedFile> LinkInLibraryFiles => LinkMatch.LinkInLibraryFiles;
-    public IReadOnlyList<UnstartedFolder> LinkUnstartedFolders => LinkMatch.LinkUnstartedFolders;
-    public string LinkUnstartedText => LinkMatch.LinkUnstartedText;
-    public Visibility LinkUnstartedVisibility => LinkMatch.LinkUnstartedVisibility;
-    public string LinkInLibraryText => LinkMatch.LinkInLibraryText;
-    public Visibility LinkInLibraryVisibility => LinkMatch.LinkInLibraryVisibility;
 
     private void ScheduleLinkMatch(string? input) => LinkMatch.Schedule(input);
 
@@ -239,7 +181,6 @@ public partial class ImportViewModel : ObservableObject
 
     // Fills the post-URL box from clipboard text. Fetching and applying stay with the user.
     // Returns true when the box took the text.
-    public bool TryFillArtworkFromClipboard(string? text) => LinkMatch.TryFillFromClipboard(text);
 
     public int ReviewRatingOverrideIndex
     {
@@ -257,7 +198,6 @@ public partial class ImportViewModel : ObservableObject
     public Visibility ClearReviewRatingFilterVisibility => Review.ClearReviewRatingFilterVisibility;
     public string ReviewFilterEmptyText => Review.ReviewFilterEmptyText;
 
-    public string TransactionProgressCountsText => Execution.TransactionProgressCountsText;
 
     [ObservableProperty]
     public partial bool HasAnalyzingItems { get; set; }
@@ -340,32 +280,10 @@ public partial class ImportViewModel : ObservableObject
     // Zipmods dropped with the cards get their own section of the list. They are not part of
     // the library: their box means "install", and the import button installs the checked ones
     // into the gallery's folder under each game's mods folder.
-    public IReadOnlyList<ModReviewItem> Mods => ModsPane.Items;
 
-    /// <summary>The outcome of the last import: cards, mods, links and what was skipped, in one place.</summary>
-    public bool ShowImportResult
-    {
-        get => Execution.ShowImportResult;
-        set => Execution.ShowImportResult = value;
-    }
 
-    public string ImportResultTitle
-    {
-        get => Execution.ImportResultTitle;
-        set => Execution.ImportResultTitle = value;
-    }
 
-    public string ImportResultMessage
-    {
-        get => Execution.ImportResultMessage;
-        set => Execution.ImportResultMessage = value;
-    }
 
-    public Microsoft.UI.Xaml.Controls.InfoBarSeverity ImportResultSeverity
-    {
-        get => Execution.ImportResultSeverity;
-        set => Execution.ImportResultSeverity = value;
-    }
 
     /// <summary>Whether unidentified cards go to the unknown folder with the rest. Shown, with their count, beside the import button.</summary>
     [ObservableProperty]
@@ -373,7 +291,6 @@ public partial class ImportViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ConfirmImportCommand))]
     public partial bool IncludeUnidentified { get; set; } = true;
 
-    public int ModsToInstallCount => ModsPane.InstallableCount;
     public int CardsToImportCount => IncludeUnidentified ? ImportableCount : ImportableCount - UnidentifiedImportableCount;
     public string IncludeUnidentifiedText => string.Format(GetLocalizedString("Import_IncludeUnidentified"), UnidentifiedImportableCount);
     public Visibility IncludeUnidentifiedVisibility => UnidentifiedImportableCount > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -383,9 +300,9 @@ public partial class ImportViewModel : ObservableObject
     {
         get
         {
-            if (IsArtworkLookupPending) return GetLocalizedString("Import_Action_LookupPending");
+            if (LinkMatch.IsArtworkLookupPending) return GetLocalizedString("Import_Action_LookupPending");
             var cards = CardsToImportCount;
-            var mods = ModsToInstallCount;
+            var mods = ModsPane.InstallableCount;
             return (cards, mods) switch
             {
                 (0, 0) => GetLocalizedString("Import_Plan_Nothing"),
@@ -597,7 +514,7 @@ public partial class ImportViewModel : ObservableObject
         OnPropertyChanged(nameof(ImportCompactActionText));
         OnPropertyChanged(nameof(ImportPlanText));
         OnPropertyChanged(nameof(CardsToImportCount));
-        OnPropertyChanged(nameof(ModsToInstallCount));
+        OnPropertyChanged(nameof(ModsPane.InstallableCount));
         OnPropertyChanged(nameof(IncludeUnidentifiedText));
         OnPropertyChanged(nameof(IncludeUnidentifiedVisibility));
     }
@@ -644,7 +561,7 @@ public partial class ImportViewModel : ObservableObject
         if (Intake.IsAnalyzing)
         {
             // New cards are coming: a result kept from the previous post no longer describes the list.
-            if (string.IsNullOrWhiteSpace(ReviewArtworkId)) ClearLinkMatch();
+            if (string.IsNullOrWhiteSpace(LinkMatch.ReviewArtworkId)) ClearLinkMatch();
             NotifyReviewWorkspaceState();
             return;
         }
@@ -652,8 +569,8 @@ public partial class ImportViewModel : ObservableObject
         ReconcileReviewStates();
         // After the reconcile: a match started earlier would see the list without the new cards.
         // A URL is waiting, so match the cards that just arrived.
-        if (!string.IsNullOrWhiteSpace(ReviewArtworkId))
-            ScheduleLinkMatch(ReviewArtworkId);
+        if (!string.IsNullOrWhiteSpace(LinkMatch.ReviewArtworkId))
+            ScheduleLinkMatch(LinkMatch.ReviewArtworkId);
     }
 
 
@@ -868,24 +785,11 @@ public partial class ImportViewModel : ObservableObject
         await Execution.ExecuteImportAsync(eligible, "Import_Summary_AutoSuccess");
     }
 
-    /// <summary>
-    /// Asks the user what to do with each conflict, after everything else was imported. Null
-    /// means the question was dismissed: the conflicting cards stay in the list, undecided.
-    /// </summary>
-    public Func<IReadOnlyList<ImportConflict>, Task<IReadOnlyDictionary<ImportConflict, ImportConflictChoice>?>>? ResolveConflicts
-    {
-        get => Execution.ResolveConflicts;
-        set => Execution.ResolveConflicts = value;
-    }
 
-    /// <summary>Starts the import (the page's confirm button calls this directly).</summary>
-    internal Task ImportAllAsync() => Execution.ImportAllAsync();
 
     [RelayCommand(CanExecute = nameof(CanConfirmImport))]
     private Task ConfirmImportAsync() => Execution.ImportAllAsync();
 
-    [RelayCommand]
-    private void CancelImport() => Execution.Cancel();
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task RefreshLibraryIndexAsync()
@@ -944,7 +848,7 @@ public partial class ImportViewModel : ObservableObject
         ClearMods();
         Intake.ClearArchiveOrigins();
         Intake.DeleteStagingInBackground();
-        ShowImportResult = false;
+        Execution.ShowImportResult = false;
         HasItems = false;
         UpdateCounts();
     }
@@ -1101,7 +1005,7 @@ public partial class ImportViewModel : ObservableObject
         if (selected.Count == 0) return;
 
         var request = new ImportReviewEditRequest(applyArtwork, applyAuthor, applyRating,
-            ReviewArtworkId, ReviewArtworkProviderId, ReviewAuthorId, ReviewAuthorProviderId,
+            LinkMatch.ReviewArtworkId, LinkMatch.ReviewArtworkProviderId, ReviewAuthorId, ReviewAuthorProviderId,
             ReviewRatingOverrideIndex);
         var validation = ImportReviewEditService.Validate(request);
         if (validation != ImportReviewEditStatus.Ready)
@@ -1140,7 +1044,7 @@ public partial class ImportViewModel : ObservableObject
             if (applyArtwork)
             {
                 LinkMatch.KeepMatchOnClear = true;
-                try { ReviewArtworkProviderId = null; ReviewArtworkId = null; }
+                try { LinkMatch.ReviewArtworkProviderId = null; LinkMatch.ReviewArtworkId = null; }
                 finally { LinkMatch.KeepMatchOnClear = false; }
             }
             if (applyRating) ReviewRatingOverrideIndex = 0;
