@@ -976,79 +976,12 @@ public partial class ImportViewModel : ObservableObject
 
     private void UpdateSelectionCounts() => Assignment.UpdateSelectionCounts();
 
-    [RelayCommand]
-    private void ToggleAllUnknownSelection() => Assignment.ToggleAllUnknownSelection();
-
-    [RelayCommand]
-    private void ToggleAllFetchFailedSelection() => Assignment.ToggleAllFetchFailedSelection();
-
-    [RelayCommand]
-    private void SetBatchRatingForFetchFailed(ContentRating rating) => Assignment.SetBatchRatingForFetchFailed(rating);
-
-    [RelayCommand]
-    private void SetBatchRatingForUnknown(ContentRating rating) => Assignment.SetBatchRatingForUnknown(rating);
-
-    [RelayCommand]
-    private Task AssignAuthorToUnknownGroupAsync(ImportUnknownGroup group) => Assignment.AssignAuthorToUnknownGroupAsync(group);
-
-    [RelayCommand]
-    private Task AssignArtworkIdToUnknownGroupAsync(ImportUnknownGroup group) => Assignment.AssignArtworkIdToUnknownGroupAsync(group);
-
-    private bool CanAssignBatchAuthorIdToUnknown() => Assignment.CanAssignBatchAuthorIdToUnknown();
-
-    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToUnknown))]
-    private Task AssignBatchAuthorIdToUnknownAsync() => Assignment.AssignBatchAuthorIdToUnknownAsync();
-
-    private bool CanAssignBatchArtworkIdToUnknown() => Assignment.CanAssignBatchArtworkIdToUnknown();
-
-    [RelayCommand(CanExecute = nameof(CanAssignBatchArtworkIdToUnknown))]
-    private Task AssignBatchArtworkIdToUnknownAsync() => Assignment.AssignBatchArtworkIdToUnknownAsync();
-
-    [RelayCommand]
-    private void RemoveUnknownGroup(ImportUnknownGroup group) => Assignment.RemoveUnknownGroup(group);
-
-    [RelayCommand]
-    private void RemoveUnknownItem(ImportItem item) => Assignment.RemoveUnknownItem(item);
-
-    [RelayCommand]
-    private Task AssignAuthorAsync(ImportArtworkGroup group) => Assignment.AssignAuthorAsync(group);
-
-    private bool CanAssignBatchAuthorIdToFetchFailed() => Assignment.CanAssignBatchAuthorIdToFetchFailed();
-
-    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToFetchFailed))]
-    private Task AssignBatchAuthorIdToFetchFailedAsync() => Assignment.AssignBatchAuthorIdToFetchFailedAsync();
-
-    [RelayCommand(CanExecute = nameof(CanUndoManualAssignment))]
-    private Task UndoManualAssignmentAsync() => Assignment.UndoManualAssignmentAsync();
-
     private void CaptureUndo(ManualAssignmentSource source, IReadOnlyList<ImportItem> items) =>
         Assignment.Capture(source, items);
 
     private void OnAssignmentPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         OnPropertyChanged(e.PropertyName);
-        switch (e.PropertyName)
-        {
-            case nameof(ImportAssignmentViewModel.SelectedUnknownCount):
-                AssignBatchAuthorIdToUnknownCommand.NotifyCanExecuteChanged();
-                AssignBatchArtworkIdToUnknownCommand.NotifyCanExecuteChanged();
-                break;
-            case nameof(ImportAssignmentViewModel.SelectedFetchFailedCount):
-            case nameof(ImportAssignmentViewModel.BatchFetchFailedAuthorId):
-                AssignBatchAuthorIdToFetchFailedCommand.NotifyCanExecuteChanged();
-                break;
-            case nameof(ImportAssignmentViewModel.BatchManualAuthorId):
-                AssignBatchAuthorIdToUnknownCommand.NotifyCanExecuteChanged();
-                break;
-            case nameof(ImportAssignmentViewModel.BatchManualArtworkId):
-                AssignBatchArtworkIdToUnknownCommand.NotifyCanExecuteChanged();
-                break;
-            case nameof(CanUndoManualAssignment):
-                UndoManualAssignmentCommand.NotifyCanExecuteChanged();
-                break;
-        }
     }
-
-    private bool CanUndoManualAssignment() => Assignment.CanUndoManualAssignment;
 
 }

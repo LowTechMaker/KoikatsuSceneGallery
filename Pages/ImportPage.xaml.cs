@@ -672,7 +672,7 @@ public sealed partial class ImportPage : Page
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AssignAuthor", async () =>
         {
         if (sender is Button { CommandParameter: ImportArtworkGroup group })
-            await ViewModel.AssignAuthorCommand.ExecuteAsync(group);
+            await ViewModel.Assignment.AssignAuthorCommand.ExecuteAsync(group);
         });
 
     private ImportArtworkGroup? _pickTarget;
@@ -799,28 +799,28 @@ public sealed partial class ImportPage : Page
         {
             _pickTarget.ManualAuthorId = author.Id;
             _pickTarget.ManualAuthorProviderId = author.ProviderId;
-            await ViewModel.AssignAuthorCommand.ExecuteAsync(_pickTarget);
+            await ViewModel.Assignment.AssignAuthorCommand.ExecuteAsync(_pickTarget);
             _pickTarget = null;
         }
         else if (_pickTargetUnknownGroup is not null)
         {
             _pickTargetUnknownGroup.ManualAuthorId = author.Id;
             _pickTargetUnknownGroup.ManualAuthorProviderId = author.ProviderId;
-            await ViewModel.AssignAuthorToUnknownGroupCommand.ExecuteAsync(_pickTargetUnknownGroup);
+            await ViewModel.Assignment.AssignAuthorToUnknownGroupCommand.ExecuteAsync(_pickTargetUnknownGroup);
             _pickTargetUnknownGroup = null;
         }
         else if (_pickBatchUnknownAuthor)
         {
             ViewModel.Assignment.BatchManualAuthorId = author.Id;
             ViewModel.Assignment.BatchManualAuthorProviderId = author.ProviderId;
-            await ViewModel.AssignBatchAuthorIdToUnknownCommand.ExecuteAsync(null);
+            await ViewModel.Assignment.AssignBatchAuthorIdToUnknownCommand.ExecuteAsync(null);
             _pickBatchUnknownAuthor = false;
         }
         else if (_pickBatchFetchFailedAuthor)
         {
             ViewModel.Assignment.BatchFetchFailedAuthorId = author.Id;
             ViewModel.Assignment.BatchFetchFailedAuthorProviderId = author.ProviderId;
-            await ViewModel.AssignBatchAuthorIdToFetchFailedCommand.ExecuteAsync(null);
+            await ViewModel.Assignment.AssignBatchAuthorIdToFetchFailedCommand.ExecuteAsync(null);
             _pickBatchFetchFailedAuthor = false;
         }
         });
@@ -829,14 +829,14 @@ public sealed partial class ImportPage : Page
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AssignUnknownAuthor", async () =>
         {
         if (sender is Button { CommandParameter: ImportUnknownGroup group })
-            await ViewModel.AssignAuthorToUnknownGroupCommand.ExecuteAsync(group);
+            await ViewModel.Assignment.AssignAuthorToUnknownGroupCommand.ExecuteAsync(group);
         });
 
     private void AssignArtworkIdToUnknownGroup_Click(object sender, RoutedEventArgs e)
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AssignUnknownArtwork", async () =>
         {
         if (sender is Button { CommandParameter: ImportUnknownGroup group })
-            await ViewModel.AssignArtworkIdToUnknownGroupCommand.ExecuteAsync(group);
+            await ViewModel.Assignment.AssignArtworkIdToUnknownGroupCommand.ExecuteAsync(group);
         });
 
     private void SearchSauceNaoForUnknown_Click(object sender, RoutedEventArgs e)
@@ -1010,27 +1010,27 @@ public sealed partial class ImportPage : Page
     }
 
     private void SetBatchRatingFetchFailed_AllAges(object sender, RoutedEventArgs e) =>
-        ViewModel.SetBatchRatingForFetchFailedCommand.Execute(ContentRating.AllAges);
+        ViewModel.Assignment.SetBatchRatingForFetchFailedCommand.Execute(ContentRating.AllAges);
 
     private void SetBatchRatingFetchFailed_R18(object sender, RoutedEventArgs e) =>
-        ViewModel.SetBatchRatingForFetchFailedCommand.Execute(ContentRating.R18);
+        ViewModel.Assignment.SetBatchRatingForFetchFailedCommand.Execute(ContentRating.R18);
 
     private void SetBatchRatingFetchFailed_R18G(object sender, RoutedEventArgs e) =>
-        ViewModel.SetBatchRatingForFetchFailedCommand.Execute(ContentRating.R18G);
+        ViewModel.Assignment.SetBatchRatingForFetchFailedCommand.Execute(ContentRating.R18G);
 
     private void SetBatchRatingUnknown_AllAges(object sender, RoutedEventArgs e) =>
-        ViewModel.SetBatchRatingForUnknownCommand.Execute(ContentRating.AllAges);
+        ViewModel.Assignment.SetBatchRatingForUnknownCommand.Execute(ContentRating.AllAges);
 
     private void SetBatchRatingUnknown_R18(object sender, RoutedEventArgs e) =>
-        ViewModel.SetBatchRatingForUnknownCommand.Execute(ContentRating.R18);
+        ViewModel.Assignment.SetBatchRatingForUnknownCommand.Execute(ContentRating.R18);
 
     private void SetBatchRatingUnknown_R18G(object sender, RoutedEventArgs e) =>
-        ViewModel.SetBatchRatingForUnknownCommand.Execute(ContentRating.R18G);
+        ViewModel.Assignment.SetBatchRatingForUnknownCommand.Execute(ContentRating.R18G);
 
     private void RemoveUnknownGroup_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { CommandParameter: ImportUnknownGroup group })
-            ViewModel.RemoveUnknownGroupCommand.Execute(group);
+            ViewModel.Assignment.RemoveUnknownGroupCommand.Execute(group);
     }
 
     private void RemoveReviewItem_Click(object sender, RoutedEventArgs e)
@@ -1042,7 +1042,7 @@ public sealed partial class ImportPage : Page
     private void RemoveUnknownItem_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { CommandParameter: ImportItem item })
-            ViewModel.RemoveUnknownItemCommand.Execute(item);
+            ViewModel.Assignment.RemoveUnknownItemCommand.Execute(item);
     }
 
 }

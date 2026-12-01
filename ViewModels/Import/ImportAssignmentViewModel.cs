@@ -5,6 +5,7 @@ using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using Microsoft.UI.Dispatching;
 using SceneGallery.PluginSdk;
+using CommunityToolkit.Mvvm.Input;
 
 namespace KoikatsuSceneGallery.ViewModels;
 
@@ -36,30 +37,37 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedUnknownItems))]
+    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToUnknownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AssignBatchArtworkIdToUnknownCommand))]
     public partial int SelectedUnknownCount { get; set; }
 
     public bool HasSelectedUnknownItems => SelectedUnknownCount > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedFetchFailedGroups))]
+    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToFetchFailedCommand))]
     public partial int SelectedFetchFailedCount { get; set; }
 
     public bool HasSelectedFetchFailedGroups => SelectedFetchFailedCount > 0;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToUnknownCommand))]
     public partial string? BatchManualAuthorId { get; set; }
 
     public string? BatchManualAuthorProviderId { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignBatchArtworkIdToUnknownCommand))]
     public partial string? BatchManualArtworkId { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignBatchAuthorIdToFetchFailedCommand))]
     public partial string? BatchFetchFailedAuthorId { get; set; }
 
     public string? BatchFetchFailedAuthorProviderId { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UndoManualAssignmentCommand))]
     public partial bool CanUndoManualAssignment { get; set; }
 
     internal ImportAssignmentViewModel(
@@ -285,7 +293,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         BatchAuthors.Add(new SelectableAuthor(authorName, authorId, providerId));
     }
 
-    internal void ToggleAllUnknownSelection()
+    [RelayCommand]
+    public void ToggleAllUnknownSelection()
     {
         bool shouldSelect = SelectedUnknownCount < _board.UnknownGroups.Count;
         foreach (var group in _board.UnknownGroups)
@@ -294,7 +303,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         UpdateSelectedUnknownCount();
     }
 
-    internal void ToggleAllFetchFailedSelection()
+    [RelayCommand]
+    public void ToggleAllFetchFailedSelection()
     {
         bool shouldSelect = SelectedFetchFailedCount < _board.FetchFailedGroups.Count;
         foreach (var group in _board.FetchFailedGroups)
@@ -303,7 +313,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         UpdateSelectedFetchFailedCount();
     }
 
-    internal void SetBatchRatingForFetchFailed(ContentRating rating)
+    [RelayCommand]
+    public void SetBatchRatingForFetchFailed(ContentRating rating)
     {
         foreach (var group in _board.FetchFailedGroups.Where(g => g.IsSelected))
             foreach (var item in group.Files)
@@ -312,7 +323,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         _updateCounts();
     }
 
-    internal void SetBatchRatingForUnknown(ContentRating rating)
+    [RelayCommand]
+    public void SetBatchRatingForUnknown(ContentRating rating)
     {
         foreach (var group in _board.UnknownGroups.Where(g => g.IsSelected))
             foreach (var item in group.Files)
@@ -321,7 +333,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         _updateCounts();
     }
 
-    internal async Task AssignAuthorToUnknownGroupAsync(ImportUnknownGroup group)
+    [RelayCommand]
+    public async Task AssignAuthorToUnknownGroupAsync(ImportUnknownGroup group)
     {
         if (!group.CanAssignAuthor) return;
 
@@ -341,7 +354,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         _updateCounts();
     }
 
-    internal async Task AssignArtworkIdToUnknownGroupAsync(ImportUnknownGroup group)
+    [RelayCommand]
+    public async Task AssignArtworkIdToUnknownGroupAsync(ImportUnknownGroup group)
     {
         if (!group.CanAssignArtworkId) return;
 
@@ -361,7 +375,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
     internal bool CanAssignBatchAuthorIdToUnknown() =>
         SelectedUnknownCount > 0 && !string.IsNullOrWhiteSpace(BatchManualAuthorId);
 
-    internal async Task AssignBatchAuthorIdToUnknownAsync()
+    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToUnknown))]
+    public async Task AssignBatchAuthorIdToUnknownAsync()
     {
         var groups = _board.UnknownGroups.Where(g => g.IsSelected).ToList();
         if (groups.Count == 0 || string.IsNullOrWhiteSpace(BatchManualAuthorId))
@@ -391,7 +406,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
     internal bool CanAssignBatchArtworkIdToUnknown() =>
         SelectedUnknownCount > 0 && !string.IsNullOrWhiteSpace(BatchManualArtworkId);
 
-    internal async Task AssignBatchArtworkIdToUnknownAsync()
+    [RelayCommand(CanExecute = nameof(CanAssignBatchArtworkIdToUnknown))]
+    public async Task AssignBatchArtworkIdToUnknownAsync()
     {
         var groups = _board.UnknownGroups.Where(g => g.IsSelected).ToList();
         if (groups.Count == 0 || string.IsNullOrWhiteSpace(BatchManualArtworkId))
@@ -413,7 +429,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         _updateCounts();
     }
 
-    internal void RemoveUnknownGroup(ImportUnknownGroup group)
+    [RelayCommand]
+    public void RemoveUnknownGroup(ImportUnknownGroup group)
     {
         var files = group.Files.ToList();
         _board.UnknownGroups.Remove(group);
@@ -422,7 +439,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         _updateCounts();
     }
 
-    internal void RemoveUnknownItem(ImportItem item)
+    [RelayCommand]
+    public void RemoveUnknownItem(ImportItem item)
     {
         foreach (var group in _board.UnknownGroups.ToList())
         {
@@ -435,7 +453,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         _updateCounts();
     }
 
-    internal async Task AssignAuthorAsync(ImportArtworkGroup group)
+    [RelayCommand]
+    public async Task AssignAuthorAsync(ImportArtworkGroup group)
     {
         if (!group.CanAssignAuthor) return;
 
@@ -459,7 +478,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
     internal bool CanAssignBatchAuthorIdToFetchFailed() =>
         SelectedFetchFailedCount > 0 && !string.IsNullOrWhiteSpace(BatchFetchFailedAuthorId);
 
-    internal async Task AssignBatchAuthorIdToFetchFailedAsync()
+    [RelayCommand(CanExecute = nameof(CanAssignBatchAuthorIdToFetchFailed))]
+    public async Task AssignBatchAuthorIdToFetchFailedAsync()
     {
         var groups = _board.FetchFailedGroups.Where(g => g.IsSelected).ToList();
         if (groups.Count == 0 || string.IsNullOrWhiteSpace(BatchFetchFailedAuthorId))
@@ -490,7 +510,8 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
         _updateCounts();
     }
 
-    internal async Task UndoManualAssignmentAsync()
+    [RelayCommand(CanExecute = nameof(CanUndoManualAssignment))]
+    public async Task UndoManualAssignmentAsync()
     {
         var undo = _manualHistory.TakeUndo();
         if (undo is null) return;

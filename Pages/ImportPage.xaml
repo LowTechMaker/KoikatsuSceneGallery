@@ -555,7 +555,7 @@
                     <Button.Flyout>
                         <MenuFlyout Placement="TopEdgeAlignedLeft">
                             <MenuFlyoutItem x:Uid="Import_More_Undo"
-                                            Command="{x:Bind ViewModel.UndoManualAssignmentCommand}"
+                                            Command="{x:Bind ViewModel.Assignment.UndoManualAssignmentCommand}"
                                             Visibility="{x:Bind ViewModel.Assignment.CanUndoManualAssignment, Mode=OneWay}" />
                             <MenuFlyoutItem x:Uid="Import_More_Clear"
                                             Command="{x:Bind ViewModel.ClearCommand}"
