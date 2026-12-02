@@ -22,6 +22,8 @@ public partial class App : Application
     private readonly CharacterCardService _characterCardService;
     private readonly CoordinateCardService _coordinateCardService = new();
     private readonly SceneCardCacheService _sceneCardCacheService;
+    private readonly CharacterCardCacheService _characterCardCacheService;
+    private readonly CoordinateCardCacheService _coordinateCardCacheService;
     private readonly SceneMetadataService _sceneMetadataService;
     private readonly CharacterMetadataService _characterMetadataService;
     private readonly CoordinateMetadataService _coordinateMetadataService;
@@ -42,6 +44,8 @@ public partial class App : Application
     {
         _characterCardService = new CharacterCardService(_characterAnnotations);
         _sceneCardCacheService = new SceneCardCacheService(_logger);
+        _characterCardCacheService = new CharacterCardCacheService(_logger);
+        _coordinateCardCacheService = new CoordinateCardCacheService(_logger);
         _sceneMetadataService = new SceneMetadataService(_logger);
         _characterMetadataService = new CharacterMetadataService(_logger);
         _coordinateMetadataService = new CoordinateMetadataService(_logger);
@@ -144,6 +148,7 @@ public partial class App : Application
             dispatcherQueue,
             _logger);
 
+        var postSidecarCache = new PostSidecarCache();
         GalleryViewModel? galleryViewModel = null;
         var settingsViewModel = new SettingsViewModel(
             _settingsService,
@@ -161,13 +166,14 @@ public partial class App : Application
             settingsViewModel,
             _pluginService,
             _thumbnailScheduler,
-            new SceneRatingResolver(_pluginService.Capabilities, _userCardRatings, _logger),
+            new SceneRatingResolver(_pluginService.Capabilities, _userCardRatings, _logger, postSidecarCache),
             _logger);
         var characterGalleryViewModel = new CharacterGalleryViewModel(
             _characterCardService,
             _settingsService,
             _thumbnailCacheService,
             _characterMetadataService,
+            _characterCardCacheService,
             settingsViewModel,
             _thumbnailScheduler,
             _logger);
@@ -176,6 +182,7 @@ public partial class App : Application
             _settingsService,
             _thumbnailCacheService,
             _coordinateMetadataService,
+            _coordinateCardCacheService,
             settingsViewModel,
             _thumbnailScheduler,
             _logger);
@@ -237,7 +244,8 @@ public partial class App : Application
             coordinateGalleryViewModel,
             authorsViewModel,
             localImportViewModel,
-            authorSourceCoordinator);
+            authorSourceCoordinator,
+            postSidecarCache);
 
         ApplyCornerStyle(settingsViewModel.SquareCorners);
         _mainWindow = new MainWindow();
@@ -254,6 +262,8 @@ public partial class App : Application
             new(() => Task.WhenAll(galleryViewModel.StopMetadataAsync(), _sceneMetadataService.StopAsync()),
                 _sceneMetadataService.DisposePersistence),
             new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose),
+            new(_characterCardCacheService.StopAsync, _characterCardCacheService.Dispose),
+            new(_coordinateCardCacheService.StopAsync, _coordinateCardCacheService.Dispose),
             new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); }),
             new(usageRecordService.StopAsync, usageRecordService.Dispose),
             new(settingsViewModel.FlushAsync, settingsViewModel.Dispose),
@@ -497,7 +507,7 @@ public partial class App : Application
             dispatcherQueue,
             _logger,
             // The tag cloud is read from the sidecars this rewrites.
-            () => Services.GetRequiredService<TagCloudService>().BuildAsync()
+            () => Services.GetRequiredService<TagCloudService>().BuildAsync(forceRefresh: true)
                 .Observe(_logger, "ArtworkRefetch.RebuildTagCloud"),
             activities: _activityCenter));
     }
@@ -577,7 +587,8 @@ public partial class App : Application
         CoordinateGalleryViewModel coordinateGalleryViewModel,
         AuthorsViewModel authorsViewModel,
         LocalImportViewModel localImportViewModel,
-        AuthorSourceCoordinator authorSourceCoordinator)
+        AuthorSourceCoordinator authorSourceCoordinator,
+        PostSidecarCache postSidecarCache)
     {
         Services.Add(_logger);
         // The services built on plugins are added later (AddPluginServices); this says when.
@@ -592,6 +603,8 @@ public partial class App : Application
         Services.Add(_thumbnailCacheService);
         Services.Add(_thumbnailScheduler);
         Services.Add(_sceneCardCacheService);
+        Services.Add(_characterCardCacheService);
+        Services.Add(_coordinateCardCacheService);
         Services.Add(_sceneMetadataService);
         Services.Add(_characterMetadataService);
         Services.Add(_characterAnnotations);
@@ -617,8 +630,9 @@ public partial class App : Application
         // Resolved lazily through the registry rather than captured here: the
         // card collections are rebuilt by every scan, so the lookup has to be
         // taken fresh at the moment a card is dragged out.
+        Services.Add(postSidecarCache);
         Services.Add(new TagCloudService(
-            Services.GetRequiredService<LibraryRegistry>(), _pluginService.Capabilities, _logger));
+            Services.GetRequiredService<LibraryRegistry>(), _pluginService.Capabilities, _logger, postSidecarCache));
         Services.Add(new TagDictionaryService(_pluginService.Capabilities, _logger));
         Services.Add(_userCardRatings);
         Services.Add(new InstalledModService(_settingsService.LoadConfigAsync, _logger, () => settingsViewModel.ModAnalysisEnabled));

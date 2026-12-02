@@ -125,4 +125,29 @@ public sealed class SceneCardCachePersistenceTests
         }
         finally { File.Delete(writer.CachePath); }
     }
+
+    [Fact]
+    public async Task CharacterAndCoordinateCardCachesPersistAndRejectLateWritesAfterStop()
+    {
+        using var charWriter = new ControlledCachePersistence();
+        using var coordWriter = new ControlledCachePersistence();
+        using var charCache = new CardCacheService(charWriter, charWriter.CachePath, "CharacterCardCache", charWriter.Create);
+        using var coordCache = new CardCacheService(coordWriter, coordWriter.CachePath, "CoordinateCardCache", coordWriter.Create);
+
+        var charEntry = new CachedCardEntry("char.png", 128, 1000, 252, 352, null, 900);
+        var coordEntry = new CachedCardEntry("coord.png", 256, 2000, 252, 352, "coord_thumb.jpg", 1800);
+        charCache.UpdateAll(new Dictionary<string, CachedCardEntry> { [charEntry.FilePath] = charEntry });
+        coordCache.UpdateAll(new Dictionary<string, CachedCardEntry> { [coordEntry.FilePath] = coordEntry });
+        charCache.SetThumbnailPath("char.png", "char_thumb.jpg");
+
+        await charCache.StopAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        await coordCache.StopAsync().WaitAsync(TimeSpan.FromSeconds(15));
+
+        charCache.Add(new("late-char.png", 1, 1, 1, 1, null));
+        coordCache.Remove(coordEntry.FilePath);
+
+        Assert.Equal("char_thumb.jpg", Assert.Single(charCache.LoadAll()).Value.ThumbnailPath);
+        Assert.Equal(coordEntry, Assert.Single(coordCache.LoadAll()).Value);
+        Assert.NotEqual(AppFiles.CharacterCardCache, AppFiles.CoordinateCardCache);
+    }
 }

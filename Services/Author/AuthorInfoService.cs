@@ -63,6 +63,7 @@ public sealed class AuthorInfoService : IDisposable
         [AuthorCardKind.Coordinate] = [],
     };
     private List<string> _roots = [];
+    private readonly NotificationBatcher _authorsChangedBatcher;
     private bool _isRebuilding;
     private bool _disposed;
 
@@ -90,6 +91,7 @@ public sealed class AuthorInfoService : IDisposable
     {
         _dispatcher = dispatcher;
         _logger = logger;
+        _authorsChangedBatcher = new(() => AuthorsChanged?.Invoke());
         ApplyProviderSnapshot(providers, destinationFolders);
     }
 
@@ -140,9 +142,15 @@ public sealed class AuthorInfoService : IDisposable
         PruneRemovedProviderDisplays();
 
         ProvidersChanged?.Invoke();
-        AuthorsChanged?.Invoke();
+        _authorsChangedBatcher.Notify();
         return true;
     }
+
+    /// <summary>
+    /// Coalesces per-card <see cref="AuthorsChanged"/> notifications during a bulk
+    /// gallery mutation into a single notification when the outermost scope exits.
+    /// </summary>
+    public IDisposable DeferNotifications() => _authorsChangedBatcher.Defer();
 
     public void UpdateRoots(IEnumerable<string> roots)
     {
@@ -185,7 +193,7 @@ public sealed class AuthorInfoService : IDisposable
                     _counts[kind].Clear();
                     _updatedTimes[kind].Clear();
                     PruneOrphanedDisplays();
-                    AuthorsChanged?.Invoke();
+                    NotifyAuthorsChanged();
                     break;
             }
         };
@@ -246,7 +254,7 @@ public sealed class AuthorInfoService : IDisposable
             _isRebuilding = false;
         }
 
-        AuthorsChanged?.Invoke();
+        _authorsChangedBatcher.Notify();
     }
 
     /// <summary>Re-fetches one author from the network, bypassing the plugin's cache.</summary>
@@ -585,7 +593,7 @@ public sealed class AuthorInfoService : IDisposable
     private void NotifyAuthorsChanged()
     {
         if (!_isRebuilding)
-            AuthorsChanged?.Invoke();
+            _authorsChangedBatcher.Notify();
     }
 
     private IAuthorSource? FindProvider(string providerId)

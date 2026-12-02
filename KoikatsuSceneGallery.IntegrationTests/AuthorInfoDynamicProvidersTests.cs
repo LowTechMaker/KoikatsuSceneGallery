@@ -181,6 +181,38 @@ public sealed partial class AuthorInfoDynamicProvidersTests : IDisposable
         Assert.Equal(1, Volatile.Read(ref providersChanged));
     }
 
+    [Fact]
+    public void SuppressionCoalescesBatchAddsAndRebuildsIntoSingleAuthorsChanged()
+    {
+        var controller = DispatcherActivation.Run(DispatcherQueueController.CreateOnDedicatedThread);
+        var authorDir = Path.Combine(_root, "Batch Author (creator09)");
+        Directory.CreateDirectory(authorDir);
+
+        var remote = new BracketIdSource("fanbox");
+        var service = new AuthorInfoService([remote], controller.DispatcherQueue, new SilentLogger());
+        service.UpdateRoots([_root]);
+
+        var cards = new ObservableCollection<SceneCard>();
+        service.Attach(cards, AuthorCardKind.Scene);
+
+        var authorsChanged = 0;
+        service.AuthorsChanged += () => authorsChanged++;
+
+        using (var batch = service.DeferNotifications())
+        {
+            for (var i = 0; i < 50; i++)
+                cards.Add(new SceneCard { FilePath = Path.Combine(authorDir, $"scene_{i}.png") });
+            service.RebuildAssignments(cards, [], []);
+            Assert.Equal(0, authorsChanged);
+            Assert.NotNull(cards[0].Author);
+            Assert.NotNull(cards[49].Author);
+            batch.Dispose();
+            Assert.Equal(1, authorsChanged);
+        }
+
+        Assert.Equal(1, authorsChanged);
+    }
+
     private sealed partial class BracketIdSource(string providerId) : IAuthorSource
     {
         [GeneratedRegex(@"^(?<name>.+?)\s*\((?<id>[A-Za-z][A-Za-z0-9_-]{1,63})\)$", RegexOptions.CultureInvariant)]

@@ -41,6 +41,9 @@ public sealed class AuthorSourceCoordinator
         _authorInfoService.Attach(_galleryViewModel.Cards, AuthorCardKind.Scene);
         _authorInfoService.Attach(_characterGalleryViewModel.Cards, AuthorCardKind.Character);
         _authorInfoService.Attach(_coordinateGalleryViewModel.Cards, AuthorCardKind.Coordinate);
+        _galleryViewModel.DeferExternalNotifications = _authorInfoService.DeferNotifications;
+        _characterGalleryViewModel.DeferExternalNotifications = _authorInfoService.DeferNotifications;
+        _coordinateGalleryViewModel.DeferExternalNotifications = _authorInfoService.DeferNotifications;
         _settingsViewModel.SceneFolderPathsChanged += OnFolderPathsChanged;
         _settingsViewModel.CharacterFolderPathsChanged += OnFolderPathsChanged;
         _settingsViewModel.CoordinateFolderPathsChanged += OnFolderPathsChanged;

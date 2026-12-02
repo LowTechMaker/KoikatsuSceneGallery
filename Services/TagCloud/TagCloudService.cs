@@ -16,9 +16,14 @@ namespace KoikatsuSceneGallery.Services;
 /// author, which is fine for one author page and unusable for a whole-library
 /// cloud.
 /// </remarks>
-internal sealed class TagCloudService(LibraryRegistry libraries, CapabilityRegistry capabilities, IAppLogger logger)
+internal sealed class TagCloudService(
+    LibraryRegistry libraries,
+    CapabilityRegistry capabilities,
+    IAppLogger logger,
+    PostSidecarCache? sidecarCache = null)
 {
     private readonly PostMetadataStore _store = new();
+    private readonly PostSidecarCache _sidecarCache = sidecarCache ?? new PostSidecarCache();
 
     /// <summary>The platforms with a plugin installed right now.</summary>
     public IReadOnlyList<string> InstalledProviderIds() =>
@@ -74,13 +79,13 @@ internal sealed class TagCloudService(LibraryRegistry libraries, CapabilityRegis
     /// builds made it announce "tag data updated" when nothing had changed.
     /// Called on the UI thread, like every caller today.
     /// </remarks>
-    public Task<IReadOnlyList<TagCloudProviderGroup>> BuildAsync(CancellationToken token = default)
+    public Task<IReadOnlyList<TagCloudProviderGroup>> BuildAsync(CancellationToken token = default, bool forceRefresh = false)
     {
-        if (_building is { IsCompleted: false } running) return running;
-        return _building = BuildCoreAsync(token);
+        if (!forceRefresh && _building is { IsCompleted: false } running) return running;
+        return _building = BuildCoreAsync(token, forceRefresh);
     }
 
-    private async Task<IReadOnlyList<TagCloudProviderGroup>> BuildCoreAsync(CancellationToken token)
+    private async Task<IReadOnlyList<TagCloudProviderGroup>> BuildCoreAsync(CancellationToken token, bool forceRefresh)
     {
         var directories = AuthorDirectories();
 
@@ -90,14 +95,19 @@ internal sealed class TagCloudService(LibraryRegistry libraries, CapabilityRegis
         // has no tags" for the rest of the session and hide the page for good.
         if (directories.Count == 0) return Cloud ?? [];
 
+        var summaries = forceRefresh
+            ? await _sidecarCache.RefreshDirectoriesAsync(
+                _store, directories, (dir, ex) => logger.LogError("TagCloud.ReadSidecars", ex, dir), token, AppLimits.IoWorkers)
+            : await _sidecarCache.GetOrReadAsync(
+                _store, directories, (dir, ex) => logger.LogError("TagCloud.ReadSidecars", ex, dir), token, AppLimits.IoWorkers);
+
         var (full, cloud) = await Task.Run(() =>
         {
-            var documents = PostSidecarLocator.ReadAll(_store, directories, logger, "TagCloud.ReadSidecars", token);
             // Sidecars outlive their plugin, so a platform whose plugin is gone
             // would otherwise keep offering its tags.
             var installed = InstalledProviderIds();
             var uncapped = PlatformAvailability.RestrictToInstalled(
-                TagCloudAggregator.Aggregate(documents, int.MaxValue),
+                TagCloudAggregator.Aggregate(summaries, int.MaxValue),
                 installed);
             IReadOnlyList<TagCloudProviderGroup> capped =
             [

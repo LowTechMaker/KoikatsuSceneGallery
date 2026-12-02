@@ -37,23 +37,27 @@ public class CharacterCardService : CardScanService<CharacterCard>
                 Height = height
             };
 
-            // Applied here because this is the one place every card is built —
-            // the parallel scan and the file watcher both come through it — and
-            // it already runs off the UI thread. The store reads at most once
-            // per directory, so this costs a dictionary lookup per card.
-            if (_annotations?.GetForCard(info.FullName) is { } annotation)
-            {
-                card.VersionKind = annotation.ParsedKind;
-                card.IsSuperseded = annotation.IsSuperseded;
-                card.VersionNote = annotation.Note;
-                card.CharacterGroupKey = annotation.GroupKey;
-            }
-
+            ApplyAnnotations(card);
             return card;
         }
         catch (Exception)
         {
             return null;
+        }
+    }
+
+    internal void ApplyAnnotations(CharacterCard card)
+    {
+        // Applied here because this is the one place every card is built —
+        // the parallel scan, warm cache restore and file watcher all come through
+        // it — and it already runs off the UI thread. The store reads at most once
+        // per directory, so this costs a dictionary lookup per card.
+        if (_annotations?.GetForCard(card.FilePath) is { } annotation)
+        {
+            card.VersionKind = annotation.ParsedKind;
+            card.IsSuperseded = annotation.IsSuperseded;
+            card.VersionNote = annotation.Note;
+            card.CharacterGroupKey = annotation.GroupKey;
         }
     }
 }

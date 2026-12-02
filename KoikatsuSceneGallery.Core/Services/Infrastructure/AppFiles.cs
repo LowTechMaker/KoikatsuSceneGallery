@@ -24,6 +24,8 @@ internal static class AppFiles
 
     public const string Settings = "config.json";
     public const string SceneCardCache = "scene_cards.json";
+    public const string CharacterCardCache = "character_cards.json";
+    public const string CoordinateCardCache = "coordinate_cards.json";
     public const string ScenePostsSnapshot = "scene_posts.json";
     public const string SceneMetadataCache = "scene_metadata.json";
     public const string CharacterMetadataCache = "chara_metadata.v2.json";
@@ -63,7 +65,8 @@ internal static class AppFiles
     public static IReadOnlyList<string> All { get; } =
     [
         DataFolderName, PluginsFolder, ThumbnailCacheFolder, ImportStagingFolder, ImportOverwrittenFolder,
-        RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, ScenePostsSnapshot, SceneMetadataCache,
+        RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, CharacterCardCache, CoordinateCardCache,
+        ScenePostsSnapshot, SceneMetadataCache,
         CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, LauncherState, CrashLog,
         PluginsLog, StartupTimingLog, UsageLog, ModInstallLog, LibraryMetadataFolder, PostSidecarFolder,
         CardStates, UserRatings, CharacterAnnotations, LocalSource, DefaultImportSubfolder,

@@ -177,4 +177,78 @@ public sealed class GalleryMetadataSessionTests
             await controller.ShutdownQueueAsync().AsTask().WaitAsync(Limit);
         }
     }
+
+    [Fact]
+    public async Task PreloadOffloadsCacheLoadAndResumesScanOnDispatcherThread()
+    {
+        var controller = DispatcherActivation.Run(DispatcherQueueController.CreateOnDedicatedThread);
+        var queue = controller.DispatcherQueue;
+        var logger = new RecordingLogger();
+        var preloadEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePreload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scanStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cardParsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var preloadLoaded = false;
+        var card = new Card("card.png");
+        GalleryMetadataSession<Card, string>? session = null;
+
+        try
+        {
+            var startedOnUi = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Assert.True(queue.TryEnqueue(() =>
+            {
+                try
+                {
+                    var scan = CreateScan(
+                        (_, _) =>
+                        {
+                            scanStarted.TrySetResult(queue.HasThreadAccess);
+                            cardParsed.TrySetResult();
+                            return "meta";
+                        },
+                        action => queue.TryEnqueue(() => action()),
+                        logger);
+                    session = new GalleryMetadataSession<Card, string>(
+                        scan,
+                        new GalleryMetadataRefresh(queue, () => { }),
+                        logger,
+                        "TestGallery",
+                        () => preloadLoaded,
+                        async ct =>
+                        {
+                            preloadEntered.TrySetResult();
+                            await releasePreload.Task.WaitAsync(ct).ConfigureAwait(false);
+                            preloadLoaded = true;
+                        });
+                    session.Start([card], () => { });
+                    startedOnUi.SetResult();
+                }
+                catch (Exception error) { startedOnUi.TrySetException(error); }
+            }));
+
+            await startedOnUi.Task.WaitAsync(Limit);
+            await preloadEntered.Task.WaitAsync(Limit);
+            Assert.False(scanStarted.Task.IsCompleted);
+
+            releasePreload.SetResult();
+            await cardParsed.Task.WaitAsync(Limit);
+            // Parse runs on a worker thread (HasThreadAccess == false), while Start resumed on UI thread.
+            Assert.False(await scanStarted.Task.WaitAsync(Limit));
+
+            var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            while (!settled.Task.IsCompleted)
+            {
+                queue.TryEnqueue(() => { if (card.Loaded) settled.TrySetResult(); });
+                await Task.WhenAny(settled.Task, Task.Delay(50));
+            }
+            await settled.Task.WaitAsync(Limit);
+            Assert.Empty(logger.Operations);
+        }
+        finally
+        {
+            releasePreload.TrySetResult();
+            queue.TryEnqueue(() => session?.Dispose());
+            await controller.ShutdownQueueAsync().AsTask().WaitAsync(Limit);
+        }
+    }
 }

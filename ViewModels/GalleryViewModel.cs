@@ -159,7 +159,9 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
                     error, card.FilePath)),
             new GalleryMetadataRefresh(_dispatcherQueue, RefreshMetadataFilter),
             _logger,
-            "Gallery");
+            "Gallery",
+            () => _metadataService.IsLoaded,
+            _metadataService.PreloadAsync);
         _metadata.PendingCountChanged += count => PendingMetadataCount = count;
 
         _sceneCardService.CardAdded += OnCardAdded;
@@ -359,10 +361,16 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
             ShowFileNames = config.ShowFileNames;
             _pluginAnalysisEnabled = config.PluginAnalysisEnabled;
             ShowMetadataFilters = config.PluginAnalysisEnabled;
+            if (_pluginAnalysisEnabled)
+                _metadataService.PreloadAsync(cancellationToken).Observe(_logger, "Gallery.PreloadMetadata");
 
             var paths = config.FolderPaths;
-            Cards.Clear();
-            _cardIndex.Clear();
+            using (BeginBulkCardMutation())
+            using (CardsView.DeferRefresh())
+            {
+                Cards.Clear();
+                _cardIndex.Clear();
+            }
 
             Lap();
             // The last run's ratings, titles and tags, read alongside the card
@@ -370,11 +378,7 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
             // once, and the home page need not wait for every sidecar.
             var snapshot = Task.Run(() => _ratingResolver.LoadSnapshot([.. paths]), cancellationToken);
             var cached = await Task.Run(() => _cardCacheService.LoadAll(), cancellationToken);
-            var configuredRoots = paths.Select(p => p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-                .ToArray();
-            var relevantCached = cached.Where(kv =>
-                configuredRoots.Any(root => kv.Value.FilePath.StartsWith(root, StringComparison.OrdinalIgnoreCase)))
-                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+            var relevantCached = CardCacheSnapshot.FilterByRoots(cached, paths);
             timing?.Add(new(TimingLibrary, "cache.read", Lap(), [("cached", cached.Count), ("relevant", relevantCached.Count)]));
 
             var staleThumbnails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -390,37 +394,53 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
                 timing?.Add(new(TimingLibrary, "thumbs.check", Lap(), [("folders", presence.FoldersListed), ("missing", presence.Missing.Count)]));
 
                 // The cards are made off the UI thread, then put on screen in two
-                // steps: a first screenful, and everything else under one deferral.
-                // It used to be 200 at a time, and every chunk re-sorted and
-                // re-filtered the whole view so far: about 150 refreshes of a
-                // growing list, 10-13 s for 30,000 cards (startup_timing.log).
+                // steps: a first screenful, and everything else in chunked slices
+                // so UI input stays responsive.
                 var made = await Task.Run(() => relevantCached
                     .Select(kv => (kv.Key, Card: FromCache(kv.Value, staleThumbnails)))
                     .ToArray(), cancellationToken);
                 var hadSnapshot = await snapshot;
                 const int FirstScreen = AppLimits.FirstScreenCards;
-                void Add(IEnumerable<(string Key, SceneCard Card)> part)
+                const int ChunkSize = AppLimits.BulkCardUiChunkSize;
+                void AddRange((string Key, SceneCard Card)[] items, int start, int count)
                 {
-                    foreach (var (filePath, card) in part)
+                    var end = start + count;
+                    for (var i = start; i < end; i++)
                     {
+                        var (filePath, card) = items[i];
                         if (card.ThumbnailPath is not null)
                             _thumbnailPathCache[filePath] = card.ThumbnailPath;
-                        AssignRating(card);
                         if (_cardIndex.TryAdd(card.FilePath, card))
+                        {
                             Cards.Add(card);
+                            AssignRating(card);
+                        }
                     }
                 }
+                var firstCount = Math.Min(FirstScreen, made.Length);
+                using (BeginBulkCardMutation())
                 using (CardsView.DeferRefresh())
-                    Add(made.Take(FirstScreen));
-                await Task.Yield();
+                    AddRange(made, 0, firstCount);
+                ApplyFilter();
+                await YieldToUiAsync(cancellationToken);
                 FirstCards();
                 cancellationToken.ThrowIfCancellationRequested();
-                if (made.Length > FirstScreen)
+                if (made.Length > firstCount)
                 {
+                    using (BeginBulkCardMutation())
                     using (CardsView.DeferRefresh())
-                        Add(made.Skip(FirstScreen));
+                    {
+                        for (var offset = firstCount; offset < made.Length; offset += ChunkSize)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var count = Math.Min(ChunkSize, made.Length - offset);
+                            AddRange(made, offset, count);
+                            if (offset + count < made.Length)
+                                await YieldToUiAsync(cancellationToken);
+                        }
+                    }
+                    ApplyFilter();
                 }
-                ApplyFilter();
                 RaiseViewRefreshed();
                 timing?.Add(new(TimingLibrary, "cache.shown", Lap(), [("cards", Cards.Count)]));
 
@@ -468,10 +488,10 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
                             Cards.Remove(existing);
                         }
 
-                        AssignRating(fresh);
                         if (_cardIndex.TryAdd(fresh.FilePath, fresh))
                         {
                             Cards.Add(fresh);
+                            AssignRating(fresh);
                             // Its platform rating is only known after the ratings are
                             // read again; until then the home page leaves it out.
                             _ratingPending.Add(fresh.FilePath);
@@ -493,6 +513,7 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
             if (toRemove.Count > 0)
             {
                 _scanChanged = true;
+                using (BeginBulkCardMutation())
                 using (CardsView.DeferRefresh())
                 {
                     foreach (var path in toRemove)
@@ -504,19 +525,17 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
                 }
             }
 
-            var newCache = new Dictionary<string, CachedCardEntry>(_cardIndex.Count, StringComparer.OrdinalIgnoreCase);
-            foreach (var (filePath, card) in _cardIndex)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                // A card kept from a cache written before the creation time was
-                // stored has none; the listing just gave it, so take it from there.
-                var created = card.DateCreated != default
-                    ? card.DateCreated
-                    : seen.CreatedOf(filePath) ?? default;
-                newCache[filePath] = new CachedCardEntry(
-                    card.FilePath, card.FileSize, card.DateModified.Ticks,
-                    card.Width, card.Height, card.ThumbnailPath, created.Ticks);
-            }
+            var newCache = CardCacheSnapshot.BuildEntries(
+                _cardIndex.Values,
+                card => card.FilePath,
+                card => card.FileSize,
+                card => card.DateModified,
+                card => card.Width,
+                card => card.Height,
+                card => card.ThumbnailPath,
+                card => card.DateCreated,
+                seen,
+                cancellationToken);
             // Rewritten only when something changed: an unchanged library used to
             // rewrite the whole file on every start.
             var cacheChanged = !CardCacheReuse.SameEntries(cached, newCache);
@@ -635,8 +654,11 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
         _dispatcherQueue.TryEnqueue(() =>
         {
             if (!_cardIndex.TryAdd(card.FilePath, card)) return;
-            AssignRating(card);
-            Cards.Add(card);
+            using (CardsView.DeferRefresh())
+            {
+                Cards.Add(card);
+                AssignRating(card);
+            }
             QueueMetadata(card);
             RaiseViewRefreshed();
         });

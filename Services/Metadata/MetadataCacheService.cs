@@ -19,6 +19,30 @@ public abstract class MetadataCacheService<TCard, TMetadata>
     private readonly OperationDrain _operations = new();
 
     private readonly CacheLoadGate _loadGate = new();
+    private readonly Lock _preloadLock = new();
+    private Task? _preloadTask;
+
+    public bool IsLoaded => _loadGate.IsLoaded;
+
+    public Task PreloadAsync(CancellationToken cancellationToken = default)
+    {
+        if (_loadGate.IsLoaded)
+            return Task.CompletedTask;
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
+
+        Task preload;
+        lock (_preloadLock)
+        {
+            if (_loadGate.IsLoaded)
+                return Task.CompletedTask;
+            if (_preloadTask is null || _preloadTask.IsCompleted)
+                _preloadTask = Task.Run(() => _operations.TryRun(EnsureLoaded));
+            preload = _preloadTask;
+        }
+
+        return cancellationToken.CanBeCanceled ? preload.WaitAsync(cancellationToken) : preload;
+    }
 
     protected MetadataCacheService(IAppLogger logger, string cacheFileName, JsonSerializerOptions? jsonOptions = null)
         : this(logger, Path.Combine(AppPaths.LocalFolder, cacheFileName), jsonOptions,

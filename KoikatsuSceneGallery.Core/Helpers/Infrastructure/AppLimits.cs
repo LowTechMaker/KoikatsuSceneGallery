@@ -34,6 +34,8 @@ internal static class AppLimits
     public const int ScanBatchSize = 200;
     /// <summary>Cached cards put on screen first, before the rest, at start.</summary>
     public const int FirstScreenCards = 200;
+    /// <summary>Cached cards added per UI slice after the first screen, keeping input responsive.</summary>
+    public const int BulkCardUiChunkSize = 1000;
 
     // ------------------------------------------------------------ lists
 

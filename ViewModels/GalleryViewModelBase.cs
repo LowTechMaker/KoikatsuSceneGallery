@@ -44,6 +44,9 @@ public abstract partial class GalleryViewModelBase : ObservableObject
 
     protected readonly DispatcherQueue _dispatcherQueue;
     protected readonly IList _cardsSource;
+    private readonly NotificationBatcher _isEmptyNotifications;
+
+    internal Func<IDisposable>? DeferExternalNotifications { get; set; }
 
     public AdvancedCollectionView CardsView { get; }
 
@@ -105,9 +108,10 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         _cardsSource = cardsSource;
         _thumbnailScheduler = thumbnailScheduler;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        _isEmptyNotifications = new(() => OnPropertyChanged(nameof(IsEmpty)));
         CardsView = new AdvancedCollectionView(cardsSource, true);
         if (cardsSource is INotifyCollectionChanged observable)
-            observable.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+            observable.CollectionChanged += (_, _) => _isEmptyNotifications.Notify();
         ApplySort();
     }
 
@@ -454,7 +458,6 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         using var activity = _activityCenter is not null && _activityScanId is not null && _activityScanTitle is not null
             ? _activityCenter.Begin(_activityScanId, _activityScanTitle())
             : null;
-        var viewRefreshDeferral = DeferCardsViewRefresh();
         try
         {
             await load(cancellationToken);
@@ -465,7 +468,6 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         }
         finally
         {
-            viewRefreshDeferral.Dispose();
             // Dispose can run while load is awaiting; reading a disposed CTS.Token throws.
             if (ReferenceEquals(_loadCts, loadSource))
                 IsLoading = false;
@@ -541,6 +543,45 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     /// </summary>
     protected IDisposable DeferCardsViewRefresh() => CardsView.DeferRefresh();
 
+    protected IDisposable BeginBulkCardMutation()
+        => new CompositeScope(_isEmptyNotifications.Defer(), DeferExternalNotifications?.Invoke());
+
+    protected Task YieldToUiAsync(CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationTokenRegistration registration = default;
+        if (cancellationToken.CanBeCanceled)
+            registration = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+
+        if (!_dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                registration.Dispose();
+                tcs.TrySetResult();
+            }))
+        {
+            registration.Dispose();
+            tcs.TrySetResult();
+        }
+
+        return tcs.Task;
+    }
+
+    private sealed class CompositeScope(IDisposable first, IDisposable? second) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+            second?.Dispose();
+            first.Dispose();
+        }
+    }
+
     // For galleries whose scan result needs only path de-duplication before adding.
     // The supplied index uses the caller's existing comparer and belongs to this source.
     protected void PublishScannedCards<TCard>(IEnumerable<TCard> batch,
@@ -561,7 +602,12 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     protected void PublishScannedBatch(Action applyBatch, CancellationToken token)
         => AwaitedUiPublication.InvokeBlocking(
             action => _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => action()),
-            () => { using (CardsView.DeferRefresh()) applyBatch(); },
+            () =>
+            {
+                using (BeginBulkCardMutation())
+                using (CardsView.DeferRefresh())
+                    applyBatch();
+            },
             // 30 s, not 10: at start the UI thread is busy putting the scene
             // cache on screen, and a character or outfit batch that gave up
             // abandoned that whole load (crash.log, AuthorSource.InitialLoad),

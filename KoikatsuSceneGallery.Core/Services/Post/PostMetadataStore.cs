@@ -121,8 +121,12 @@ internal sealed class PostMetadataStore
     }
 
     public IReadOnlyList<PostMetadataDocument> ReadAll(string authorDirectory)
+        => ReadAll(authorDirectory, CancellationToken.None);
+
+    public IReadOnlyList<PostMetadataDocument> ReadAll(string authorDirectory, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(authorDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var directory = Path.Combine(
             Path.GetFullPath(authorDirectory),
@@ -134,6 +138,7 @@ internal sealed class PostMetadataStore
         var documents = new List<PostMetadataDocument>();
         foreach (var path in Directory.EnumerateFiles(directory, "*.json"))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var document = ReadFile(path);
             if (document is not null)
                 documents.Add(document);
