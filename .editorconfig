@@ -19,18 +19,17 @@ trim_trailing_whitespace = false
 
 [*.cs]
 # Disallow #region directives: split cohesive responsibilities into separate types or partial files, or use concise section comments instead.
-dotnet_diagnostic.SA1124.severity = warning
+dotnet_diagnostic.SA1124.severity = error
 
 # File-scoped namespaces and using placement
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_using_directive_placement = outside_namespace:warning
 dotnet_sort_system_directives_first = true
 
-# Naming conventions
-# Note: static and const rules precede private instance fields so private static readonly PascalCase fields are not flagged.
-dotnet_naming_rule.interfaces_must_be_ipascale.severity = warning
-dotnet_naming_rule.interfaces_must_be_ipascale.symbols = interface
-dotnet_naming_rule.interfaces_must_be_ipascale.style = ipascal_case
+# Core naming gates (enforced as build errors). Static fields stay silent because the repo uses both PascalCase readonly statics and _camelCase mutable statics.
+dotnet_naming_rule.interfaces_must_be_ipascal.severity = error
+dotnet_naming_rule.interfaces_must_be_ipascal.symbols = interface
+dotnet_naming_rule.interfaces_must_be_ipascal.style = ipascal_case
 
 dotnet_naming_rule.constants_must_be_pascal_case.severity = suggestion
 dotnet_naming_rule.constants_must_be_pascal_case.symbols = constants
@@ -40,7 +39,7 @@ dotnet_naming_rule.static_fields_silent.severity = silent
 dotnet_naming_rule.static_fields_silent.symbols = static_fields
 dotnet_naming_rule.static_fields_silent.style = pascal_case
 
-dotnet_naming_rule.private_fields_must_begin_with_underscore.severity = suggestion
+dotnet_naming_rule.private_fields_must_begin_with_underscore.severity = error
 dotnet_naming_rule.private_fields_must_begin_with_underscore.symbols = private_fields
 dotnet_naming_rule.private_fields_must_begin_with_underscore.style = underscore_camel_case
 

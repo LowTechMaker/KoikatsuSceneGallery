@@ -5,7 +5,7 @@ namespace KoikatsuSceneGallery.Tests;
 public sealed class ImportPresentationStateTests
 {
     [Fact]
-    public void EmptyIdleDefaultsHideWorkspaceAndDisableImport()
+    public void EmptyIdleWorkspaceShowsDropZoneAndEnablesMaintenanceCommands()
     {
         var state = ImportPresentationState.Empty;
 
@@ -19,15 +19,27 @@ public sealed class ImportPresentationStateTests
         Assert.False(state.ShowAnalysisLoading);
         Assert.False(state.ShowTransactionProgress);
         Assert.Equal(ImportStep.Add, state.CurrentStep);
+        Assert.True(state.CanRefreshLibraryIndex);
+        Assert.True(state.CanClearWorkspace);
+        Assert.True(state.CanEditSubfolderThreshold);
+        Assert.True(state.CanOpenAddFilesOverlay);
+    }
+
+    [Fact]
+    public void EmptyWorkspaceDisablesStartImportWithZeroCounts()
+    {
+        var state = ImportPresentationState.Empty;
 
         Assert.Equal(0, state.CardsToImportCount);
         Assert.Equal(0, state.InstallableModsCount);
         Assert.False(state.CanStartImport);
         Assert.False(state.ShowIncludeUnidentifiedOption);
-        Assert.True(state.CanRefreshLibraryIndex);
-        Assert.True(state.CanClearWorkspace);
-        Assert.True(state.CanEditSubfolderThreshold);
-        Assert.True(state.CanOpenAddFilesOverlay);
+    }
+
+    [Fact]
+    public void EmptyWorkspaceHidesSelectionBarAuthorCheckAndLinkBanners()
+    {
+        var state = ImportPresentationState.Empty;
 
         Assert.False(state.ShowManualLinkSection);
         Assert.False(state.HasSelectedReviewItems);
@@ -40,6 +52,12 @@ public sealed class ImportPresentationStateTests
         Assert.False(state.ShowLinkMissing);
         Assert.False(state.ShowLinkUnstarted);
         Assert.False(state.ShowLinkInLibrary);
+    }
+
+    [Fact]
+    public void EmptyWorkspaceShowsEmptyPlaceholdersWithoutActiveFilters()
+    {
+        var state = ImportPresentationState.Empty;
 
         Assert.True(state.ShowUnknownEmpty);
         Assert.False(state.ShowUnknownLoading);
@@ -53,9 +71,11 @@ public sealed class ImportPresentationStateTests
     [Fact]
     public void EmptyWorkspaceWhileAnalyzingShowsDropZoneSpinnerAndLocksActions()
     {
-        var state = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: false,
-            IsAnalyzing: true));
+        var state = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Busy = new ImportBusyFlags { IsAnalyzing = true },
+            Workspace = new ImportWorkspaceCounts { HasItems = false },
+        });
 
         Assert.True(state.ShowDropZone);
         Assert.False(state.ShowBoard);
@@ -90,12 +110,17 @@ public sealed class ImportPresentationStateTests
         int expectedCardsToImport,
         bool expectedCanStart)
     {
-        var state = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: importableCount > 0 || installableModsCount > 0,
-            IncludeUnidentified: includeUnidentified,
-            ImportableCount: importableCount,
-            UnidentifiedImportableCount: unidentifiedCount,
-            InstallableModsCount: installableModsCount));
+        var state = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Workspace = new ImportWorkspaceCounts
+            {
+                HasItems = importableCount > 0 || installableModsCount > 0,
+                IncludeUnidentified = includeUnidentified,
+                ImportableCount = importableCount,
+                UnidentifiedImportableCount = unidentifiedCount,
+                InstallableModsCount = installableModsCount,
+            },
+        });
 
         Assert.Equal(expectedCardsToImport, state.CardsToImportCount);
         Assert.Equal(expectedCanStart, state.CanStartImport);
@@ -105,11 +130,12 @@ public sealed class ImportPresentationStateTests
     [Fact]
     public void BlockingStatesDifferentiateResolvingReviewLookupPendingAndImporting()
     {
-        var resolving = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: true,
-            IsResolvingReview: true,
-            ImportableCount: 3,
-            SelectedReviewCount: 2));
+        var resolving = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Busy = new ImportBusyFlags { IsResolvingReview = true },
+            Workspace = new ImportWorkspaceCounts { HasItems = true, ImportableCount = 3 },
+            Review = new ImportReviewSelectionState { SelectedReviewCount = 2 },
+        });
 
         Assert.True(resolving.IsIdle);
         Assert.False(resolving.IsReviewWorkspaceEnabled);
@@ -118,21 +144,23 @@ public sealed class ImportPresentationStateTests
         Assert.False(resolving.CanStartImport);
         Assert.False(resolving.CanFetchArtworkForSelection);
 
-        var lookupPending = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: true,
-            IsArtworkLookupPending: true,
-            ImportableCount: 3,
-            SelectedReviewCount: 2));
+        var lookupPending = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Busy = new ImportBusyFlags { IsArtworkLookupPending = true },
+            Workspace = new ImportWorkspaceCounts { HasItems = true, ImportableCount = 3 },
+            Review = new ImportReviewSelectionState { SelectedReviewCount = 2 },
+        });
 
         Assert.True(lookupPending.IsReviewWorkspaceEnabled);
         Assert.False(lookupPending.CanStartImport);
         Assert.True(lookupPending.CanFetchArtworkForSelection);
 
-        var importing = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: true,
-            IsImporting: true,
-            ImportableCount: 3,
-            SelectedReviewCount: 2));
+        var importing = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Busy = new ImportBusyFlags { IsImporting = true },
+            Workspace = new ImportWorkspaceCounts { HasItems = true, ImportableCount = 3 },
+            Review = new ImportReviewSelectionState { SelectedReviewCount = 2 },
+        });
 
         Assert.False(importing.IsIdle);
         Assert.False(importing.IsReviewWorkspaceEnabled);
@@ -145,15 +173,23 @@ public sealed class ImportPresentationStateTests
     [Fact]
     public void SelectionAuthorCheckAndLinkFlagsReflectInputs()
     {
-        var state = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: true,
-            SelectedReviewCount: 2,
-            CanCheckAuthors: true,
-            HasReviewBatchStatus: true,
-            HasLinkMatchText: true,
-            HasLinkMissingText: true,
-            HasLinkUnstartedText: true,
-            HasLinkInLibraryText: true));
+        var state = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Workspace = new ImportWorkspaceCounts { HasItems = true },
+            Review = new ImportReviewSelectionState
+            {
+                SelectedReviewCount = 2,
+                HasReviewBatchStatus = true,
+            },
+            Links = new ImportLinkBannerFlags
+            {
+                CanCheckAuthors = true,
+                HasLinkMatchText = true,
+                HasLinkMissingText = true,
+                HasLinkUnstartedText = true,
+                HasLinkInLibraryText = true,
+            },
+        });
 
         Assert.True(state.ShowManualLinkSection);
         Assert.True(state.HasSelectedReviewItems);
@@ -171,12 +207,16 @@ public sealed class ImportPresentationStateTests
     [Fact]
     public void ReviewFilterAndUnknownEmptyStatesReflectCounts()
     {
-        var filteredOut = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: true,
-            HasUnknownItems: false,
-            ReviewItemCount: 4,
-            FilteredReviewItemCount: 0,
-            HasActiveRatingFilter: true));
+        var filteredOut = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Workspace = new ImportWorkspaceCounts { HasItems = true, HasUnknownItems = false },
+            Review = new ImportReviewSelectionState
+            {
+                ReviewItemCount = 4,
+                FilteredReviewItemCount = 0,
+                HasActiveRatingFilter = true,
+            },
+        });
 
         Assert.True(filteredOut.ShowUnknownEmpty);
         Assert.False(filteredOut.ShowUnknownLoading);
@@ -186,12 +226,16 @@ public sealed class ImportPresentationStateTests
         Assert.True(filteredOut.ShowReviewFilteredEmpty);
         Assert.True(filteredOut.ShowClearRatingFilter);
 
-        var populatedUnknownAndVisible = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: true,
-            HasUnknownItems: true,
-            ReviewItemCount: 4,
-            FilteredReviewItemCount: 2,
-            HasActiveRatingFilter: false));
+        var populatedUnknownAndVisible = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Workspace = new ImportWorkspaceCounts { HasItems = true, HasUnknownItems = true },
+            Review = new ImportReviewSelectionState
+            {
+                ReviewItemCount = 4,
+                FilteredReviewItemCount = 2,
+                HasActiveRatingFilter = false,
+            },
+        });
 
         Assert.False(populatedUnknownAndVisible.ShowUnknownEmpty);
         Assert.False(populatedUnknownAndVisible.ShowUnknownLoading);
@@ -203,12 +247,17 @@ public sealed class ImportPresentationStateTests
     [Fact]
     public void DefensiveClampingAndRecordEqualityHold()
     {
-        var input = new ImportPresentationInput(
-            HasItems: true,
-            IncludeUnidentified: false,
-            ImportableCount: 1,
-            UnidentifiedImportableCount: 5,
-            InstallableModsCount: -3);
+        var input = new ImportPresentationInput
+        {
+            Workspace = new ImportWorkspaceCounts
+            {
+                HasItems = true,
+                IncludeUnidentified = false,
+                ImportableCount = 1,
+                UnidentifiedImportableCount = 5,
+                InstallableModsCount = -3,
+            },
+        };
 
         var first = ImportPresentationState.From(input);
         var second = ImportPresentationState.From(input);

@@ -347,31 +347,48 @@ public partial class ImportViewModel : ObservableObject
         RefreshPresentation();
     }
 
+    // GUARDRAIL: ImportPresentationState is the single source of truth for ImportPage visibility and command enablement.
+    // Whenever you add or modify any display, visibility, or enablement condition in ImportViewModel or its sub-ViewModels,
+    // you MUST also update ImportPresentationInput + ImportPresentationState.From(...) and trigger RefreshPresentation().
     private void RefreshPresentation()
     {
         if (Assignment is null) return;
 
-        var next = ImportPresentationState.From(new ImportPresentationInput(
-            HasItems: HasItems,
-            IsAnalyzing: Intake.IsAnalyzing,
-            IsImporting: IsImporting,
-            IsResolvingReview: IsResolvingReview,
-            IsArtworkLookupPending: LinkMatch.IsArtworkLookupPending,
-            HasUnknownItems: HasUnknownItems,
-            IncludeUnidentified: IncludeUnidentified,
-            ImportableCount: ImportableCount,
-            UnidentifiedImportableCount: UnidentifiedImportableCount,
-            InstallableModsCount: ModsPane.InstallableCount,
-            ReviewItemCount: Review.ReviewStates.Count,
-            FilteredReviewItemCount: Review.ReviewedItemsView.Count,
-            SelectedReviewCount: Review.SelectedReviewCount,
-            HasActiveRatingFilter: Review.SelectedReviewFilter != "All",
-            HasReviewBatchStatus: !string.IsNullOrWhiteSpace(Review.ReviewBatchStatusText),
-            HasLinkMatchText: !string.IsNullOrWhiteSpace(LinkMatch.LinkMatchText),
-            HasLinkMissingText: !string.IsNullOrWhiteSpace(LinkMatch.LinkMissingText),
-            HasLinkUnstartedText: !string.IsNullOrWhiteSpace(LinkMatch.LinkUnstartedText),
-            HasLinkInLibraryText: !string.IsNullOrWhiteSpace(LinkMatch.LinkInLibraryText),
-            CanCheckAuthors: AuthorCheck.CanCheckAuthors));
+        var next = ImportPresentationState.From(new ImportPresentationInput
+        {
+            Busy = new ImportBusyFlags
+            {
+                IsAnalyzing = Intake.IsAnalyzing,
+                IsImporting = IsImporting,
+                IsResolvingReview = IsResolvingReview,
+                IsArtworkLookupPending = LinkMatch.IsArtworkLookupPending,
+            },
+            Workspace = new ImportWorkspaceCounts
+            {
+                HasItems = HasItems,
+                HasUnknownItems = HasUnknownItems,
+                IncludeUnidentified = IncludeUnidentified,
+                ImportableCount = ImportableCount,
+                UnidentifiedImportableCount = UnidentifiedImportableCount,
+                InstallableModsCount = ModsPane.InstallableCount,
+            },
+            Review = new ImportReviewSelectionState
+            {
+                ReviewItemCount = Review.ReviewStates.Count,
+                FilteredReviewItemCount = Review.ReviewedItemsView.Count,
+                SelectedReviewCount = Review.SelectedReviewCount,
+                HasActiveRatingFilter = Review.SelectedReviewFilter != "All",
+                HasReviewBatchStatus = !string.IsNullOrWhiteSpace(Review.ReviewBatchStatusText),
+            },
+            Links = new ImportLinkBannerFlags
+            {
+                HasLinkMatchText = !string.IsNullOrWhiteSpace(LinkMatch.LinkMatchText),
+                HasLinkMissingText = !string.IsNullOrWhiteSpace(LinkMatch.LinkMissingText),
+                HasLinkUnstartedText = !string.IsNullOrWhiteSpace(LinkMatch.LinkUnstartedText),
+                HasLinkInLibraryText = !string.IsNullOrWhiteSpace(LinkMatch.LinkInLibraryText),
+                CanCheckAuthors = AuthorCheck.CanCheckAuthors,
+            },
+        });
 
         if (next == _presentation) return;
 

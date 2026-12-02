@@ -1,6 +1,11 @@
 <Project>
-  <PropertyGroup>
-    <!-- Enforce .editorconfig code-style severities during build without interfering with WinUI XAML or plugin contracts. -->
+  <!--
+    Keep PluginCore, PluginCore.Tests, and PluginSdk insulated from host-level
+    code-style and analyzer settings so plugin contracts/runtime retain their
+    exact default MSBuild baseline without modifying PluginCore/.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'SceneGallery.PluginCore' and '$(MSBuildProjectName)' != 'SceneGallery.PluginCore.Tests' and '$(MSBuildProjectName)' != 'SceneGallery.PluginSdk'">
+    <!-- Enforce .editorconfig code-style severities during build for host, Core, and app test projects. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest-default</AnalysisLevel>
     <AnalysisMode>Default</AnalysisMode>
