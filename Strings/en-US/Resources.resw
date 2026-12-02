@@ -2212,6 +2212,36 @@
   <data name="Activity_LauncherHealthCheck" xml:space="preserve">
     <value>Checking game installation</value>
   </data>
+  <data name="Activity_ImportExtract" xml:space="preserve">
+    <value>Extracting archives</value>
+  </data>
+  <data name="Activity_ModPlan" xml:space="preserve">
+    <value>Checking zipmods</value>
+  </data>
+  <data name="Activity_ModInstall" xml:space="preserve">
+    <value>Installing zipmods</value>
+  </data>
+  <data name="Activity_LocalImportStage" xml:space="preserve">
+    <value>Preparing local cards</value>
+  </data>
+  <data name="Activity_LocalImport" xml:space="preserve">
+    <value>Importing to local collection</value>
+  </data>
+  <data name="Activity_LayoutMigrationPlan" xml:space="preserve">
+    <value>Scanning library layout</value>
+  </data>
+  <data name="Activity_LayoutMigration" xml:space="preserve">
+    <value>Organizing library layout</value>
+  </data>
+  <data name="Activity_LayoutMigrationUndo" xml:space="preserve">
+    <value>Undoing library layout migration</value>
+  </data>
+  <data name="Activity_LayoutMigrationRefreshing" xml:space="preserve">
+    <value>Refreshing libraries</value>
+  </data>
+  <data name="LocalSources_ImportCanceled" xml:space="preserve">
+    <value>Import canceled.</value>
+  </data>
   <data name="Drop_Caption" xml:space="preserve">
     <value>Import</value>
   </data>

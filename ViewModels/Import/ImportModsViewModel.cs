@@ -14,15 +14,19 @@ internal sealed class ImportModsViewModel
     private readonly ModInstallService _modInstallService;
     private readonly IAppLogger _logger;
     private readonly Func<string, string?> _archiveNameOf;
+    private readonly IBackgroundActivityCenter _activities;
     private readonly List<ModReviewItem> _mods = [];
+    private CancellationTokenSource? _planCts;
 
     public ImportModsViewModel(
         SettingsService settingsService,
         IAppLogger logger,
-        Func<string, string?> archiveNameOf)
+        Func<string, string?> archiveNameOf,
+        IBackgroundActivityCenter? activities = null)
     {
         _logger = logger;
         _archiveNameOf = archiveNameOf;
+        _activities = activities ?? NullBackgroundActivityCenter.Instance;
         _modInstallService = new ModInstallService(settingsService.LoadConfigAsync, logger,
             () => App.Services.GetService<InstalledModService>());
     }
@@ -49,12 +53,21 @@ internal sealed class ImportModsViewModel
             .ToList();
         if (paths.Count == 0) return;
 
+        var cts = ReplacePlanCts();
+        var ct = cts.Token;
         IReadOnlyList<ModInstallCandidate> candidates;
-        try { candidates = await _modInstallService.ReadCandidatesAsync(paths, CancellationToken.None); }
-        catch (Exception ex)
+        using (var activity = _activities.Begin("import-mods-plan", Text("Activity_ModPlan"), CancelPlan))
         {
-            _logger.LogError("Import.Mods.Read", ex);
-            return;
+            try { candidates = await _modInstallService.ReadCandidatesAsync(paths, ct); }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError("Import.Mods.Read", ex);
+                return;
+            }
         }
 
         // A .zip without a manifest that got here is not a mod (packs were unpacked before).
@@ -76,9 +89,13 @@ internal sealed class ImportModsViewModel
     {
         if (_mods.Count == 0) return;
         var mods = _mods.ToList();
+        var cts = ReplacePlanCts();
+        var ct = cts.Token;
+        using var activity = _activities.Begin("import-mods-plan", Text("Activity_ModPlan"), CancelPlan);
         try
         {
             var targets = await _modInstallService.GetTargetsAsync();
+            ct.ThrowIfCancellationRequested();
             if (targets.Count == 0)
             {
                 foreach (var mod in mods)
@@ -87,12 +104,16 @@ internal sealed class ImportModsViewModel
                 return;
             }
 
-            var steps = await _modInstallService.PlanAsync(mods.Select(mod => mod.Candidate).ToList(), targets, CancellationToken.None);
+            var steps = await _modInstallService.PlanAsync(mods.Select(mod => mod.Candidate).ToList(), targets, ct);
             foreach (var mod in mods)
             {
                 var own = steps.Where(step => ReferenceEquals(step.Candidate, mod.Candidate)).ToList();
                 mod.ApplyPlan(own, DescribeSteps(own), DescribeCopies(own));
             }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
         }
         catch (Exception ex)
         {
@@ -120,6 +141,7 @@ internal sealed class ImportModsViewModel
 
     public void Clear()
     {
+        CancelPlan();
         foreach (var mod in _mods) mod.PropertyChanged -= OnModPropertyChanged;
         _mods.Clear();
         ModsChanged?.Invoke();
@@ -131,8 +153,39 @@ internal sealed class ImportModsViewModel
         var steps = chosen.SelectMany(mod => mod.StepsToRun).ToList();
         if (steps.Count == 0) return (0, []);
 
+        using var cts = new CancellationTokenSource();
+        var completed = new List<ModInstallOutcome>();
+        void CancelInstall()
+        {
+            try { cts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+
+        using var activity = _activities.Begin(
+            "import-mods-install",
+            Text("Activity_ModInstall"),
+            CancelInstall,
+            $"0 / {steps.Count}",
+            0.0);
+
         IReadOnlyList<ModInstallOutcome> outcomes;
-        try { outcomes = await _modInstallService.InstallAsync(steps, CancellationToken.None); }
+        try
+        {
+            outcomes = await _modInstallService.InstallAsync(
+                steps,
+                cts.Token,
+                (done, total, outcome) =>
+                {
+                    lock (completed) completed.Add(outcome);
+                    activity.Report(
+                        $"{done} / {total} · {outcome.Step.Candidate.FileName}",
+                        total > 0 ? (double)done / total : null);
+                });
+        }
+        catch (OperationCanceledException)
+        {
+            lock (completed) outcomes = [.. completed];
+        }
         catch (Exception ex)
         {
             _logger.LogError("Import.Mods.Install", ex);
@@ -145,16 +198,40 @@ internal sealed class ImportModsViewModel
 
         var failures = outcomes.Where(outcome => !outcome.Succeeded)
             .Select(outcome => $"{outcome.Step.Candidate.FileName}: {outcome.Error}").ToList();
-        var failedSources = outcomes.Where(outcome => !outcome.Succeeded)
-            .Select(outcome => outcome.Step.Candidate.SourcePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Installed mods leave the list; a mod with any failed copy stays, so it can be tried again.
-        foreach (var mod in chosen.Where(mod => !failedSources.Contains(mod.SourcePath)))
+        var attemptedSteps = outcomes.Select(outcome => outcome.Step).ToHashSet(ReferenceEqualityComparer.Instance);
+        var failedSteps = outcomes.Where(outcome => !outcome.Succeeded)
+            .Select(outcome => outcome.Step).ToHashSet(ReferenceEqualityComparer.Instance);
+        // Installed mods leave the list; a mod with any failed or unattempted copy stays, so it can be tried again.
+        foreach (var mod in chosen.Where(mod => mod.StepsToRun.Any()
+            && mod.StepsToRun.All(step => attemptedSteps.Contains(step) && !failedSteps.Contains(step))))
         {
             mod.PropertyChanged -= OnModPropertyChanged;
             _mods.Remove(mod);
         }
         ModsChanged?.Invoke();
         return (outcomes.Count(outcome => outcome.Succeeded), failures);
+    }
+
+    private CancellationTokenSource ReplacePlanCts()
+    {
+        var next = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _planCts, next);
+        if (previous is not null)
+        {
+            try { previous.Cancel(); }
+            catch (ObjectDisposedException) { }
+            previous.Dispose();
+        }
+        return next;
+    }
+
+    private void CancelPlan()
+    {
+        var previous = Interlocked.Exchange(ref _planCts, null);
+        if (previous is null) return;
+        try { previous.Cancel(); }
+        catch (ObjectDisposedException) { }
+        previous.Dispose();
     }
 
     public Task<Func<string, bool>> GetInstalledNameLookupAsync(CancellationToken ct)

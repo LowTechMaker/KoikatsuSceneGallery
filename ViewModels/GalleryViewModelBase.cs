@@ -428,6 +428,17 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         return _loadCts.Token;
     }
 
+    private IBackgroundActivityCenter? _activityCenter;
+    private string? _activityScanId;
+    private Func<string>? _activityScanTitle;
+
+    internal void ConfigureScanActivity(IBackgroundActivityCenter center, string id, Func<string> title)
+    {
+        _activityCenter = center;
+        _activityScanId = id;
+        _activityScanTitle = title;
+    }
+
     protected async Task RunLoadAsync(Func<CancellationToken, Task> load,
         IAppLogger logger, string cancellationOperation, Action? cancelMetadata = null)
     {
@@ -440,6 +451,9 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         ResetThumbnailState();
 
         IsLoading = true;
+        using var activity = _activityCenter is not null && _activityScanId is not null && _activityScanTitle is not null
+            ? _activityCenter.Begin(_activityScanId, _activityScanTitle())
+            : null;
         var viewRefreshDeferral = DeferCardsViewRefresh();
         try
         {

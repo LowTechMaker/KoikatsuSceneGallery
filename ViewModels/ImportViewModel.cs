@@ -234,8 +234,16 @@ public partial class ImportViewModel : ObservableObject
     private readonly IAppLogger _logger;
     private Task _settingsLoaded;
 
-    internal ImportViewModel(ImportService importService, ImportExecutionCoordinator executionCoordinator, SettingsService settingsService, CapabilityRegistry capabilities, DispatcherQueue dispatcher, IAppLogger logger)
+    internal ImportViewModel(
+        ImportService importService,
+        ImportExecutionCoordinator executionCoordinator,
+        SettingsService settingsService,
+        CapabilityRegistry capabilities,
+        DispatcherQueue dispatcher,
+        IAppLogger logger,
+        IBackgroundActivityCenter? activities = null)
     {
+        var activityCenter = activities ?? NullBackgroundActivityCenter.Instance;
         _importService = importService;
         _artworkAssignment = new ImportArtworkAssignment(importService.FetchArtworkInfoAsync);
         _reviewEditService = new ImportReviewEditService(importService.ResolveReviewArtworkInput,
@@ -269,9 +277,9 @@ public partial class ImportViewModel : ObservableObject
             () => Assignment!.EnsureAuthorsLoaded());
         Intake = new ImportIntakeViewModel(
             importService, dispatcher, logger, Board, _settingsLoaded,
-            StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync);
+            StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync, activityCenter);
 
-        ModsPane = new ImportModsViewModel(settingsService, logger, path => Intake.ArchiveNameOf(path));
+        ModsPane = new ImportModsViewModel(settingsService, logger, path => Intake.ArchiveNameOf(path), activityCenter);
         ModsPane.ModsChanged += OnModsChanged;
         ModsPane.SelectionChanged += OnModSelectionChanged;
         ModsPane.StatusChanged += () => NotifyReviewWorkspaceState();
@@ -319,7 +327,8 @@ public partial class ImportViewModel : ObservableObject
             UpdateCounts,
             ReconcileReviewStatesIfVisible,
             InstallCheckedModsAsync,
-            AutoImportIdentifiedAsync);
+            AutoImportIdentifiedAsync,
+            activityCenter);
         Execution.PropertyChanged += OnExecutionPropertyChanged;
 
         Assignment = new ImportAssignmentViewModel(

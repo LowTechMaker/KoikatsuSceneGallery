@@ -30,6 +30,7 @@ internal sealed partial class ImportExecutionViewModel : ObservableObject
     private readonly Action _reconcileReview;
     private readonly Func<Task<(int Installed, List<string> Failures)>> _installMods;
     private readonly Func<Task> _autoImport;
+    private readonly IBackgroundActivityCenter _activities;
 
     /// <summary>
     /// Asks the user what to do with each conflict, after everything else was imported. Null
@@ -88,7 +89,8 @@ internal sealed partial class ImportExecutionViewModel : ObservableObject
         Action updateCounts,
         Action reconcileReview,
         Func<Task<(int Installed, List<string> Failures)>> installMods,
-        Func<Task> autoImport)
+        Func<Task> autoImport,
+        IBackgroundActivityCenter? activities = null)
     {
         _importService = importService;
         _coordinator = coordinator;
@@ -103,6 +105,7 @@ internal sealed partial class ImportExecutionViewModel : ObservableObject
         _reconcileReview = reconcileReview;
         _installMods = installMods;
         _autoImport = autoImport;
+        _activities = activities ?? NullBackgroundActivityCenter.Instance;
     }
 
     internal void Cancel() => _coordinator.Cancel();
@@ -369,6 +372,12 @@ internal sealed partial class ImportExecutionViewModel : ObservableObject
         TransactionStatusText = GetLocalizedString("Import_Phase_Preparing");
         ShowImportFailure = false;
         _setImporting(true);
+        using var activity = _activities.Begin(
+            "import",
+            GetLocalizedString("Activity_Import"),
+            Cancel,
+            TransactionStatusText,
+            plans.Count > 0 ? 0.0 : null);
 
         try
         {
@@ -385,6 +394,11 @@ internal sealed partial class ImportExecutionViewModel : ObservableObject
                     ImportExecutionPhase.Completed => GetLocalizedString("Import_Phase_Completed"),
                     _ => TransactionStatusText,
                 };
+                var counts = TransactionProgressCountsText;
+                var detail = string.Join(" · ", new[] { TransactionStatusText, counts }.Where(s => s.Length > 0));
+                activity.Report(
+                    detail,
+                    snapshot.TotalCount > 0 ? (double)snapshot.CompletedCount / snapshot.TotalCount : null);
             });
 
             if (result.Receipt.IsFullySuccessful)

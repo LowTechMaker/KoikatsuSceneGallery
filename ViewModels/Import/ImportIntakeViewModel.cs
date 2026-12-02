@@ -23,7 +23,11 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
     private readonly Func<IReadOnlyList<string>, Task> _stageModsAsync;
     private readonly Func<IReadOnlyList<ImportItem>, int, CancellationToken, Task> _onBatchAnalyzedAsync;
     private readonly Func<Task> _afterBatchAsync;
+    private readonly IBackgroundActivityCenter _activities;
     private readonly ImportAnalysisTracker _analysisTracker = new();
+    private readonly Lock _extractLock = new();
+    private readonly HashSet<CancellationTokenSource> _activeExtracts = [];
+    private IBackgroundActivityScope? _analysisActivity;
 
     // Cards and mods unpacked from an archive, by staged path: the archive they came from.
     private readonly Dictionary<string, string> _archiveOrigins = new(StringComparer.OrdinalIgnoreCase);
@@ -36,7 +40,8 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         Task settingsLoaded,
         Func<IReadOnlyList<string>, Task> stageModsAsync,
         Func<IReadOnlyList<ImportItem>, int, CancellationToken, Task> onBatchAnalyzedAsync,
-        Func<Task> afterBatchAsync)
+        Func<Task> afterBatchAsync,
+        IBackgroundActivityCenter? activities = null)
     {
         _importService = importService;
         _dispatcher = dispatcher;
@@ -46,6 +51,7 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         _stageModsAsync = stageModsAsync;
         _onBatchAnalyzedAsync = onBatchAnalyzedAsync;
         _afterBatchAsync = afterBatchAsync;
+        _activities = activities ?? NullBackgroundActivityCenter.Instance;
 
         _ = Task.Run(DeleteStaging);
     }
@@ -80,7 +86,9 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
     {
         if (filePaths.Count == 0) return;
 
-        filePaths = await ExpandArchivesAsync(filePaths);
+        var (expandedPaths, extractCanceled) = await ExpandArchivesAsync(filePaths);
+        if (extractCanceled) return;
+        filePaths = expandedPaths;
         await _stageModsAsync(filePaths);
 
         var newPaths = filePaths
@@ -127,38 +135,86 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
     /// Unpacks the archives among <paramref name="filePaths"/> that are not mods, and returns
     /// the list with each such archive replaced by what came out of it.
     /// </summary>
-    private async Task<IReadOnlyList<string>> ExpandArchivesAsync(IReadOnlyList<string> filePaths)
+    private async Task<(IReadOnlyList<string> Files, bool Canceled)> ExpandArchivesAsync(IReadOnlyList<string> filePaths)
     {
         var archives = filePaths.Where(ArchiveExtractor.IsCandidateArchive).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (archives.Count == 0) return filePaths;
+        if (archives.Count == 0) return (filePaths, false);
 
-        var expanded = await Task.Run(() =>
+        using var extractCts = new CancellationTokenSource();
+        lock (_extractLock) _activeExtracts.Add(extractCts);
+
+        void CancelExtract()
         {
-            var result = new List<string>();
-            foreach (var archive in archives)
+            try { extractCts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+
+        using var activity = _activities.Begin(
+            "import-extract",
+            UiText.Get("Activity_ImportExtract"),
+            CancelExtract,
+            Path.GetFileName(archives[0]));
+
+        try
+        {
+            var expanded = await Task.Run(() =>
             {
-                if (ZipmodManifestReader.TryRead(archive) is not null) { result.Add(archive); continue; } // a mod, not a pack
-                var staging = Path.Combine(StagingRoot, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}"[..24],
-                    PathSanitizer.SanitizeFolderName(Path.GetFileNameWithoutExtension(archive)));
-                try
+                var result = new List<string>();
+                for (var archiveIndex = 0; archiveIndex < archives.Count; archiveIndex++)
                 {
-                    var extraction = ArchiveExtractor.Extract(archive, staging);
-                    foreach (var file in extraction.Files)
+                    var archive = archives[archiveIndex];
+                    extractCts.Token.ThrowIfCancellationRequested();
+                    if (ZipmodManifestReader.TryRead(archive) is not null) { result.Add(archive); continue; } // a mod, not a pack
+
+                    var archiveName = Path.GetFileName(archive);
+                    activity.Report(archiveName, archives.Count > 1 ? (double)archiveIndex / archives.Count : null);
+
+                    var staging = Path.Combine(StagingRoot, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}"[..24],
+                        PathSanitizer.SanitizeFolderName(Path.GetFileNameWithoutExtension(archive)));
+                    try
                     {
-                        lock (_archiveOrigins) _archiveOrigins[file.Path] = file.ArchivePath;
-                        result.Add(file.Path);
+                        var extraction = ArchiveExtractor.Extract(
+                            archive,
+                            staging,
+                            (done, total) =>
+                            {
+                                var archiveFraction = total > 0 ? (double)done / total : 0.0;
+                                var overall = (archiveIndex + archiveFraction) / archives.Count;
+                                var detail = total > 0 ? $"{archiveName} ({done}/{total})" : archiveName;
+                                activity.Report(detail, overall);
+                            },
+                            extractCts.Token);
+                        foreach (var file in extraction.Files)
+                        {
+                            lock (_archiveOrigins) _archiveOrigins[file.Path] = file.ArchivePath;
+                            result.Add(file.Path);
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        TryDeleteDirectory(staging);
+                        throw;
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                    {
+                        _logger.LogError("Import.ExtractArchive", ex, archive);
                     }
                 }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-                {
-                    _logger.LogError("Import.ExtractArchive", ex, archive);
-                }
-            }
-            return result;
-        });
+                return result;
+            }, extractCts.Token);
 
-        var archiveSet = archives.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return filePaths.Where(path => !archiveSet.Contains(path)).Concat(expanded).ToList();
+            var archiveSet = archives.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return (filePaths.Where(path => !archiveSet.Contains(path)).Concat(expanded).ToList(), false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.LogError("Import.ExtractArchiveCanceled", ex);
+            return ([], true);
+        }
+        finally
+        {
+            lock (_extractLock) _activeExtracts.Remove(extractCts);
+        }
     }
 
     internal string? ArchiveNameOf(string path)
@@ -175,6 +231,7 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         AnalysisTotalCount = progress.TotalCount;
         AnalysisCompletedCount = progress.CompletedCount;
         IsAnalyzing = progress.IsAnalyzing;
+        SyncAnalysisActivity();
     }
 
     internal void ResetProgress()
@@ -183,9 +240,51 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         AnalysisTotalCount = 0;
         AnalysisCompletedCount = 0;
         IsAnalyzing = false;
+        SyncAnalysisActivity();
     }
 
-    internal void CancelAll() => _analysisTracker.CancelAll();
+    internal void CancelAll()
+    {
+        List<CancellationTokenSource> extracts;
+        lock (_extractLock) extracts = [.. _activeExtracts];
+        foreach (var cts in extracts)
+        {
+            try { cts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+        _analysisTracker.CancelAll();
+    }
+
+    private void SyncAnalysisActivity()
+    {
+        if (!IsAnalyzing)
+        {
+            Interlocked.Exchange(ref _analysisActivity, null)?.Dispose();
+            return;
+        }
+
+        var progress = AnalysisTotalCount > 0 ? (double)AnalysisCompletedCount / AnalysisTotalCount : (double?)null;
+        if (_analysisActivity is null)
+        {
+            var scope = _activities.Begin(
+                "import-analysis",
+                UiText.Get("Activity_ImportAnalysis"),
+                CancelAll,
+                AnalysisStatusText,
+                progress);
+            Interlocked.Exchange(ref _analysisActivity, scope)?.Dispose();
+        }
+        else
+        {
+            _analysisActivity.Report(AnalysisStatusText, progress);
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
 
     internal void ClearArchiveOrigins()
     {

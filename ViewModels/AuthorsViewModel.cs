@@ -165,6 +165,7 @@ public partial class AuthorsViewModel : ObservableObject
     /// <summary>Authors the running refresh-all will visit.</summary>
     public int RefreshTotal { get; private set; }
 
+    private readonly IBackgroundActivityCenter _activities;
     private bool _refreshCancelRequested;
 
     /// <summary>
@@ -182,7 +183,8 @@ public partial class AuthorsViewModel : ObservableObject
         GalleryViewModel galleryViewModel,
         CharacterGalleryViewModel characterGalleryViewModel,
         CoordinateGalleryViewModel coordinateGalleryViewModel,
-        LocalSourceRegistry? localSourceRegistry = null)
+        LocalSourceRegistry? localSourceRegistry = null,
+        IBackgroundActivityCenter? activities = null)
     {
         _authorInfoService = authorInfoService;
         _settingsViewModel = settingsViewModel;
@@ -191,6 +193,7 @@ public partial class AuthorsViewModel : ObservableObject
         _characterGalleryViewModel = characterGalleryViewModel;
         _coordinateGalleryViewModel = coordinateGalleryViewModel;
         _localSourceRegistry = localSourceRegistry;
+        _activities = activities ?? NullBackgroundActivityCenter.Instance;
         // Local sources are authors too, so they belong directly under the local tab.
         foreach (var provider in OrderProviders(_authorInfoService.ProviderInfos))
         {
@@ -356,6 +359,7 @@ public partial class AuthorsViewModel : ObservableObject
         _refreshCancelRequested = false;
         RefreshDone = 0;
         IsRefreshing = true;
+        using var activity = _activities.Begin("authors", UiText.Get("Activity_AuthorsRefresh"), CancelRefreshAll);
         try
         {
             // Sequential on purpose: each call queues behind the plugin's rate
@@ -368,14 +372,20 @@ public partial class AuthorsViewModel : ObservableObject
             for (var i = 0; i < keys.Count && !_refreshCancelRequested; i++)
             {
                 RefreshProgress = $"{i + 1} / {keys.Count}";
+                activity.Report(RefreshProgress, keys.Count > 0 ? (double)RefreshDone / keys.Count : null);
                 await _authorInfoService.RefreshAuthorAsync(keys[i]);
                 RefreshDone = i + 1;
+                activity.Report(RefreshProgress, keys.Count > 0 ? (double)RefreshDone / keys.Count : null);
             }
         }
         finally
         {
             IsRefreshing = false;
             RefreshProgress = string.Empty;
+            AppToast.Show(
+                UiText.Format("Activity_AuthorsDone", RefreshDone, RefreshTotal),
+                Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success,
+                key: "authors");
         }
     }
 

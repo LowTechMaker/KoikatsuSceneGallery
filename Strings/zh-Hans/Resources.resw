@@ -2212,6 +2212,36 @@
   <data name="Activity_LauncherHealthCheck" xml:space="preserve">
     <value>正在检查游戏安装与插件</value>
   </data>
+  <data name="Activity_ImportExtract" xml:space="preserve">
+    <value>正在解压压缩包</value>
+  </data>
+  <data name="Activity_ModPlan" xml:space="preserve">
+    <value>正在规划 Zipmod 安装</value>
+  </data>
+  <data name="Activity_ModInstall" xml:space="preserve">
+    <value>正在安装 Zipmod</value>
+  </data>
+  <data name="Activity_LocalImportStage" xml:space="preserve">
+    <value>正在检查本地卡片</value>
+  </data>
+  <data name="Activity_LocalImport" xml:space="preserve">
+    <value>正在导入本地收藏</value>
+  </data>
+  <data name="Activity_LayoutMigrationPlan" xml:space="preserve">
+    <value>正在规划图库结构迁移</value>
+  </data>
+  <data name="Activity_LayoutMigration" xml:space="preserve">
+    <value>正在迁移图库结构</value>
+  </data>
+  <data name="Activity_LayoutMigrationUndo" xml:space="preserve">
+    <value>正在还原图库结构迁移</value>
+  </data>
+  <data name="Activity_LayoutMigrationRefreshing" xml:space="preserve">
+    <value>正在刷新图库</value>
+  </data>
+  <data name="LocalSources_ImportCanceled" xml:space="preserve">
+    <value>已取消导入。</value>
+  </data>
   <data name="Drop_Caption" xml:space="preserve">
     <value>导入</value>
   </data>

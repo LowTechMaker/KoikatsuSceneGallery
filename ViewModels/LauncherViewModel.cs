@@ -24,20 +24,30 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private readonly LauncherService _launcher;
     private readonly IAppLogger _logger;
     private readonly Func<int, int> _nextRandom;
+    private readonly IBackgroundActivityCenter _activities;
+    private readonly Func<string> _healthCheckTitle;
 
     private string? _shownBackgroundKey;
     private string? _healthKey;
     private string? _dismissedFindingsSignature;
     private CancellationTokenSource? _activeRefreshCts;
     private CancellationTokenSource? _healthCts;
+    private IBackgroundActivityScope? _healthActivity;
     private int _activeHealthChecks;
     private bool _disposed;
 
-    public LauncherViewModel(LauncherService launcher, IAppLogger logger, Func<int, int>? nextRandom = null)
+    public LauncherViewModel(
+        LauncherService launcher,
+        IAppLogger logger,
+        Func<int, int>? nextRandom = null,
+        IBackgroundActivityCenter? activities = null,
+        Func<string>? healthCheckTitle = null)
     {
         _launcher = launcher;
         _logger = logger;
         _nextRandom = nextRandom ?? (max => Random.Shared.Next(max));
+        _activities = activities ?? NullBackgroundActivityCenter.Instance;
+        _healthCheckTitle = healthCheckTitle ?? (() => "Checking game installation");
         _launcher.Changed += OnLauncherChanged;
     }
 
@@ -273,6 +283,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _launcher.Changed -= OnLauncherChanged;
+        Interlocked.Exchange(ref _healthActivity, null)?.Dispose();
         CancelAndDispose(ref _activeRefreshCts);
         CancelAndDispose(ref _healthCts);
     }
@@ -282,7 +293,11 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private void BeginHealthCheck()
     {
         if (Interlocked.Increment(ref _activeHealthChecks) == 1)
+        {
             IsCheckingHealth = true;
+            var scope = _activities.Begin("launcher-health", _healthCheckTitle(), CancelHealthCheck, Active?.Name ?? "");
+            Interlocked.Exchange(ref _healthActivity, scope)?.Dispose();
+        }
     }
 
     private void EndHealthCheck()
@@ -290,6 +305,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         if (Interlocked.Decrement(ref _activeHealthChecks) <= 0)
         {
             Interlocked.Exchange(ref _activeHealthChecks, 0);
+            Interlocked.Exchange(ref _healthActivity, null)?.Dispose();
             IsCheckingHealth = false;
         }
     }

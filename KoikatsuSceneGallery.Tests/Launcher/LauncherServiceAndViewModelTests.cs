@@ -380,6 +380,61 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
         Assert.Equal([true, false], transitions);
     }
 
+    [Fact]
+    public async Task LauncherServiceAndViewModelPublishActivitiesToActivityCenter()
+    {
+        var kk = CreateInstallFolder("KK");
+        var activities = new BackgroundActivityCenter();
+        var seenGameActivity = false;
+        var seenHealthActivity = false;
+        activities.Changed += () =>
+        {
+            foreach (var item in activities.Snapshot())
+            {
+                if (item.Id == "launcher-game") seenGameActivity = true;
+                if (item.Id == "launcher-health")
+                {
+                    seenHealthActivity = true;
+                    item.Cancel?.Invoke();
+                }
+            }
+        };
+
+        var sessionEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var service = new LauncherService(
+            new LauncherStateStore(Path.Combine(_root, "activity.json")),
+            new NullLogger(),
+            startProcess: _ => Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = "/c exit 0",
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            }),
+            activities: activities,
+            gameRunningTitle: () => "Game running");
+        service.SessionEnded += _ => sessionEnded.TrySetResult();
+
+        await service.LoadAsync(kk, null);
+        using var vm = new LauncherViewModel(
+            service,
+            new NullLogger(),
+            activities: activities,
+            healthCheckTitle: () => "Checking health");
+
+        var eval = await vm.EvaluatePreLaunchAsync();
+        Assert.NotNull(eval);
+        Assert.True(seenHealthActivity);
+        Assert.Empty(activities.Snapshot());
+
+        await service.LaunchAsync(service.ActiveInfo!.Option(LaunchTarget.Game)!);
+        await sessionEnded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await service.StopAsync();
+
+        Assert.True(seenGameActivity);
+        Assert.Empty(activities.Snapshot());
+    }
+
     private sealed class FakeRegistry : ICurrentUserRegistry
     {
         public Dictionary<(string, string), int> Values { get; } = [];

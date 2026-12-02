@@ -232,6 +232,10 @@ internal static class LayoutMigrationDialog
                     .ToList();
                 run.IsEnabled = plan.Moves.Count > 0 && rollbacks.Count == 0;
             }
+            catch (OperationCanceledException)
+            {
+                summary.Text = UiText.Format("LayoutMigration_Stopped", 0);
+            }
             catch (Exception ex)
             {
                 logger.LogError("LayoutMigration.Plan", ex);

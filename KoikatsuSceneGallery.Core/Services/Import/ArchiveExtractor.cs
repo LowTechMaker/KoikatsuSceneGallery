@@ -31,10 +31,17 @@ public static class ArchiveExtractor
         => Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase);
 
     public static ArchiveExtraction Extract(string archivePath, string stagingDirectory, CancellationToken ct = default)
+        => Extract(archivePath, stagingDirectory, onProgress: null, ct);
+
+    public static ArchiveExtraction Extract(
+        string archivePath,
+        string stagingDirectory,
+        Action<int, int>? onProgress,
+        CancellationToken ct = default)
     {
         var files = new List<ExtractedFile>();
         var budget = new Budget();
-        ExtractInto(archivePath, archivePath, stagingDirectory, depth: 1, files, budget, ct);
+        ExtractInto(archivePath, archivePath, stagingDirectory, depth: 1, files, budget, onProgress, ct);
         return new ArchiveExtraction(files, budget.Skipped);
     }
 
@@ -47,13 +54,19 @@ public static class ArchiveExtractor
 
     private static void ExtractInto(
         string archivePath, string originalArchive, string directory, int depth,
-        List<ExtractedFile> files, Budget budget, CancellationToken ct)
+        List<ExtractedFile> files, Budget budget, Action<int, int>? onProgress, CancellationToken ct)
     {
         using var archive = ZipFile.OpenRead(archivePath);
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        var total = archive.Entries.Count;
+        var index = 0;
+        var buffer = new byte[81920];
         foreach (var entry in archive.Entries)
         {
             ct.ThrowIfCancellationRequested();
+            index++;
+            if (depth == 1) onProgress?.Invoke(index, total);
+
             if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')) continue; // a folder
 
             var extension = Path.GetExtension(entry.Name);
@@ -73,7 +86,7 @@ public static class ArchiveExtractor
 
             target = PathNaming.Unique(target);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target, overwrite: false);
+            ExtractEntryToFile(entry, target, buffer, ct);
             budget.Bytes += entry.Length;
 
             if (isZip && ZipmodManifestReader.TryRead(target) is null)
@@ -82,7 +95,7 @@ public static class ArchiveExtractor
                 if (depth < MaxDepth)
                 {
                     var inner = Path.Combine(Path.GetDirectoryName(target)!, Path.GetFileNameWithoutExtension(target));
-                    try { ExtractInto(target, originalArchive, inner, depth + 1, files, budget, ct); }
+                    try { ExtractInto(target, originalArchive, inner, depth + 1, files, budget, onProgress: null, ct); }
                     catch (InvalidDataException) { budget.Skipped++; }
                 }
                 else budget.Skipped++;
@@ -91,6 +104,26 @@ public static class ArchiveExtractor
             }
 
             files.Add(new ExtractedFile(target, originalArchive));
+        }
+    }
+
+    private static void ExtractEntryToFile(ZipArchiveEntry entry, string target, byte[] buffer, CancellationToken ct)
+    {
+        try
+        {
+            using var source = entry.Open();
+            using var destination = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                destination.Write(buffer, 0, read);
+            }
+        }
+        catch
+        {
+            TryDelete(target);
+            throw;
         }
     }
 

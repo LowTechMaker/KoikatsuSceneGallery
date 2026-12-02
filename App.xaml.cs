@@ -29,6 +29,7 @@ public partial class App : Application
     private readonly LocalSourceRegistry _localSourceRegistry;
     private readonly DialogService _dialogService;
     private readonly AppLifetime _appLifetime = new();
+    private readonly BackgroundActivityCenter _activityCenter = new();
     private ThumbnailCacheService _thumbnailCacheService = null!;
     private MainWindow? _mainWindow;
 
@@ -244,7 +245,8 @@ public partial class App : Application
                 _settingsService,
                 _pluginService.Capabilities,
                 dispatcherQueue,
-                _logger);
+                _logger,
+                _activityCenter);
 
             if (authorSources.Count > 0)
             {
@@ -274,7 +276,8 @@ public partial class App : Application
             authorInfoService,
             _thumbnailCacheService,
             dispatcherQueue,
-            _logger);
+            _logger,
+            _activityCenter);
 
         var authorsViewModel = new AuthorsViewModel(
             authorInfoService,
@@ -284,7 +287,8 @@ public partial class App : Application
             galleryViewModel,
             characterGalleryViewModel,
             coordinateGalleryViewModel,
-            _localSourceRegistry);
+            _localSourceRegistry,
+            _activityCenter);
         var authorSourceCoordinator = new AuthorSourceCoordinator(
             _localSourceRegistry,
             authorInfoService,
@@ -434,6 +438,7 @@ public partial class App : Application
     {
         Services.Add(_logger);
         Services.Add(_appLifetime);
+        Services.Add<IBackgroundActivityCenter>(_activityCenter);
         Services.Add<IDialogService>(_dialogService);
         Services.Add(_settingsService);
         Services.Add(_sceneCardService);
@@ -453,8 +458,17 @@ public partial class App : Application
         Services.Add(galleryViewModel);
         Services.Add(characterGalleryViewModel);
         Services.Add(coordinateGalleryViewModel);
-        Services.Add(LibraryRegistry.Create(settingsViewModel, galleryViewModel,
-            characterGalleryViewModel, coordinateGalleryViewModel));
+        var libraryRegistry = LibraryRegistry.Create(settingsViewModel, galleryViewModel,
+            characterGalleryViewModel, coordinateGalleryViewModel);
+        foreach (var library in libraryRegistry.All)
+        {
+            var target = library;
+            target.ViewModel.ConfigureScanActivity(
+                _activityCenter,
+                $"scan:{target.Kind}",
+                () => UiText.Format("Activity_LibraryScan", target.Title));
+        }
+        Services.Add(libraryRegistry);
         // Resolved lazily through the registry rather than captured here: the
         // card collections are rebuilt by every scan, so the lookup has to be
         // taken fresh at the moment a card is dragged out.
@@ -471,9 +485,15 @@ public partial class App : Application
             LauncherPlatform.CurrentUserRegistry,
             LauncherPlatform.DisplaySize,
             LauncherService.IsAnyGameRunning,
-            () => LauncherPlatform.RunsAtLowIntegrity);
+            () => LauncherPlatform.RunsAtLowIntegrity,
+            activities: _activityCenter,
+            gameRunningTitle: () => UiText.Get("Activity_LauncherRunning"));
         Services.Add(launcher);
-        Services.Add(new LauncherViewModel(launcher, _logger));
+        Services.Add(new LauncherViewModel(
+            launcher,
+            _logger,
+            activities: _activityCenter,
+            healthCheckTitle: () => UiText.Get("Activity_LauncherHealthCheck")));
         launcher.LoadAsync(settingsViewModel.KoikatsuGameFolder, settingsViewModel.KoikatsuSunshineGameFolder, AppShutdownToken)
             .Observe(_logger, "Launcher.Load");
         LauncherJumpList.Attach(launcher, _logger);
@@ -530,7 +550,8 @@ public partial class App : Application
                 Services.GetRequiredService<LibraryRegistry>(),
                 _sceneCardService, _characterCardService, _coordinateCardService,
                 () => importViewModel is { IsImporting: true } or { Intake.IsAnalyzing: true } || localImportViewModel.IsImporting,
-                _logger));
+                _logger,
+                _activityCenter));
         }
         if (importViewModel is not null) Services.Add(importViewModel);
         if (authorPostService is not null)
@@ -542,7 +563,8 @@ public partial class App : Application
                 _logger,
                 // The tag cloud is read from the sidecars this rewrites.
                 () => Services.GetRequiredService<TagCloudService>().BuildAsync()
-                    .Observe(_logger, "ArtworkRefetch.RebuildTagCloud")));
+                    .Observe(_logger, "ArtworkRefetch.RebuildTagCloud"),
+                activities: _activityCenter));
         }
     }
 

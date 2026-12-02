@@ -22,7 +22,9 @@ public sealed class LauncherService(
     Func<GameInstallInfo, bool>? isAnyGameRunning = null,
     Func<bool>? runsAtLowIntegrity = null,
     Func<ProcessStartInfo, Process?>? startProcess = null,
-    Func<DateTimeOffset>? now = null) : IDisposable
+    Func<DateTimeOffset>? now = null,
+    IBackgroundActivityCenter? activities = null,
+    Func<string>? gameRunningTitle = null) : IDisposable
 {
     private readonly ICurrentUserRegistry? _currentUserRegistry = currentUserRegistry;
     private readonly Func<int, (int Width, int Height)?>? _displaySize = displaySize;
@@ -30,11 +32,14 @@ public sealed class LauncherService(
     private readonly Func<bool> _runsAtLowIntegrity = runsAtLowIntegrity ?? (() => false);
     private readonly Func<ProcessStartInfo, Process?> _startProcess = startProcess ?? (info => Process.Start(info));
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.Now);
+    private readonly IBackgroundActivityCenter _activities = activities ?? NullBackgroundActivityCenter.Instance;
+    private readonly Func<string> _gameRunningTitle = gameRunningTitle ?? (() => "Game running");
 
     private readonly Lock _sync = new();
     private readonly HashSet<Task> _inFlight = [];
     private Task _saveQueue = Task.CompletedTask;
     private Process? _running;
+    private IBackgroundActivityScope? _gameActivity;
     private bool _stopping;
     private bool _disposed;
 
@@ -155,6 +160,7 @@ public sealed class LauncherService(
         {
             if (Interlocked.Exchange(ref exitHandled, 1) != 0) return;
             bool isCurrent;
+            IBackgroundActivityScope? finishedActivity = null;
             lock (_sync)
             {
                 isCurrent = ReferenceEquals(_running, process);
@@ -162,8 +168,11 @@ public sealed class LauncherService(
                 {
                     _running = null;
                     RunningInstallId = null;
+                    finishedActivity = _gameActivity;
+                    _gameActivity = null;
                 }
             }
+            finishedActivity?.Dispose();
             if (!isCurrent)
             {
                 process.Dispose();
@@ -173,18 +182,34 @@ public sealed class LauncherService(
             _ = TrackAsync(EndSessionAsync(install, option, process, started));
         }
 
+        var activity = _activities.Begin("launcher-game", _gameRunningTitle(), cancel: null, detail: install.Name);
         Process? previous;
+        IBackgroundActivityScope? previousActivity;
+        var rejected = false;
         lock (_sync)
         {
             if (_stopping || _disposed)
             {
-                process.Dispose();
-                return;
+                rejected = true;
+                previous = null;
+                previousActivity = null;
             }
-            previous = _running;
-            _running = process;
-            RunningInstallId = install.Id;
+            else
+            {
+                previous = _running;
+                previousActivity = _gameActivity;
+                _running = process;
+                _gameActivity = activity;
+                RunningInstallId = install.Id;
+            }
         }
+        if (rejected)
+        {
+            activity.Dispose();
+            process.Dispose();
+            return;
+        }
+        previousActivity?.Dispose();
         previous?.Dispose();
 
         process.EnableRaisingEvents = true;
@@ -366,6 +391,7 @@ public sealed class LauncherService(
     public void Dispose()
     {
         Process? running;
+        IBackgroundActivityScope? gameActivity;
         lock (_sync)
         {
             if (_disposed) return;
@@ -373,8 +399,11 @@ public sealed class LauncherService(
             _stopping = true;
             running = _running;
             _running = null;
+            gameActivity = _gameActivity;
+            _gameActivity = null;
             RunningInstallId = null;
         }
+        gameActivity?.Dispose();
         running?.Dispose();
         store.Dispose();
     }
