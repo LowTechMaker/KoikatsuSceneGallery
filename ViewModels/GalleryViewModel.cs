@@ -604,10 +604,11 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
         ThumbnailWorkPriority priority = ThumbnailWorkPriority.Prefetch)
         => RequestThumbnailCore(
             card, priority,
-            _thumbnailCacheService.TryGetCachedPath,
+            _thumbnailCacheService.TryGetVerifiedCachedPath,
             _thumbnailCacheService.EnsureThumbnailAsync,
             _logger, "Gallery",
-            (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path));
+            (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path),
+            _thumbnailCacheService.CacheGeneration);
 
     public void ReleaseThumbnail(SceneCard card)
     {

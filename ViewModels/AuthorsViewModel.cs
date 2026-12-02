@@ -592,7 +592,7 @@ public partial class AuthorsViewModel : ObservableObject
 
                 var card = cards[index].Card;
                 var path = card.ThumbnailPath
-                    ?? cache.TryGetCachedPath(card.FilePath, card.DateModified);
+                    ?? cache.TryGetVerifiedCachedPath(card.FilePath, card.DateModified);
                 if (path is not null && !list.Contains(path, StringComparer.OrdinalIgnoreCase))
                     list.Add(path);
             }

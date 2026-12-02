@@ -81,9 +81,18 @@ public sealed partial class LibraryBrowser : UserControl
     /// <summary>The card grid, for hosts that animate its containers on entry.</summary>
     internal GridView CardGrid => GalleryGrid;
 
-    public static BitmapImage? Thumbnail(Uri? uri) => uri is null ? null : new() { DecodePixelWidth = UiMetrics.ThumbnailDecodeWidth, UriSource = uri };
+    public static BitmapImage? Thumbnail(Uri? uri) =>
+        uri is null
+            ? null
+            : App.Services.GetService<ThumbnailBitmapCache>()?.GetOrCreate(uri, UiMetrics.ThumbnailDecodeWidth)
+              ?? new BitmapImage { DecodePixelWidth = UiMetrics.ThumbnailDecodeWidth, UriSource = uri };
+
     // Only a few pixels of a stack layer show, so a small decode is plenty.
-    public static BitmapImage? StackThumbnail(Uri? uri) => uri is null ? null : new() { DecodePixelWidth = 96, UriSource = uri };
+    public static BitmapImage? StackThumbnail(Uri? uri) =>
+        uri is null
+            ? null
+            : App.Services.GetService<ThumbnailBitmapCache>()?.GetOrCreate(uri, UiMetrics.StackThumbnailDecodeWidth)
+              ?? new BitmapImage { DecodePixelWidth = UiMetrics.StackThumbnailDecodeWidth, UriSource = uri };
     public void Initialize(LibraryKind kind, IReadOnlyList<CardBase>? scope = null, string? title = null)
     {
         _scope = scope; _scopeTitle = title;

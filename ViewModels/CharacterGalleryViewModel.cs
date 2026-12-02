@@ -463,10 +463,11 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
         ThumbnailWorkPriority priority = ThumbnailWorkPriority.Prefetch)
         => RequestThumbnailCore(
             card, priority,
-            item => _thumbnailCacheService.TryGetCachedPath(item.FilePath, item.DateModified),
+            item => _thumbnailCacheService.TryGetVerifiedCachedPath(item.FilePath, item.DateModified),
             (item, token) => _thumbnailCacheService.EnsureThumbnailAsync(item.FilePath, item.DateModified, token),
             _logger, "CharacterGallery",
-            (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path));
+            (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path),
+            _thumbnailCacheService.CacheGeneration);
 
     public void ReleaseThumbnail(CharacterCard card)
     {

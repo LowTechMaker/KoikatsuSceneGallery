@@ -43,7 +43,6 @@ public sealed partial class LauncherPage
     private readonly Dictionary<(int Row, int Column), WallTileView> _wallMounted = [];
     private readonly Stack<WallTileView> _wallSpare = new();
     private readonly Queue<SceneWallTile> _wallWaiting = new();
-    private readonly Dictionary<string, BitmapImage> _wallPictures = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<SceneCard> _wallWatched = [];
     private IReadOnlyList<string> _wallPaths = [];
     private SceneCard?[] _wallCards = [];
@@ -218,22 +217,12 @@ public sealed partial class LauncherPage
         _gallery.RequestThumbnail(card, ThumbnailWorkPriority.Prefetch);
     }
 
-    private BitmapImage? WallPicture(string thumbnailPath)
-    {
-        if (_wallPictures.TryGetValue(thumbnailPath, out var picture)) return picture;
-        picture = new BitmapImage { DecodePixelWidth = (int)WallGeometry.TileWidth, DecodePixelType = DecodePixelType.Logical };
-        try
-        {
-            picture.UriSource = new Uri(thumbnailPath);
-        }
-        catch (UriFormatException ex)
-        {
-            _logger.LogError("Launcher.SceneWall", ex, thumbnailPath);
-            return null;
-        }
-        _wallPictures[thumbnailPath] = picture;
-        return picture;
-    }
+    private BitmapImage? WallPicture(string thumbnailPath) =>
+        _bitmapCache.GetOrCreate(
+            thumbnailPath,
+            (int)WallGeometry.TileWidth,
+            DecodePixelType.Logical,
+            "Launcher.SceneWall");
 
     /// <summary>A watched card's thumbnail landed (the gallery sets it on the UI thread).</summary>
     private void OnWallCardChanged(object? sender, PropertyChangedEventArgs e)
@@ -280,7 +269,6 @@ public sealed partial class LauncherPage
             _wallSpare.Push(view);
         }
         _wallMounted.Clear();
-        _wallPictures.Clear();
         _wallPaths = [];
         _wallCards = [];
     }

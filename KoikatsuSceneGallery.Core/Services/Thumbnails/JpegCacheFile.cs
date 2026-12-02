@@ -2,6 +2,13 @@ namespace KoikatsuSceneGallery.Services;
 
 internal static class JpegCacheFile
 {
+    public static bool IsComplete(ReadOnlySpan<byte> bytes) =>
+        bytes.Length >= 4
+        && bytes[0] == 0xFF
+        && bytes[1] == 0xD8
+        && bytes[^2] == 0xFF
+        && bytes[^1] == 0xD9;
+
     public static bool IsComplete(string filePath)
     {
         try

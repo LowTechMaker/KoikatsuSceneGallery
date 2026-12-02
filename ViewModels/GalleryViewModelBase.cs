@@ -41,6 +41,7 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     private readonly Dictionary<string, ThumbnailRequest> _thumbnailRequests =
         new(StringComparer.OrdinalIgnoreCase);
     private long _thumbnailSession;
+    private long _thumbnailCacheGeneration;
 
     protected readonly DispatcherQueue _dispatcherQueue;
     protected readonly IList _cardsSource;
@@ -242,19 +243,28 @@ public abstract partial class GalleryViewModelBase : ObservableObject
 
     /// <summary>
     /// Requests a thumbnail using the existing per-card request lifecycle. Call on the UI thread.
-    /// The generator receives the request-owned cancellation token. onGenerated runs only for
-    /// a non-null generated path before UI dispatch (never for cache hits); its exceptions use
-    /// the same logging and completion path as generation failures.
+    /// <paramref name="tryGetVerifiedPath"/> must perform a non-blocking in-memory lookup (no disk I/O
+    /// on the UI thread); unverified files are checked and encoded off the UI thread by
+    /// <paramref name="generateAsync"/>. The generator receives the request-owned cancellation token.
+    /// <paramref name="onGenerated"/> runs only for a non-null generated path before UI dispatch
+    /// (never for cache hits); its exceptions use the same logging and completion path as generation failures.
     /// </summary>
     protected void RequestThumbnailCore<TCard>(
         TCard card,
         ThumbnailWorkPriority priority,
-        Func<TCard, string?> tryGetCachedPath,
+        Func<TCard, string?> tryGetVerifiedPath,
         Func<TCard, CancellationToken, Task<string?>> generateAsync,
         IAppLogger logger,
         string logPrefix,
-        Action<TCard, string>? onGenerated = null) where TCard : CardBase
+        Action<TCard, string>? onGenerated = null,
+        long cacheGeneration = 0) where TCard : CardBase
     {
+        if (cacheGeneration != _thumbnailCacheGeneration)
+        {
+            _thumbnailPathCache.Clear();
+            _thumbnailCacheGeneration = cacheGeneration;
+        }
+
         if (card.HasThumbnail) return;
         if (_thumbnailPathCache.TryGetValue(card.FilePath, out var cached))
         {
@@ -262,11 +272,11 @@ public abstract partial class GalleryViewModelBase : ObservableObject
             return;
         }
 
-        var diskCached = tryGetCachedPath(card);
-        if (diskCached is not null)
+        var verifiedCached = tryGetVerifiedPath(card);
+        if (verifiedCached is not null)
         {
-            _thumbnailPathCache[card.FilePath] = diskCached;
-            card.ThumbnailPath = diskCached;
+            _thumbnailPathCache[card.FilePath] = verifiedCached;
+            card.ThumbnailPath = verifiedCached;
             return;
         }
 

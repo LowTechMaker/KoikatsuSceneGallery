@@ -278,11 +278,25 @@ internal sealed class HomeFeatured : UserControl
         return image;
     }
 
-    private static BitmapImage StripPicture(CardBase card) => new()
+    private static BitmapImage StripPicture(CardBase card)
     {
-        DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth,
-        UriSource = card.ThumbnailUri ?? new Uri(card.FilePath),
-    };
+        if (card.ThumbnailUri is { } thumb)
+        {
+            return App.Services.GetService<ThumbnailBitmapCache>()?.GetOrCreate(
+                       thumb, UiMetrics.HomeFeaturedStripDecodeWidth)
+                   ?? new BitmapImage
+                   {
+                       DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth,
+                       UriSource = thumb,
+                   };
+        }
+
+        return new BitmapImage
+        {
+            DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth,
+            UriSource = new Uri(card.FilePath),
+        };
+    }
 
     private void OnStripCardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {

@@ -142,6 +142,7 @@ public partial class App : Application
         var authorSources = new LiveCapabilityList<IAuthorSource>(capabilities);
 
         var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        var thumbnailBitmapCache = new ThumbnailBitmapCache(_thumbnailCacheService, _logger, dispatcherQueue);
 
         var authorInfoService = new AuthorInfoService(
             _pluginService,
@@ -245,7 +246,8 @@ public partial class App : Application
             authorsViewModel,
             localImportViewModel,
             authorSourceCoordinator,
-            postSidecarCache);
+            postSidecarCache,
+            thumbnailBitmapCache);
 
         ApplyCornerStyle(settingsViewModel.SquareCorners);
         _mainWindow = new MainWindow();
@@ -316,6 +318,7 @@ public partial class App : Application
             _characterCardService.Dispose();
             _coordinateCardService.Dispose();
             authorInfoService.Dispose();
+            thumbnailBitmapCache.Dispose();
             _thumbnailScheduler.Dispose();
             _dialogService.Dispose();
             // Normally already done in Closing; same task when it was.
@@ -588,7 +591,8 @@ public partial class App : Application
         AuthorsViewModel authorsViewModel,
         LocalImportViewModel localImportViewModel,
         AuthorSourceCoordinator authorSourceCoordinator,
-        PostSidecarCache postSidecarCache)
+        PostSidecarCache postSidecarCache,
+        ThumbnailBitmapCache thumbnailBitmapCache)
     {
         Services.Add(_logger);
         // The services built on plugins are added later (AddPluginServices); this says when.
@@ -601,6 +605,7 @@ public partial class App : Application
         Services.Add(_characterCardService);
         Services.Add(_coordinateCardService);
         Services.Add(_thumbnailCacheService);
+        Services.Add(thumbnailBitmapCache);
         Services.Add(_thumbnailScheduler);
         Services.Add(_sceneCardCacheService);
         Services.Add(_characterCardCacheService);

@@ -279,10 +279,11 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
         ThumbnailWorkPriority priority = ThumbnailWorkPriority.Prefetch)
         => RequestThumbnailCore(
             card, priority,
-            item => _thumbnailCacheService.TryGetCachedPath(item.FilePath, item.DateModified),
+            item => _thumbnailCacheService.TryGetVerifiedCachedPath(item.FilePath, item.DateModified),
             (item, token) => _thumbnailCacheService.EnsureThumbnailAsync(item.FilePath, item.DateModified, token),
             _logger, "CoordinateGallery",
-            (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path));
+            (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path),
+            _thumbnailCacheService.CacheGeneration);
 
     public void ReleaseThumbnail(CoordinateCard card)
     {

@@ -1,8 +1,6 @@
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using Windows.Graphics.Imaging;
-using Windows.Storage;
-using Windows.Storage.Streams;
 
 namespace KoikatsuSceneGallery.Services;
 
@@ -13,9 +11,14 @@ public class ThumbnailCacheService
 
     private const int ThumbnailWidth = 300;
     private volatile string _cacheFolder;
+    private readonly ThumbnailCacheIndex _index;
     private readonly IAppLogger _logger;
 
+    public event Action? CacheInvalidated;
+
     public string CacheFolder => _cacheFolder;
+
+    public long CacheGeneration => _index.Generation;
 
     public static string DefaultCacheFolder =>
         Path.Combine(AppPaths.LocalFolder, AppFiles.ThumbnailCacheFolder);
@@ -25,23 +28,54 @@ public class ThumbnailCacheService
         _logger = logger;
         _cacheFolder = string.IsNullOrWhiteSpace(cacheFolder) ? DefaultCacheFolder : cacheFolder;
         Directory.CreateDirectory(_cacheFolder);
+        _index = new ThumbnailCacheIndex(_cacheFolder);
     }
 
     public void SetCacheFolder(string path)
     {
-        _cacheFolder = string.IsNullOrWhiteSpace(path) ? DefaultCacheFolder : path;
-        Directory.CreateDirectory(_cacheFolder);
+        var nextFolder = string.IsNullOrWhiteSpace(path) ? DefaultCacheFolder : path;
+        Directory.CreateDirectory(nextFolder);
+        var normalizedNext = ThumbnailCacheIndex.NormalizeFolder(nextFolder);
+        if (string.Equals(_index.Folder, normalizedNext, StringComparison.OrdinalIgnoreCase))
+        {
+            _cacheFolder = nextFolder;
+            return;
+        }
+
+        _cacheFolder = nextFolder;
+        _index.SetFolder(nextFolder);
+        CacheInvalidated?.Invoke();
     }
+
+    /// <summary>
+    /// Non-blocking in-memory lookup for UI callers: returns the cached path only if it
+    /// has already been verified complete in the active cache index. Never touches disk.
+    /// </summary>
+    public string? TryGetVerifiedCachedPath(SceneCard card) =>
+        TryGetVerifiedCachedPath(card.FilePath, card.DateModified);
+
+    /// <summary>
+    /// Non-blocking in-memory lookup for UI callers: returns the cached path only if it
+    /// has already been verified complete in the active cache index. Never touches disk.
+    /// </summary>
+    public string? TryGetVerifiedCachedPath(string filePath, DateTime dateModified)
+    {
+        var cacheKey = FileVersionCacheKey.Compute(filePath, dateModified);
+        return _index.TryGetVerifiedPath(cacheKey);
+    }
+
+    public void InvalidateVerifiedPath(string cachePath) =>
+        _index.Remove(cachePath);
 
     public string? TryGetCachedPath(SceneCard card) =>
         TryGetCachedPath(card.FilePath, card.DateModified);
 
     public string? TryGetCachedPath(string filePath, DateTime dateModified)
     {
-        var folder = _cacheFolder;
+        var snapshot = _index.Capture();
         var cacheKey = FileVersionCacheKey.Compute(filePath, dateModified);
-        var cachePath = Path.Combine(folder, $"{cacheKey}.jpg");
-        return GetUsableCachePath(cachePath);
+        var cachePath = _index.GetCachePath(snapshot, cacheKey);
+        return GetUsableCachePath(snapshot, cachePath);
     }
 
     public Task<string?> EnsureThumbnailAsync(
@@ -57,24 +91,35 @@ public class ThumbnailCacheService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var folder = _cacheFolder;
+            var snapshot = _index.Capture();
+            var folder = snapshot.Folder;
             var cacheKey = FileVersionCacheKey.Compute(filePath, dateModified);
-            var cachePath = Path.Combine(folder, $"{cacheKey}.jpg");
+            var cachePath = _index.GetCachePath(snapshot, cacheKey);
 
-            var existingCachePath = GetUsableCachePath(cachePath);
+            var existingCachePath = GetUsableCachePath(snapshot, cachePath);
             if (existingCachePath is not null)
                 return existingCachePath;
 
-            var file = await StorageFile.GetFileFromPathAsync(filePath);
-            cancellationToken.ThrowIfCancellationRequested();
-            using var stream = await file.OpenReadAsync();
-            var decoder = await BitmapDecoder.CreateAsync(stream);
+            using var sourceStream = new FileStream(
+                filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read | FileShare.Delete,
+                bufferSize: 4096,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            using var randomAccessStream = sourceStream.AsRandomAccessStream();
+            var decoder = await BitmapDecoder.CreateAsync(randomAccessStream)
+                .AsTask(cancellationToken)
+                .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             var originalWidth = decoder.PixelWidth;
             var originalHeight = decoder.PixelHeight;
+            if (originalWidth == 0 || originalHeight == 0)
+                return null;
+
             var scale = (double)ThumbnailWidth / originalWidth;
-            var scaledHeight = (uint)(originalHeight * scale);
+            var scaledHeight = Math.Max(1u, (uint)(originalHeight * scale));
 
             var transform = new BitmapTransform
             {
@@ -88,19 +133,22 @@ public class ThumbnailCacheService
                 BitmapAlphaMode.Premultiplied,
                 transform,
                 ExifOrientationMode.RespectExifOrientation,
-                ColorManagementMode.DoNotColorManage);
+                ColorManagementMode.DoNotColorManage)
+                .AsTask(cancellationToken)
+                .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             return await WriteJpegAtomicallyAsync(
-                folder,
-                cacheKey,
-                cachePath,
-                ThumbnailWidth,
-                scaledHeight,
-                decoder.DpiX,
-                decoder.DpiY,
-                pixels.DetachPixelData(),
-                cancellationToken);
+                    snapshot,
+                    folder,
+                    cachePath,
+                    ThumbnailWidth,
+                    scaledHeight,
+                    decoder.DpiX,
+                    decoder.DpiY,
+                    pixels.DetachPixelData(),
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -119,11 +167,16 @@ public class ThumbnailCacheService
         return Task.Run(() => ThumbnailCacheMaintenance.Measure(folder, cancellationToken), cancellationToken);
     }
 
-    public Task<ThumbnailCacheClearResult> ClearCacheAsync(CancellationToken cancellationToken = default)
+    public async Task<ThumbnailCacheClearResult> ClearCacheAsync(CancellationToken cancellationToken = default)
     {
         var folder = _cacheFolder;
-        return Task.Run(() => ThumbnailCacheMaintenance.Clear(folder,
-            (ex, file) => _logger.LogError("Thumbnail.Delete", ex, file), cancellationToken), cancellationToken);
+        _index.Clear();
+        var result = await Task.Run(() => ThumbnailCacheMaintenance.Clear(folder,
+                (ex, file) => _logger.LogError("Thumbnail.Delete", ex, file), cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        _index.Clear();
+        CacheInvalidated?.Invoke();
+        return result;
     }
 
     public Task<ThumbnailCacheClearResult> SweepOrphanTempFilesAsync(CancellationToken cancellationToken = default) =>
@@ -138,29 +191,45 @@ public class ThumbnailCacheService
             (ex, file) => _logger.LogError("Thumbnail.SweepTemp", ex, file), cancellationToken), cancellationToken);
     }
 
-    public Task<ThumbnailCacheEvictionResult> EnforceSizeLimitAsync(
+    public async Task<ThumbnailCacheEvictionResult> EnforceSizeLimitAsync(
         long maxBytes = DefaultMaxCacheBytes,
         CancellationToken cancellationToken = default)
     {
         var folder = _cacheFolder;
-        return Task.Run(() => ThumbnailCacheMaintenance.EnforceSizeLimit(folder, maxBytes,
-            (ex, file) => _logger.LogError("Thumbnail.Evict", ex, file), cancellationToken), cancellationToken);
+        var result = await Task.Run(() => ThumbnailCacheMaintenance.EnforceSizeLimit(folder, maxBytes,
+                (ex, file) => _logger.LogError("Thumbnail.Evict", ex, file), cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        if (result.DeletedCount > 0)
+        {
+            _index.Clear();
+            CacheInvalidated?.Invoke();
+        }
+
+        return result;
     }
 
-    private string? GetUsableCachePath(string cachePath)
+    private string? GetUsableCachePath(ThumbnailCacheIndex.Snapshot snapshot, string cachePath)
     {
         if (!File.Exists(cachePath))
+        {
+            _index.Remove(cachePath);
             return null;
-        if (JpegCacheFile.IsComplete(cachePath))
-            return cachePath;
+        }
 
+        if (JpegCacheFile.IsComplete(cachePath))
+        {
+            _index.MarkVerified(snapshot, cachePath);
+            return cachePath;
+        }
+
+        _index.Remove(cachePath);
         TryDeleteFile("Thumbnail.DeleteInvalidCache", cachePath);
         return null;
     }
 
     private async Task<string?> WriteJpegAtomicallyAsync(
+        ThumbnailCacheIndex.Snapshot snapshot,
         string folder,
-        string cacheKey,
         string cachePath,
         uint width,
         uint height,
@@ -169,22 +238,18 @@ public class ThumbnailCacheService
         byte[] pixelData,
         CancellationToken cancellationToken)
     {
-        var temporaryName = $"{cacheKey}.{Guid.NewGuid():N}.tmp";
-        var temporaryPath = Path.Combine(folder, temporaryName);
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var cacheFolder = await StorageFolder.GetFolderFromPathAsync(folder);
-            var outputFile = await cacheFolder.CreateFileAsync(
-                temporaryName,
-                CreationCollisionOption.FailIfExists);
-            cancellationToken.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
-            using (var outputStream = await outputFile.OpenAsync(FileAccessMode.ReadWrite))
+        byte[] jpegBytes;
+        using (var encoded = new MemoryStream())
+        {
+            using (var outputStream = encoded.AsRandomAccessStream())
             {
                 var encoder = await BitmapEncoder.CreateAsync(
-                    BitmapEncoder.JpegEncoderId,
-                    outputStream);
+                        BitmapEncoder.JpegEncoderId,
+                        outputStream)
+                    .AsTask(cancellationToken)
+                    .ConfigureAwait(false);
                 encoder.SetPixelData(
                     BitmapPixelFormat.Bgra8,
                     BitmapAlphaMode.Premultiplied,
@@ -193,21 +258,24 @@ public class ThumbnailCacheService
                     dpiX,
                     dpiY,
                     pixelData);
-                await encoder.FlushAsync();
+                await encoder.FlushAsync().AsTask(cancellationToken).ConfigureAwait(false);
+                jpegBytes = encoded.ToArray();
             }
+        }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, cachePath, overwrite: true);
-            if (JpegCacheFile.IsComplete(cachePath))
-                return cachePath;
-
-            TryDeleteFile("Thumbnail.DeleteInvalidPublishedCache", cachePath);
+        if (!JpegCacheFile.IsComplete(jpegBytes))
             return null;
-        }
-        finally
-        {
-            TryDeleteFile("Thumbnail.DeleteTemporaryCache", temporaryPath);
-        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(folder);
+        await AtomicFileReplace.WriteAsync(
+                cachePath,
+                (stream, ct) => stream.WriteAsync(jpegBytes, ct).AsTask(),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        _index.MarkVerified(snapshot, cachePath);
+        return cachePath;
     }
 
     private void TryDeleteFile(string operation, string filePath)

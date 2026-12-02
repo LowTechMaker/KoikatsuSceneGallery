@@ -27,6 +27,8 @@ internal static class AppLimits
     /// <summary>Thumbnail decoding: a small pool and a bounded queue, so the UI stays first.</summary>
     public const int ThumbnailWorkers = 2;
     public const int ThumbnailQueue = 128;
+    /// <summary>Shared in-memory LRU capacity for decoded thumbnail BitmapImages across UI surfaces.</summary>
+    public const int ThumbnailBitmapCacheCapacity = 512;
 
     // ------------------------------------------------------------ batches
 

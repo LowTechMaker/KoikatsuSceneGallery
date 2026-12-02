@@ -14,4 +14,15 @@ public sealed class JpegCacheFileTests
         Assert.True(JpegCacheFile.IsComplete(complete));
         Assert.False(JpegCacheFile.IsComplete(incomplete));
     }
+
+    [Fact]
+    public void IsCompleteSpan_RequiresBothJpegMarkersAndMinimumLength()
+    {
+        Assert.True(JpegCacheFile.IsComplete([0xFF, 0xD8, 0xFF, 0xD9]));
+        Assert.True(JpegCacheFile.IsComplete([0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9]));
+        Assert.False(JpegCacheFile.IsComplete(ReadOnlySpan<byte>.Empty));
+        Assert.False(JpegCacheFile.IsComplete([0xFF, 0xD8, 0xD9]));
+        Assert.False(JpegCacheFile.IsComplete([0x00, 0xD8, 0xFF, 0xD9]));
+        Assert.False(JpegCacheFile.IsComplete([0xFF, 0xD8, 0x01, 0x02]));
+    }
 }

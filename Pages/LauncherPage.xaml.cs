@@ -28,6 +28,7 @@ public sealed partial class LauncherPage : Page
     private readonly HomeViewModel _home = App.Services.GetRequiredService<HomeViewModel>();
     private readonly CardStateService _states = App.Services.GetRequiredService<CardStateService>();
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
+    private readonly ThumbnailBitmapCache _bitmapCache = App.Services.GetRequiredService<ThumbnailBitmapCache>();
     private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
     private readonly IDialogService _dialogs = App.Services.GetRequiredService<IDialogService>();
     private readonly HomeFeatured _featured;
