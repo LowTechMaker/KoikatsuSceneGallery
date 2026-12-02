@@ -25,6 +25,7 @@
     <ProjectReference Include="..\PluginSdk\SceneGallery.PluginSdk.csproj" />
     <Compile Include="..\Helpers\Shell\Glyphs.cs" Link="Helpers\Glyphs.cs" />
     <Compile Include="..\Models\ImportItem.cs" Link="Models\ImportItem.cs" />
+    <Compile Include="..\Models\ImportAnalysisOptions.cs" Link="Models\ImportAnalysisOptions.cs" />
     <Compile Include="..\ViewModels\ImportAuthorAssignment.cs" Link="ViewModels\ImportAuthorAssignment.cs" />
     <Compile Include="..\ViewModels\ImportSearchResultAssignment.cs" Link="ViewModels\ImportSearchResultAssignment.cs" />
     <Compile Include="..\ViewModels\ImportArtworkAssignment.cs" Link="ViewModels\ImportArtworkAssignment.cs" />
@@ -33,6 +34,11 @@
     <Compile Include="..\Services\Card\CardGroupingService.cs" Link="Services\CardGroupingService.cs" />
     <Compile Include="..\Services\Import\ResolveDiagnosticCollector.cs" Link="Services\ResolveDiagnosticCollector.cs" />
     <Compile Include="..\Services\Import\ResolveDiagnosticResult.cs" Link="Services\ResolveDiagnosticResult.cs" />
+    <Compile Include="..\Services\Import\ImportFileExecutor.cs" Link="Services\ImportFileExecutor.cs" />
+    <Compile Include="..\Services\Import\ImportDestinationResolver.cs" Link="Services\ImportDestinationResolver.cs" />
+    <Compile Include="..\Services\Import\ImportInspectionService.cs" Link="Services\ImportInspectionService.cs" />
+    <Compile Include="..\Services\Import\ImportRemoteLookupService.cs" Link="Services\ImportRemoteLookupService.cs" />
+    <Compile Include="..\Services\Import\ImportCommitService.cs" Link="Services\ImportCommitService.cs" />
     <Compile Include="..\ViewModels\ImportManualAssignmentHistory.cs" Link="ViewModels\ImportManualAssignmentHistory.cs" />
     <Compile Include="..\ViewModels\ImportItemReviewState.cs" Link="ViewModels\ImportItemReviewState.cs" />
     <Compile Include="..\ViewModels\ImportReviewWorkspace.cs" Link="ViewModels\ImportReviewWorkspace.cs" />
