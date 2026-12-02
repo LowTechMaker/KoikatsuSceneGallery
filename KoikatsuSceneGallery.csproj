@@ -19,7 +19,7 @@
       repo root). Keep their sources out of this project's default globs or
       they would be compiled twice.
     -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;PluginSdk\**;PluginCore\**;PluginCore.Tests\**;PluginCommon\**;PluginCommon.Secrets\**;PluginCommon.Tests\**;templates\**;eng\PackageValidation\**;eng\PluginLoadProbe\**;KoikatsuSceneGallery.Core\**;KoikatsuSceneGallery.Tests\**;KoikatsuSceneGallery.IntegrationTests\**;KoikatsuSceneGallery.Avalonia\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;PluginSdk\**;PluginCore\**;PluginCore.Tests\**;PluginCommon\**;PluginCommon.Secrets\**;PluginCommon.Tests\**;templates\**;eng\PackageValidation\**;eng\PluginLoadProbe\**;KoikatsuSceneGallery.Core\**;KoikatsuSceneGallery.Tests\**;KoikatsuSceneGallery.IntegrationTests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!-- Keep local debugging independent of a machine-wide Windows App Runtime installation. -->

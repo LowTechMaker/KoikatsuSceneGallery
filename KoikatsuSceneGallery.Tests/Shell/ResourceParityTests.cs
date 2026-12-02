@@ -17,7 +17,6 @@ public sealed partial class ResourceParityTests
         "bin",
         "obj",
         "artifacts",
-        "KoikatsuSceneGallery.Avalonia",
         "KoikatsuSceneGallery.IntegrationTests",
         "templates",
         "PluginSdk",
