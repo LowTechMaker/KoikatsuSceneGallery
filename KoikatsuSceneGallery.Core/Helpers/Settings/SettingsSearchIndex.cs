@@ -26,13 +26,14 @@ public sealed record SettingsSearchEntry(string Uid, int Tab, bool IsCard)
 /// </remarks>
 public static class SettingsSearchIndex
 {
-    public const int General = 0, Folders = 1, Filters = 2, Advanced = 3, Plugins = 4, Experimental = 5;
+    public const int General = 0, Folders = 1, Launcher = 2, Filters = 3, Advanced = 4, Plugins = 5, Experimental = 6;
 
     /// <summary>The tab headings' keys, by tab.</summary>
     public static IReadOnlyList<string> TabKeys { get; } =
     [
         "Settings_TabGeneral.Header",
         "Settings_TabFolders.Header",
+        "Settings_TabLauncher.Header",
         "Settings_TabFilters.Header",
         "Settings_TabAdvanced.Header",
         "Settings_TabPlugins.Header",
@@ -64,9 +65,17 @@ public static class SettingsSearchIndex
         Card("SC_KoikatsuSunshineGameFolder", Folders),
         Card("SC_ModInstallFolderName", Folders),
         Card("SC_LayoutMigration", Folders),
-        Heading("Settings_LauncherHeader", Folders),
-        Card("SC_LauncherInstalls", Folders),
-        Card("SC_LauncherHideVr", Folders),
+        Heading("Settings_LauncherHeader", Launcher),
+        Card("SC_LauncherInstalls", Launcher),
+        Card("SC_LauncherHideVr", Launcher),
+        Card("SC_LauncherMinimize", Launcher),
+        Heading("Settings_LauncherAppearanceHeader", Launcher),
+        Card("SC_LauncherAppearanceInstall", Launcher),
+        Card("SC_LauncherBackground", Launcher),
+        Card("SC_LauncherBackgroundImage", Launcher),
+        Card("SC_LauncherSceneWall", Launcher),
+        Card("SC_LauncherChara", Launcher),
+        Card("SC_LauncherHideChara", Launcher),
 
         Heading("Settings_SizeFiltersHeader", Filters),
         Heading("Settings_SceneResolutionHeader", Filters),

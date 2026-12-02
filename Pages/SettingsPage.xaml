@@ -494,10 +494,19 @@
                             <Button x:Uid="SC_LayoutMigrationButton" AutomationProperties.AutomationId="SettingsLayoutMigrationButton" Click="LayoutMigration_Click" />
                         </controls:SettingsCard>
 
-                        <!-- Launcher: its own installs (launcher.json), apart from the mod folders above. -->
+                    </StackPanel>
+                </ScrollViewer>
+            </appControls:SettingsTab>
+
+            <!-- Launcher Tab: its own installs (launcher.json), apart from the mod folders,
+                 and how the launcher page looks for each install (SettingsPage.Launcher.cs). -->
+            <appControls:SettingsTab x:Uid="Settings_TabLauncher" Glyph="&#xE7FC;">
+                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+                    <StackPanel Spacing="{StaticResource Space8}">
+
                         <TextBlock
                             x:Uid="Settings_LauncherHeader"
-                            Margin="1,20,0,4"
+                            Margin="1,0,0,4"
                             Style="{StaticResource SectionTitleTextBlockStyle}" />
 
                         <controls:SettingsCard x:Uid="SC_LauncherInstalls" AutomationProperties.AutomationId="SettingsLauncherInstallsCard">
@@ -512,9 +521,78 @@
                                 <FontIcon Glyph="&#xE7B3;" />
                             </controls:SettingsCard.HeaderIcon>
                             <ToggleSwitch x:Name="LauncherHideVrToggle" AutomationProperties.AutomationId="SettingsLauncherHideVrToggle"
-                                          Loaded="LauncherHideVrToggle_Loaded" Toggled="LauncherHideVrToggle_Toggled" />
+                                          Toggled="LauncherHideVrToggle_Toggled" />
                         </controls:SettingsCard>
 
+                        <controls:SettingsCard x:Uid="SC_LauncherMinimize">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE921;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch x:Name="LauncherMinimizeToggle" AutomationProperties.AutomationId="SettingsLauncherMinimizeToggle"
+                                          Toggled="LauncherMinimizeToggle_Toggled" />
+                        </controls:SettingsCard>
+
+                        <!-- Appearance: per install, so the install to edit comes first. -->
+                        <TextBlock
+                            x:Uid="Settings_LauncherAppearanceHeader"
+                            Margin="1,20,0,4"
+                            Style="{StaticResource SectionTitleTextBlockStyle}" />
+
+                        <controls:SettingsCard x:Uid="SC_LauncherAppearanceInstall">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7F4;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ComboBox x:Name="LauncherAppearanceInstall" MinWidth="220" AutomationProperties.AutomationId="SettingsLauncherAppearanceInstall"
+                                      SelectionChanged="LauncherAppearanceInstall_SelectionChanged" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard x:Uid="SC_LauncherBackground">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xEB9F;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ComboBox x:Name="LauncherBackgroundModePicker" MinWidth="220" AutomationProperties.AutomationId="SettingsLauncherBackgroundMode"
+                                      SelectionChanged="LauncherBackgroundModePicker_SelectionChanged" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard x:Uid="SC_LauncherBackgroundImage">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE91B;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock x:Name="LauncherBackgroundImageName" MaxWidth="200" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button x:Uid="SC_LauncherPickImage" AutomationProperties.AutomationId="SettingsLauncherPickBackground" Click="LauncherPickBackground_Click" />
+                                <Button x:Name="LauncherResetBackground" x:Uid="SC_LauncherResetBackground" Click="LauncherResetBackground_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard x:Uid="SC_LauncherSceneWall">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xF0E2;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch x:Name="LauncherSceneWallToggle" AutomationProperties.AutomationId="SettingsLauncherSceneWallToggle"
+                                          Toggled="LauncherSceneWallToggle_Toggled" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard x:Uid="SC_LauncherChara">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE77B;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock x:Name="LauncherCharaName" MaxWidth="200" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button x:Uid="SC_LauncherPickImage" AutomationProperties.AutomationId="SettingsLauncherPickChara" Click="LauncherPickChara_Click" />
+                                <Button x:Name="LauncherResetChara" x:Uid="SC_LauncherResetChara" Click="LauncherResetChara_Click" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard x:Uid="SC_LauncherHideChara">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xED1A;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch x:Name="LauncherHideCharaToggle" AutomationProperties.AutomationId="SettingsLauncherHideCharaToggle"
+                                          Toggled="LauncherHideCharaToggle_Toggled" />
+                        </controls:SettingsCard>
 
                     </StackPanel>
                 </ScrollViewer>

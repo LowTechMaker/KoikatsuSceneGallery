@@ -63,6 +63,8 @@ public sealed partial class LauncherPage : Page
         LowIntegrityBar.IsOpen = _viewModel.RunsAtLowIntegrity;
 
         PageRoot.SizeChanged += (_, _) => FitToWindow();
+        // The backdrop is lent to the window, so it has its own size.
+        BackdropLayer.SizeChanged += (_, _) => LayoutSceneWall();
         PageRoot.PointerMoved += (_, e) =>
         {
             var point = e.GetCurrentPoint(PageRoot).Position;
@@ -150,6 +152,7 @@ public sealed partial class LauncherPage : Page
     {
         PlaceLayer(CharaImage, new System.Numerics.Vector3(-_depthNow.X * 22, CharaSink - _depthNow.Y * CharaRise, 0), 1f);
         PlaceLayer(BackgroundImage, new System.Numerics.Vector3(_depthNow.X * 10, _depthNow.Y * 6, 0), 1.04f);
+        PlaceLayer(SceneWallHost, new System.Numerics.Vector3(_depthNow.X * 10, _depthNow.Y * 6, 0), 1.04f);
     }
 
     private static void PlaceLayer(UIElement element, System.Numerics.Vector3 offset, float scale)
@@ -238,7 +241,10 @@ public sealed partial class LauncherPage : Page
         _home.Refresh();
         // A random scene background waits for the cards; show one once they are in.
         if (_viewModel.TryResolveRandomBackground(SceneCardPaths()))
+        {
             ApplyBackground();
+            ApplySceneWall();
+        }
     });
 
     // ------------------------------------------------------------ the install
@@ -282,6 +288,7 @@ public sealed partial class LauncherPage : Page
     {
         ApplyChara();
         ApplyBackground();
+        ApplySceneWall();
     }
 
     private void ApplyChara()
@@ -388,6 +395,7 @@ public sealed partial class LauncherPage : Page
             tools.Children.Add(Row(UiText.Get("Launcher_HealthCheck"), "",
                 () => UiEventGuard.Run(_logger, "Launcher.HealthDialog", ShowHealthDialogAsync)));
             tools.Children.Add(MinimizeSwitch());
+            tools.Children.Add(Row(UiText.Get("Launcher_Appearance"), "", () => MainWindow.Instance?.OpenLauncherSettings()));
             tools.Children.Add(Row(UiText.Get("Launcher_ManageInstalls"), "", ManageInstalls));
             AddSection("Launcher_Section_Tools", tools);
         }

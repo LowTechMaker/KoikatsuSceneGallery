@@ -11,8 +11,9 @@ namespace KoikatsuSceneGallery.Controls;
 
 /// <summary>
 /// Edits the launcher's game installs: one row per game folder (one per plugin
-/// branch), with its name, game, folder and background. Nothing is saved until
+/// branch), with its name, game and folder. Nothing is saved until
 /// the user presses save; the mod folders in the settings are never touched.
+/// How the launcher looks for each install is in the settings' launcher category.
 /// </summary>
 internal static class LauncherInstallsDialog
 {
@@ -81,7 +82,8 @@ internal static class LauncherInstallsDialog
         return (await picker.PickSingleFolderAsync())?.Path;
     }
 
-    private static async Task<string?> PickImageAsync()
+    /// <summary>A picture for the launcher (the settings' background and character cards).</summary>
+    internal static async Task<string?> PickImageAsync()
     {
         var picker = new FileOpenPicker { ViewMode = PickerViewMode.Thumbnail };
         foreach (var type in new[] { ".png", ".jpg", ".jpeg", ".webp", ".bmp" }) picker.FileTypeFilter.Add(type);
@@ -97,12 +99,9 @@ internal static class LauncherInstallsDialog
         private readonly IAppLogger _logger;
         private readonly TextBox _name;
         private readonly ComboBox _game;
-        private readonly ComboBox _mode;
         private readonly TextBlock _folder;
         private readonly TextBlock _status;
-        private readonly TextBlock _image;
         private string _folderPath;
-        private string? _imagePath;
         private int _probeVersion;
 
         public FrameworkElement View { get; }
@@ -113,21 +112,15 @@ internal static class LauncherInstallsDialog
             _launcher = launcher;
             _logger = logger;
             _folderPath = install.Folder;
-            _imagePath = install.BackgroundImage;
 
             _name = new TextBox { Header = UiText.Get("LauncherInstalls_Name"), Text = install.Name, MinWidth = 220 };
             _game = new ComboBox { Header = UiText.Get("LauncherInstalls_Game"), MinWidth = 180 };
             _game.Items.Add(UiText.Get("Launcher_Game_Koikatsu"));
             _game.Items.Add(UiText.Get("Launcher_Game_KoikatsuSunshine"));
             _game.SelectedIndex = install.Game == ModGame.KoikatsuSunshine ? 1 : 0;
-            _mode = new ComboBox { Header = UiText.Get("LauncherInstalls_Background"), MinWidth = 180 };
-            _mode.Items.Add(UiText.Get("LauncherInstalls_BackgroundCustom"));
-            _mode.Items.Add(UiText.Get("LauncherInstalls_BackgroundRandom"));
-            _mode.SelectedIndex = install.BackgroundMode == LauncherBackgroundMode.RandomScene ? 1 : 0;
 
             _folder = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
             _status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"] };
-            _image = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = secondary };
 
             var pickFolder = new Button { Content = UiText.Get("LauncherInstalls_PickFolder") };
             pickFolder.Click += (_, _) => UiEventGuard.Run(_logger, "LauncherInstalls.PickFolder", async () =>
@@ -138,30 +131,19 @@ internal static class LauncherInstallsDialog
                 if (detected is { } game) _game.SelectedIndex = game == ModGame.KoikatsuSunshine ? 1 : 0;
                 await ShowFolderAsync();
             });
-            var pickImage = new Button { Content = UiText.Get("LauncherInstalls_PickImage") };
-            pickImage.Click += (_, _) => UiEventGuard.Run(_logger, "LauncherInstalls.PickImage", async () =>
-            {
-                if (await PickImageAsync() is not { } image) return;
-                _imagePath = image;
-                ShowImage();
-            });
-            var clearImage = new Button { Content = UiText.Get("LauncherInstalls_ClearImage") };
-            clearImage.Click += (_, _) => { _imagePath = null; ShowImage(); };
             var removeButton = new Button { Content = UiText.Get("LauncherInstalls_Remove") };
             removeButton.Click += (_, _) => remove();
 
             var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             top.Children.Add(_name);
             top.Children.Add(_game);
-            top.Children.Add(_mode);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            foreach (var button in new[] { pickFolder, pickImage, clearImage, removeButton }) buttons.Children.Add(button);
+            foreach (var button in new[] { pickFolder, removeButton }) buttons.Children.Add(button);
 
             var panel = new StackPanel { Spacing = 6 };
             panel.Children.Add(top);
             panel.Children.Add(_folder);
             panel.Children.Add(_status);
-            panel.Children.Add(_image);
             panel.Children.Add(buttons);
             View = new Border
             {
@@ -172,7 +154,6 @@ internal static class LauncherInstallsDialog
                 BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
                 Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
             };
-            ShowImage();
             UiEventGuard.Run(_logger, "LauncherInstalls.Probe", ShowFolderAsync);
             _game.SelectionChanged += (_, _) => UiEventGuard.Run(_logger, "LauncherInstalls.Probe", ShowFolderAsync);
         }
@@ -203,16 +184,11 @@ internal static class LauncherInstallsDialog
             _status.Visibility = _status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void ShowImage()
-            => _image.Text = UiText.Format("LauncherInstalls_ImageLabel", _imagePath ?? UiText.Get("LauncherInstalls_ImageDefault"));
-
         public GameInstallation Result() => _original with
         {
             Name = string.IsNullOrWhiteSpace(_name.Text) ? Path.GetFileName(_folderPath.TrimEnd('\\')) : _name.Text.Trim(),
             Game = Game,
             Folder = _folderPath,
-            BackgroundImage = _imagePath,
-            BackgroundMode = _mode.SelectedIndex == 1 ? LauncherBackgroundMode.RandomScene : LauncherBackgroundMode.Custom,
         };
     }
 }

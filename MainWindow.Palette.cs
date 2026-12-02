@@ -195,6 +195,9 @@ public sealed partial class MainWindow
         else NavView.SelectedItem = item;
     }
 
+    /// <summary>The settings' launcher category (the launcher page's "…" panel).</summary>
+    internal void OpenLauncherSettings() => OpenSettings(new SettingsTarget(SettingsSearchIndex.Launcher));
+
     private void OpenSettings(SettingsTarget target)
     {
         if (NavFrame.Content is SettingsPage page) page.ShowTarget(target);

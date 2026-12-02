@@ -2567,7 +2567,7 @@
   <data name="Nav_Recommended.Content" xml:space="preserve"><value>推薦</value></data>
   <data name="Settings_LauncherHeader.Text" xml:space="preserve"><value>啟動器</value></data>
   <data name="SC_LauncherInstalls.Header" xml:space="preserve"><value>遊戲安裝</value></data>
-  <data name="SC_LauncherInstalls.Description" xml:space="preserve"><value>啟動器可以啟動的遊戲資料夾，每個插件分支一份。與上方的 Mod 資料夾分開。</value></data>
+  <data name="SC_LauncherInstalls.Description" xml:space="preserve"><value>啟動器可以啟動的遊戲資料夾，每個插件分支一份。與「資料夾」分類裡的 Mod 資料夾分開。</value></data>
   <data name="SC_LauncherInstallsButton.Content" xml:space="preserve"><value>管理…</value></data>
   <data name="SC_LauncherHideVr.Header" xml:space="preserve"><value>隱藏 VR 選項</value></data>
   <data name="SC_LauncherHideVr.Description" xml:space="preserve"><value>開始按鈕的選單不列出任何 VR 項目，即使遊戲有 VR。</value></data>
@@ -2579,17 +2579,10 @@
   <data name="LauncherInstalls_Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="LauncherInstalls_Name" xml:space="preserve"><value>名稱</value></data>
   <data name="LauncherInstalls_Game" xml:space="preserve"><value>遊戲</value></data>
-  <data name="LauncherInstalls_Background" xml:space="preserve"><value>背景</value></data>
-  <data name="LauncherInstalls_BackgroundCustom" xml:space="preserve"><value>自選圖片</value></data>
-  <data name="LauncherInstalls_BackgroundRandom" xml:space="preserve"><value>隨機場景卡</value></data>
   <data name="LauncherInstalls_PickFolder" xml:space="preserve"><value>選擇資料夾…</value></data>
-  <data name="LauncherInstalls_PickImage" xml:space="preserve"><value>選擇圖片…</value></data>
-  <data name="LauncherInstalls_ClearImage" xml:space="preserve"><value>預設圖片</value></data>
   <data name="LauncherInstalls_Remove" xml:space="preserve"><value>移除</value></data>
   <data name="LauncherInstalls_NoGameExe" xml:space="preserve"><value>此資料夾中找不到遊戲程式（Koikatu.exe 或 KoikatsuSunshine.exe）。</value></data>
   <data name="LauncherInstalls_PathTooLong" xml:space="preserve"><value>路徑較長，遊戲在長路徑下可能出問題。</value></data>
-  <data name="LauncherInstalls_ImageLabel" xml:space="preserve"><value>圖片：{0}</value></data>
-  <data name="LauncherInstalls_ImageDefault" xml:space="preserve"><value>遊戲的 LauncherBG.png（如有）</value></data>
   <data name="Launcher_Game_Koikatsu" xml:space="preserve"><value>戀活</value></data>
   <data name="Launcher_Game_KoikatsuSunshine" xml:space="preserve"><value>戀活 Sunshine</value></data>
   <data name="Launcher_LowIntegrity.Title" xml:space="preserve"><value>以低完整性層級執行</value></data>
@@ -2698,4 +2691,28 @@
   <data name="JumpList_Group" xml:space="preserve"><value>遊戲</value></data>
   <data name="Health_BarFirstAndMore" xml:space="preserve"><value>{0}（另有 {1} 項）</value></data>
   <data name="Health_ShowAll" xml:space="preserve"><value>查看全部</value></data>
+  <data name="Settings_TabLauncher.Header" xml:space="preserve"><value>啟動器</value></data>
+  <data name="SC_LauncherMinimize.Header" xml:space="preserve"><value>遊戲時最小化</value></data>
+  <data name="SC_LauncherMinimize.Description" xml:space="preserve"><value>由本程式啟動的遊戲執行時最小化，遊戲結束後還原視窗。</value></data>
+  <data name="Settings_LauncherAppearanceHeader.Text" xml:space="preserve"><value>外觀</value></data>
+  <data name="SC_LauncherAppearanceInstall.Header" xml:space="preserve"><value>安裝</value></data>
+  <data name="SC_LauncherAppearanceInstall.Description" xml:space="preserve"><value>每份安裝各有自己的背景和角色，下方設定會修改這裡選定的那份。</value></data>
+  <data name="SC_LauncherBackground.Header" xml:space="preserve"><value>背景</value></data>
+  <data name="SC_LauncherBackground.Description" xml:space="preserve"><value>一張圖片，或每次進入時從該安裝的 UserData\cap 隨機挑選的截圖。想看場景卡請開啟場景卡牆。</value></data>
+  <data name="SC_LauncherBackground_Picture" xml:space="preserve"><value>圖片</value></data>
+  <data name="SC_LauncherBackground_RandomScreenshot" xml:space="preserve"><value>隨機截圖</value></data>
+  <data name="SC_LauncherBackgroundImage.Header" xml:space="preserve"><value>背景圖片</value></data>
+  <data name="SC_LauncherBackgroundImage.Description" xml:space="preserve"><value>取代該安裝的 LauncherBG.png，遊戲裡的檔案不會被修改。</value></data>
+  <data name="SC_LauncherDefaultBackground" xml:space="preserve"><value>遊戲的 LauncherBG.png</value></data>
+  <data name="SC_LauncherPickImage.Content" xml:space="preserve"><value>選擇…</value></data>
+  <data name="SC_LauncherResetBackground.Content" xml:space="preserve"><value>改回 LauncherBG.png</value></data>
+  <data name="SC_LauncherSceneWall.Header" xml:space="preserve"><value>場景卡牆</value></data>
+  <data name="SC_LauncherSceneWall.Description" xml:space="preserve"><value>在啟動器後方鋪滿圖庫裡的場景卡，取代背景。</value></data>
+  <data name="SC_LauncherChara.Header" xml:space="preserve"><value>角色</value></data>
+  <data name="SC_LauncherChara.Description" xml:space="preserve"><value>取代該安裝的 Chara.png，遊戲裡的檔案不會被修改。</value></data>
+  <data name="SC_LauncherDefaultChara" xml:space="preserve"><value>遊戲的 Chara.png</value></data>
+  <data name="SC_LauncherResetChara.Content" xml:space="preserve"><value>改回 Chara.png</value></data>
+  <data name="SC_LauncherHideChara.Header" xml:space="preserve"><value>隱藏角色</value></data>
+  <data name="SC_LauncherHideChara.Description" xml:space="preserve"><value>啟動器上不顯示任何角色，包括遊戲的 Chara.png。</value></data>
+  <data name="Launcher_Appearance" xml:space="preserve"><value>外觀設定…</value></data>
 </root>

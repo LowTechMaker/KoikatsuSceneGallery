@@ -623,8 +623,10 @@ public sealed partial class SettingsPage : Page
     {
         base.OnNavigatedTo(e);
         EnsureCategories();
-        if (e.Parameter is "filters") SelectTab(2);
-        else if (e.Parameter is "plugins") SelectTab(4);
+        AttachLauncherSettings();
+        if (e.Parameter is "filters") SelectTab(SettingsSearchIndex.Filters);
+        else if (e.Parameter is "plugins") SelectTab(SettingsSearchIndex.Plugins);
+        else if (e.Parameter is "launcher") SelectTab(SettingsSearchIndex.Launcher);
         else if (e.Parameter is SettingsTarget target) ShowTarget(target);
 
         if (!_isLoaded)
@@ -916,26 +918,6 @@ public sealed partial class SettingsPage : Page
     private void LayoutMigration_Click(object sender, RoutedEventArgs e)
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LayoutMigration", async () =>
             await Controls.LayoutMigrationDialog.ShowAsync(XamlRoot));
-
-    private void LauncherInstalls_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherInstalls", async () =>
-            await LauncherInstallsDialog.ShowAsync(XamlRoot, App.Services.GetRequiredService<LauncherService>()));
-
-    private bool _settingHideVr;
-
-    private void LauncherHideVrToggle_Loaded(object sender, RoutedEventArgs e)
-    {
-        _settingHideVr = true;
-        LauncherHideVrToggle.IsOn = App.Services.GetRequiredService<LauncherService>().State.HideVr;
-        _settingHideVr = false;
-    }
-
-    private void LauncherHideVrToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_settingHideVr) return;
-        App.Services.GetRequiredService<LauncherService>().SetHideVrAsync(LauncherHideVrToggle.IsOn)
-            .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherHideVr");
-    }
 
     private void RestartApp_Click(object sender, RoutedEventArgs e)
     {
