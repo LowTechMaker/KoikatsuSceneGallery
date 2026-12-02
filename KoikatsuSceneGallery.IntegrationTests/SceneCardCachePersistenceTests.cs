@@ -150,4 +150,52 @@ public sealed class SceneCardCachePersistenceTests
         Assert.Equal(coordEntry, Assert.Single(coordCache.LoadAll()).Value);
         Assert.NotEqual(AppFiles.CharacterCardCache, AppFiles.CoordinateCardCache);
     }
+
+    [Fact]
+    public void ThumbnailMadeBeforeItsCardIsCachedIsKeptWhenTheCardArrives()
+    {
+        using var writer = new ControlledCachePersistence();
+        using var cache = new CardCacheService(writer, writer.CachePath, "CardCache", writer.Create);
+        try
+        {
+            // Cold scan: a visible card's thumbnail lands before the scan adds the card.
+            cache.SetThumbnailPath("Early.png", "early.jpg");
+            Assert.Empty(cache.LoadAll());
+
+            cache.Add(new CachedCardEntry("early.png", 1, 2, 3, 4, null));
+            Assert.Equal("early.jpg", Assert.Single(cache.LoadAll()).Value.ThumbnailPath);
+
+            // Through a bulk update too.
+            cache.SetThumbnailPath("bulk.png", "bulk.jpg");
+            cache.UpdateAll(new Dictionary<string, CachedCardEntry>
+            {
+                ["bulk.png"] = new("bulk.png", 1, 2, 3, 4, null),
+            });
+            Assert.Equal("bulk.jpg", Assert.Single(cache.LoadAll()).Value.ThumbnailPath);
+            writer.Persistence.Flush();
+            var saved = JsonSerializer.Deserialize<Dictionary<string, CachedCardEntry>>(writer.Json!)!;
+            Assert.Equal("bulk.jpg", Assert.Single(saved).Value.ThumbnailPath);
+        }
+        finally { File.Delete(writer.CachePath); }
+    }
+
+    [Fact]
+    public void PendingThumbnailNeverOverridesAnEntrysOwnPathAndDiesWithTheCard()
+    {
+        using var writer = new ControlledCachePersistence();
+        using var cache = new CardCacheService(writer, writer.CachePath, "CardCache", writer.Create);
+        try
+        {
+            cache.SetThumbnailPath("own.png", "pending.jpg");
+            cache.Add(new CachedCardEntry("own.png", 1, 2, 3, 4, "own.jpg"));
+            Assert.Equal("own.jpg", Assert.Single(cache.LoadAll()).Value.ThumbnailPath);
+
+            // A card removed before it was cached takes its pending path with it.
+            cache.SetThumbnailPath("gone.png", "gone.jpg");
+            cache.Remove("gone.png");
+            cache.Add(new CachedCardEntry("gone.png", 1, 2, 3, 4, null));
+            Assert.Null(cache.LoadAll()["gone.png"].ThumbnailPath);
+        }
+        finally { File.Delete(writer.CachePath); }
+    }
 }

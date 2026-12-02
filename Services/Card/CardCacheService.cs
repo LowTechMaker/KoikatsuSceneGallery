@@ -11,6 +11,10 @@ public class CardCacheService : IDisposable
     private readonly string _logPrefix;
     private readonly IAppLogger _logger;
     private readonly ConcurrentDictionary<string, CachedCardEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
+    // Thumbnail paths that arrived before their card's entry: on a cold scan a
+    // visible card's thumbnail can be made before the scan adds the card here.
+    // Folded into the entry when it is added; dropped with the card.
+    private readonly ConcurrentDictionary<string, string> _pendingThumbnails = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly DebouncedDiskPersistence _persistence;
     private readonly OperationDrain _operations = new();
@@ -70,7 +74,7 @@ public class CardCacheService : IDisposable
         {
             _cache.Clear();
             foreach (var (key, value) in entries)
-                _cache[key] = value;
+                _cache[key] = WithPendingThumbnail(value);
             ScheduleSave();
         });
     }
@@ -79,7 +83,7 @@ public class CardCacheService : IDisposable
     {
         _operations.TryRun(() =>
         {
-            _cache[entry.FilePath] = entry;
+            _cache[entry.FilePath] = WithPendingThumbnail(entry);
             ScheduleSave();
         });
     }
@@ -88,6 +92,7 @@ public class CardCacheService : IDisposable
     {
         _operations.TryRun(() =>
         {
+            _pendingThumbnails.TryRemove(filePath, out _);
             if (_cache.TryRemove(filePath, out _))
                 ScheduleSave();
         });
@@ -101,8 +106,30 @@ public class CardCacheService : IDisposable
             {
                 _cache[filePath] = existing with { ThumbnailPath = thumbnailPath };
                 ScheduleSave();
+                return;
+            }
+
+            // No entry yet: keep the path for the entry the scan is about to add.
+            _pendingThumbnails[filePath] = thumbnailPath;
+            // The entry may have been added between the lookup and the line above.
+            if (_cache.TryGetValue(filePath, out var added) && added.ThumbnailPath is null
+                && _pendingThumbnails.TryRemove(filePath, out var pending))
+            {
+                _cache[filePath] = added with { ThumbnailPath = pending };
+                ScheduleSave();
             }
         });
+    }
+
+    /// <summary>
+    /// An entry without a thumbnail takes the path made for its card before it was
+    /// added. An entry that brings its own path keeps it (it was checked on disk).
+    /// </summary>
+    private CachedCardEntry WithPendingThumbnail(CachedCardEntry entry)
+    {
+        if (!_pendingThumbnails.TryRemove(entry.FilePath, out var pending))
+            return entry;
+        return entry.ThumbnailPath is null ? entry with { ThumbnailPath = pending } : entry;
     }
 
     private void ScheduleSave() => _persistence.MarkDirty();

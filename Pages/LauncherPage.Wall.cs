@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using Microsoft.UI.Dispatching;
@@ -23,20 +24,23 @@ namespace KoikatsuSceneGallery.Pages;
 /// shown when it lands. The original PNGs (each a full scene file) are never read.</item>
 /// <item>Only the tiles that overlap the window once tilted are built
 /// (<see cref="SceneWallLayout.VisibleTiles"/>), nearest the middle first.</item>
-/// <item>They go up a few per frame on a timer, not all in one layout pass.</item>
+/// <item>They go up a few per display frame (<see cref="CompositionTarget.Rendering"/>,
+/// so at the display's own rate, 60 Hz or 144 Hz), within a time budget, not all in
+/// one layout pass.</item>
 /// <item>A resize lays the wall out once the size has settled; the one rotation is shared.</item>
 /// </list>
-/// Everything stops in <see cref="StopSceneWall"/> (OnNavigatedFrom): the timers, the
+/// Everything stops in <see cref="StopSceneWall"/> (OnNavigatedFrom): the frame hook, the timer, the
 /// tiles still waiting, and the cards it was watching for a thumbnail.
 /// </remarks>
 public sealed partial class LauncherPage
 {
     private static readonly SceneWallGeometry WallGeometry = SceneWallGeometry.Launcher;
 
-    /// <summary>Tiles put up per tick: a handful keeps each frame short.</summary>
-    private const int WallTilesPerTick = 8;
-
-    private static readonly TimeSpan WallTickInterval = TimeSpan.FromMilliseconds(16);
+    /// <summary>
+    /// Tiles put up per display frame: at most a handful, and no more once 2 ms of the
+    /// frame are spent (a 144 Hz frame is 6.9 ms; layout and input need the rest).
+    /// </summary>
+    private static readonly FrameWorkBudget WallFrameBudget = new(MaxItems: 8, Budget: TimeSpan.FromMilliseconds(2));
     private static readonly TimeSpan WallResizeDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly RotateTransform _wallRotation = new() { Angle = WallGeometry.TiltDegrees };
@@ -46,7 +50,8 @@ public sealed partial class LauncherPage
     private readonly HashSet<SceneCard> _wallWatched = [];
     private IReadOnlyList<string> _wallPaths = [];
     private SceneCard?[] _wallCards = [];
-    private DispatcherQueueTimer? _wallMountTimer;
+    // Subscribed to CompositionTarget.Rendering only while tiles are waiting.
+    private bool _wallMounting;
     private DispatcherQueueTimer? _wallResizeTimer;
 
     /// <summary>One tile on the canvas: a dim frame (the placeholder) holding the picture.</summary>
@@ -147,25 +152,39 @@ public sealed partial class LauncherPage
         }
         if (_wallWaiting.Count == 0) return;
 
-        if (_wallMountTimer is null)
-        {
-            _wallMountTimer = DispatcherQueue.CreateTimer();
-            _wallMountTimer.Interval = WallTickInterval;
-            _wallMountTimer.Tick += (_, _) => MountWaitingTiles();
-        }
         MountWaitingTiles();
-        if (_wallWaiting.Count > 0) _wallMountTimer.Start();
+        if (_wallWaiting.Count > 0) StartWallMounting();
     }
+
+    private void StartWallMounting()
+    {
+        if (_wallMounting) return;
+        _wallMounting = true;
+        CompositionTarget.Rendering += WallMountFrame;
+    }
+
+    private void StopWallMounting()
+    {
+        if (!_wallMounting) return;
+        _wallMounting = false;
+        CompositionTarget.Rendering -= WallMountFrame;
+    }
+
+    private void WallMountFrame(object? sender, object e) => MountWaitingTiles();
 
     private void MountWaitingTiles()
     {
         if (!_onPage || _wallPaths.Count == 0)
         {
             _wallWaiting.Clear();
-            _wallMountTimer?.Stop();
+            StopWallMounting();
             return;
         }
-        for (var i = 0; i < WallTilesPerTick && _wallWaiting.TryDequeue(out var tile); i++)
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (var i = 0;
+             WallFrameBudget.ShouldContinue(i, System.Diagnostics.Stopwatch.GetElapsedTime(started))
+                && _wallWaiting.TryDequeue(out var tile);
+             i++)
         {
             var view = _wallSpare.Count > 0 ? _wallSpare.Pop() : NewWallTile();
             Canvas.SetLeft(view.Frame, tile.X);
@@ -175,7 +194,7 @@ public sealed partial class LauncherPage
             _wallMounted[(tile.Row, tile.Column)] = view;
             ShowWallPicture(view);
         }
-        if (_wallWaiting.Count == 0) _wallMountTimer?.Stop();
+        if (_wallWaiting.Count == 0) StopWallMounting();
     }
 
     private WallTileView NewWallTile()
@@ -251,7 +270,7 @@ public sealed partial class LauncherPage
     /// <summary>Leaving the page: no timer, no queued tile, no watched card outlives it. The tiles stay for the next visit.</summary>
     private void StopSceneWall()
     {
-        _wallMountTimer?.Stop();
+        StopWallMounting();
         _wallResizeTimer?.Stop();
         _wallWaiting.Clear();
         UnwatchWallCards();

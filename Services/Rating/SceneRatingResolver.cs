@@ -35,8 +35,19 @@ internal sealed class SceneRatingResolver(
     // Each save takes a number when it is asked for; only the newest may write.
     private long _saveSequence;
     private (IReadOnlyDictionary<string, int> Ratings, IReadOnlyDictionary<string, ScenePostInfo> Posts)? _persistedSnapshot;
-    private IReadOnlyDictionary<string, int> _platform = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyDictionary<string, ScenePostInfo> _posts = new Dictionary<string, ScenePostInfo>(StringComparer.OrdinalIgnoreCase);
+    // Ratings and post info travel together, so a reader never sees the ratings of
+    // one read with the titles of another. The start snapshot may fill the slot only
+    // while it is empty; a live read replaces it unless a later read has started.
+    private sealed record PostsState(
+        IReadOnlyDictionary<string, int> Platform,
+        IReadOnlyDictionary<string, ScenePostInfo> Posts);
+
+    private static readonly PostsState NoPosts = new(
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
+        new Dictionary<string, ScenePostInfo>(StringComparer.OrdinalIgnoreCase));
+
+    private readonly SnapshotThenLiveSlot<PostsState> _postsState = new();
+    private PostsState CurrentPosts => _postsState.Value ?? NoPosts;
 
     public bool UseUserRatings { get; set; }
 
@@ -86,10 +97,12 @@ internal sealed class SceneRatingResolver(
                     p => new ScenePostInfo(p.Value.Title, p.Value.Tags),
                     StringComparer.OrdinalIgnoreCase));
         }, token);
-        if (generation != Volatile.Read(ref _generation)) return null;
-        _platform = ratings;
-        _posts = posts;
-        HasPosts = true;
+        if (!_postsState.TryPublishLive(
+                new PostsState(ratings, posts),
+                () => generation == Volatile.Read(ref _generation)))
+        {
+            return null;
+        }
         PostsReloaded?.Invoke();
         // For the next start (LoadSnapshot): written off the caller's thread only when changed.
         SaveSnapshotAsync(ratings, posts).Observe(logger, "SceneRating.SaveSnapshot");
@@ -102,7 +115,7 @@ internal sealed class SceneRatingResolver(
     /// Whether ratings, titles and tags are known: from this run's read of the
     /// sidecars or from the snapshot of the last one.
     /// </summary>
-    public bool HasPosts { get; private set; }
+    public bool HasPosts => _postsState.HasValue;
 
     private const string SnapshotFileName = AppFiles.ScenePostsSnapshot;
     private static string SnapshotPath => Path.Combine(AppPaths.LocalFolder, SnapshotFileName);
@@ -124,11 +137,10 @@ internal sealed class SceneRatingResolver(
                 return false;
             lock (_snapshotLock)
                 _persistedSnapshot = (ratings, posts);
-            // A read that already finished this run is newer; keep it.
-            if (HasPosts) return true;
-            _platform = ratings;
-            _posts = posts;
-            HasPosts = true;
+            // A read that already finished this run is newer; keep it. Checked and
+            // written under the slot's lock, so a read finishing right now cannot
+            // slip between the check and the write.
+            if (!_postsState.TryPublishSnapshot(new PostsState(ratings, posts))) return true;
             PostsReloaded?.Invoke();
             return true;
         }
@@ -178,7 +190,8 @@ internal sealed class SceneRatingResolver(
 
     public int Resolve(SceneCard card)
     {
-        int? platform = _platform.Count > 0 && _platform.TryGetValue(CardGroupKey.For(card, plugins, logger), out var rating)
+        var known = CurrentPosts.Platform;
+        int? platform = known.Count > 0 && known.TryGetValue(CardGroupKey.For(card, plugins, logger), out var rating)
             ? rating
             : null;
         int? user = UseUserRatings ? userRatings.TryGetByPath(card.FilePath) : null;
@@ -189,7 +202,7 @@ internal sealed class SceneRatingResolver(
     public string PostKeyOf(CardBase card) => CardGroupKey.For(card, plugins, logger);
 
     /// <summary>The title and tags of the card's post, when a sidecar has them.</summary>
-    public ScenePostInfo? PostInfo(string postKey) => _posts.GetValueOrDefault(postKey);
+    public ScenePostInfo? PostInfo(string postKey) => CurrentPosts.Posts.GetValueOrDefault(postKey);
 
     /// <summary>
     /// The artwork id the card's folder name parses to through its author's
