@@ -26,11 +26,14 @@ internal sealed class SceneRatingResolver(
     CapabilityRegistry plugins,
     UserCardRatingStore userRatings,
     IAppLogger logger,
-    PostSidecarCache? sidecarCache = null)
+    PostSidecarCache? sidecarCache = null,
+    CancellationToken shutdownToken = default)
 {
     private readonly PostMetadataStore _store = new();
     private readonly PostSidecarCache _sidecarCache = sidecarCache ?? new PostSidecarCache();
     private readonly Lock _snapshotLock = new();
+    // Each save takes a number when it is asked for; only the newest may write.
+    private long _saveSequence;
     private (IReadOnlyDictionary<string, int> Ratings, IReadOnlyDictionary<string, ScenePostInfo> Posts)? _persistedSnapshot;
     private IReadOnlyDictionary<string, int> _platform = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyDictionary<string, ScenePostInfo> _posts = new Dictionary<string, ScenePostInfo>(StringComparer.OrdinalIgnoreCase);
@@ -141,6 +144,8 @@ internal sealed class SceneRatingResolver(
         IReadOnlyDictionary<string, int> ratings,
         IReadOnlyDictionary<string, ScenePostInfo> posts)
     {
+        // Taken before the first await, so the order of the calls is the order of the numbers.
+        var sequence = Interlocked.Increment(ref _saveSequence);
         try
         {
             (IReadOnlyDictionary<string, int> Ratings, IReadOnlyDictionary<string, ScenePostInfo> Posts)? previous;
@@ -153,12 +158,17 @@ internal sealed class SceneRatingResolver(
                 posts,
                 previous?.Ratings,
                 previous?.Posts,
-                CancellationToken.None).ConfigureAwait(false);
+                shutdownToken,
+                stillCurrent: () => Volatile.Read(ref _saveSequence) == sequence).ConfigureAwait(false);
             if (written)
             {
                 lock (_snapshotLock)
                     _persistedSnapshot = (ratings, posts);
             }
+        }
+        catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
+        {
+            // Closing: the last snapshot on disk stays; the next start reads the sidecars anyway.
         }
         catch (Exception ex)
         {

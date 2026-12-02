@@ -37,6 +37,8 @@ public sealed class ThumbnailBitmapCache : IDisposable
     private readonly IAppLogger _logger;
     private readonly DispatcherQueue? _dispatcherQueue;
     private readonly BoundedLruCache<CacheKey, BitmapImage> _cache;
+    // Prewarm reads stop when the app closes, not only when the viewport moves on.
+    private readonly CancellationToken _shutdownToken;
     private long _targetGeneration;
     private long _observedGeneration;
     private int _disposed;
@@ -45,8 +47,10 @@ public sealed class ThumbnailBitmapCache : IDisposable
         ThumbnailCacheService diskCache,
         IAppLogger logger,
         DispatcherQueue? dispatcherQueue = null,
-        int capacity = AppLimits.ThumbnailBitmapCacheCapacity)
+        int capacity = AppLimits.ThumbnailBitmapCacheCapacity,
+        CancellationToken shutdownToken = default)
     {
+        _shutdownToken = shutdownToken;
         _diskCache = diskCache;
         _logger = logger;
         _dispatcherQueue = dispatcherQueue;
@@ -75,7 +79,8 @@ public sealed class ThumbnailBitmapCache : IDisposable
     {
         if (items.Count == 0
             || Volatile.Read(ref _disposed) != 0
-            || cancellationToken.IsCancellationRequested)
+            || cancellationToken.IsCancellationRequested
+            || _shutdownToken.IsCancellationRequested)
         {
             return;
         }
@@ -123,6 +128,7 @@ public sealed class ThumbnailBitmapCache : IDisposable
                 foreach (var (key, uri) in candidates)
                 {
                     if (cancellationToken.IsCancellationRequested
+                        || _shutdownToken.IsCancellationRequested
                         || Volatile.Read(ref _disposed) != 0
                         || Volatile.Read(ref _targetGeneration) != expectedGeneration)
                     {
@@ -155,6 +161,7 @@ public sealed class ThumbnailBitmapCache : IDisposable
                     }
 
                     if (cancellationToken.IsCancellationRequested
+                        || _shutdownToken.IsCancellationRequested
                         || Volatile.Read(ref _disposed) != 0
                         || Volatile.Read(ref _targetGeneration) != expectedGeneration)
                     {
@@ -181,7 +188,9 @@ public sealed class ThumbnailBitmapCache : IDisposable
         long expectedGeneration,
         CancellationToken cancellationToken)
     {
-        if (Volatile.Read(ref _disposed) != 0 || cancellationToken.IsCancellationRequested)
+        if (Volatile.Read(ref _disposed) != 0
+            || cancellationToken.IsCancellationRequested
+            || _shutdownToken.IsCancellationRequested)
             return;
 
         SyncInvalidation();

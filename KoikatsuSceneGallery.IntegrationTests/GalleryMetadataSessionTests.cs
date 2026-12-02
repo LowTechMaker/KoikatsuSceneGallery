@@ -178,6 +178,72 @@ public sealed class GalleryMetadataSessionTests
         }
     }
 
+    /// <summary>
+    /// A broken metadata cache (corrupt JSON, an IO error) must not stop the
+    /// scan: it is logged, and every card is parsed from its file instead.
+    /// </summary>
+    [Fact]
+    public async Task FailedPreloadIsLoggedAndTheScanStillRunsWithoutTheCache()
+    {
+        var controller = DispatcherActivation.Run(DispatcherQueueController.CreateOnDedicatedThread);
+        var queue = controller.DispatcherQueue;
+        var logger = new RecordingLogger();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        GalleryMetadataSession<Card, string>? session = null;
+        var scanned = new Card("scanned.png");
+        var added = new Card("added.png");
+        var preloads = 0;
+
+        try
+        {
+            Assert.True(queue.TryEnqueue(() =>
+            {
+                try
+                {
+                    var scan = CreateScan((_, _) => "meta", action => queue.TryEnqueue(() => action()), logger);
+                    session = new GalleryMetadataSession<Card, string>(
+                        scan,
+                        new GalleryMetadataRefresh(queue, () => { }),
+                        logger,
+                        "TestGallery",
+                        isCacheLoaded: () => false,
+                        preloadCacheAsync: async _ =>
+                        {
+                            Interlocked.Increment(ref preloads);
+                            await Task.Yield();
+                            throw new IOException("metadata cache is corrupt");
+                        });
+                    session.Start([scanned], () => { });
+                    session.Queue(added, () => { });
+                    started.SetResult();
+                }
+                catch (Exception error) { started.TrySetException(error); }
+            }));
+            await started.Task.WaitAsync(Limit);
+
+            var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var deadline = DateTime.UtcNow + Limit;
+            while (!applied.Task.IsCompleted && DateTime.UtcNow < deadline)
+            {
+                queue.TryEnqueue(() => { if (scanned.Loaded && added.Loaded) applied.TrySetResult(); });
+                await Task.WhenAny(applied.Task, Task.Delay(50));
+            }
+            await applied.Task.WaitAsync(Limit);
+
+            Assert.True(Volatile.Read(ref preloads) >= 1);
+            var logged = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            queue.TryEnqueue(() => logged.SetResult([.. logger.Operations]));
+            var operations = await logged.Task.WaitAsync(Limit);
+            Assert.Contains("TestGallery.PreloadMetadataFailed", operations);
+            Assert.DoesNotContain("Scan", operations);
+        }
+        finally
+        {
+            queue.TryEnqueue(() => session?.Dispose());
+            await controller.ShutdownQueueAsync().AsTask().WaitAsync(Limit);
+        }
+    }
+
     [Fact]
     public async Task PreloadOffloadsCacheLoadAndResumesScanOnDispatcherThread()
     {

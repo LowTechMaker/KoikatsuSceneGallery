@@ -30,6 +30,16 @@ internal sealed class PostMetadataStore
     public const string MetadataDirectoryName = AppFiles.LibraryMetadataFolder;
     public const string FetchedDataDirectoryName = AppFiles.PostSidecarFolder;
 
+    /// <summary>
+    /// A sidecar was written, changed or deleted through this store. Raised after the
+    /// write lock is released, on the writer's thread, with the author directory.
+    /// Readers that cache parsed sidecars (<see cref="PostSidecarCache"/>) drop them here.
+    /// </summary>
+    public event Action<string>? SidecarsChanged;
+
+    private void RaiseSidecarsChanged(string authorDirectory) =>
+        SidecarsChanged?.Invoke(authorDirectory);
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -64,11 +74,17 @@ internal sealed class PostMetadataStore
     /// <summary>
     /// Writes or merges fetched metadata and reports the local file-name mutation made by this call.
     /// </summary>
-    public Task<SidecarWriteReceipt> WriteWithReceiptAsync(
+    public async Task<SidecarWriteReceipt> WriteWithReceiptAsync(
         string authorDirectory,
         PostMetadataDocument document,
         CancellationToken cancellationToken = default)
-        => ExecuteWriteCoreAsync(authorDirectory, document, cancellationToken);
+    {
+        var receipt = await ExecuteWriteCoreAsync(authorDirectory, document, cancellationToken)
+            .ConfigureAwait(false);
+        if (receipt.WasWritten)
+            RaiseSidecarsChanged(authorDirectory);
+        return receipt;
+    }
 
     /// <summary>
     /// Removes one local file-name association without changing fetched metadata.
@@ -80,6 +96,22 @@ internal sealed class PostMetadataStore
         string fileName,
         bool shouldDeleteIfEmpty,
         CancellationToken cancellationToken = default)
+    {
+        var result = await RemoveLocalFileNameCoreAsync(
+                authorDirectory, providerId, artworkId, fileName, shouldDeleteIfEmpty, cancellationToken)
+            .ConfigureAwait(false);
+        if (result is SidecarUnbindResult.FileNameRemoved or SidecarUnbindResult.SidecarDeleted)
+            RaiseSidecarsChanged(authorDirectory);
+        return result;
+    }
+
+    private async Task<SidecarUnbindResult> RemoveLocalFileNameCoreAsync(
+        string authorDirectory,
+        string providerId,
+        string artworkId,
+        string fileName,
+        bool shouldDeleteIfEmpty,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
 
@@ -167,6 +199,7 @@ internal sealed class PostMetadataStore
             return false;
 
         File.Delete(path);
+        RaiseSidecarsChanged(authorDirectory);
         return true;
     }
 

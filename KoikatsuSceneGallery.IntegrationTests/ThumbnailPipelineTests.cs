@@ -154,6 +154,49 @@ public sealed class ThumbnailPipelineTests
     }
 
     [Fact]
+    public async Task UndecodableSourceIsNotReadAgainUntilItsWriteTimeChanges()
+    {
+        using var harness = new TempFolders();
+        var service = new ThumbnailCacheService(new SilentLogger(), harness.CacheFolder);
+        var sourcePath = Path.Combine(harness.SourceFolder, "broken.png");
+        await File.WriteAllBytesAsync(sourcePath, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
+        var brokenTime = File.GetLastWriteTimeUtc(sourcePath);
+
+        Assert.Null(await service.EnsureThumbnailAsync(sourcePath, brokenTime).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        // Replace it with a good card but keep the old write time: if the service
+        // read the source again it would now succeed. It must not read it.
+        await WritePngAsync(sourcePath, 8, 6);
+        File.SetLastWriteTimeUtc(sourcePath, brokenTime);
+        Assert.Null(await service.EnsureThumbnailAsync(sourcePath, brokenTime).WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Empty(Directory.GetFiles(harness.CacheFolder, "*.jpg"));
+
+        // The card was rewritten (a new write time): it is tried again.
+        var fixedTime = brokenTime.AddMinutes(1);
+        File.SetLastWriteTimeUtc(sourcePath, fixedTime);
+        var generated = await service.EnsureThumbnailAsync(sourcePath, fixedTime).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.NotNull(generated);
+        Assert.True(JpegCacheFile.IsComplete(generated!));
+    }
+
+    [Fact]
+    public async Task LockedSourceIsRetriedNotRememberedAsBroken()
+    {
+        using var harness = new TempFolders();
+        var service = new ThumbnailCacheService(new SilentLogger(), harness.CacheFolder);
+        var sourcePath = Path.Combine(harness.SourceFolder, "busy.png");
+        await WritePngAsync(sourcePath, 8, 6);
+        var modified = File.GetLastWriteTimeUtc(sourcePath);
+
+        // The game or a copy holds the card: a passing condition, not a broken file.
+        using (new FileStream(sourcePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Null(await service.EnsureThumbnailAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        var generated = await service.EnsureThumbnailAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.NotNull(generated);
+    }
+
+    [Fact]
     public async Task ClearCacheAndSetCacheFolderInvalidateIndexAndRaiseEvent()
     {
         using var harness = new TempFolders();

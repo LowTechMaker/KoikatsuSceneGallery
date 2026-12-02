@@ -150,6 +150,12 @@ internal sealed class GalleryMetadataSession<TCard, TMetadata> : IDisposable
         {
             return;
         }
+        catch (Exception ex)
+        {
+            // A broken or unreadable metadata cache must not stop the scan: without
+            // the cache every card is parsed from its file, which is slower but complete.
+            _logger.LogError(_operationPrefix + ".PreloadMetadataFailed", ex);
+        }
 
         if (_stopping || generation != _startGeneration || token.IsCancellationRequested)
             return;
@@ -168,6 +174,11 @@ internal sealed class GalleryMetadataSession<TCard, TMetadata> : IDisposable
         catch (OperationCanceledException) when (_stopCts.IsCancellationRequested)
         {
             return;
+        }
+        catch (Exception ex)
+        {
+            // As in StartAfterPreloadAsync: parse the added card without the cache.
+            _logger.LogError(_operationPrefix + ".PreloadMetadataFailed", ex);
         }
 
         if (_stopping)

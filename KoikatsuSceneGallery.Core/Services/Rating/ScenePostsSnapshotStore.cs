@@ -79,7 +79,8 @@ internal static class ScenePostsSnapshotStore
         IReadOnlyDictionary<string, ScenePostInfo> posts,
         IReadOnlyDictionary<string, int>? previousRatings,
         IReadOnlyDictionary<string, ScenePostInfo>? previousPosts,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<bool>? stillCurrent = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(ratings);
@@ -96,6 +97,11 @@ internal static class ScenePostsSnapshotStore
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // Checked under the write lock: a save that a newer one superseded while
+            // it waited must not land after it and put older content back.
+            if (stillCurrent is not null && !stillCurrent())
+                return false;
+
             var stored = new Dictionary<string, SnapshotPost>(ratings.Count, StringComparer.OrdinalIgnoreCase);
             foreach (var (key, rating) in ratings)
             {

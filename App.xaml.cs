@@ -147,7 +147,8 @@ public partial class App : Application
         var authorSources = new LiveCapabilityList<IAuthorSource>(capabilities);
 
         var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
-        var thumbnailBitmapCache = new ThumbnailBitmapCache(_thumbnailCacheService, _logger, dispatcherQueue);
+        var thumbnailBitmapCache = new ThumbnailBitmapCache(
+            _thumbnailCacheService, _logger, dispatcherQueue, shutdownToken: AppShutdownToken);
 
         var authorInfoService = new AuthorInfoService(
             _pluginService,
@@ -172,7 +173,8 @@ public partial class App : Application
             settingsViewModel,
             _pluginService,
             _thumbnailScheduler,
-            new SceneRatingResolver(_pluginService.Capabilities, _userCardRatings, _logger, postSidecarCache),
+            new SceneRatingResolver(
+                _pluginService.Capabilities, _userCardRatings, _logger, postSidecarCache, AppShutdownToken),
             _logger,
             _thumbnailProbeScheduler);
         var characterGalleryViewModel = new CharacterGalleryViewModel(
@@ -200,6 +202,9 @@ public partial class App : Application
         // serializes transactions so two of them never move files into the
         // same author folder at once.
         var postMetadataStore = new PostMetadataStore();
+        // An import (or an unbind) changed a sidecar: the parsed copies the rating
+        // resolver and the tag cloud share are out of date. Both live as long as the app.
+        postMetadataStore.SidecarsChanged += _ => postSidecarCache.Invalidate();
         var libraryFileCache = new LibraryFileCache();
         var executionCoordinator = new ImportExecutionCoordinator(
             new ImportTransactionExecutor(postMetadataStore).ExecuteTransactionAsync,

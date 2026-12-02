@@ -23,17 +23,53 @@ internal sealed record PostSidecarSummary(
 /// Shares parsed per-directory sidecar summaries between <see cref="SceneRatingResolver"/>
 /// and <see cref="TagCloudService"/> so startup does not read all sidecars twice.
 /// </summary>
+/// <remarks>
+/// Every read takes a stamp when it starts. Its result is written back only if no
+/// read that started later has already stored that directory, and only if the cache
+/// was not invalidated after it started: a slow read that began earlier can never
+/// replace newer content, and nothing read before a sidecar write survives it.
+/// </remarks>
 internal sealed class PostSidecarCache
 {
+    private readonly record struct Entry(long Stamp, IReadOnlyList<PostSidecarSummary> Summaries);
+
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, IReadOnlyList<PostSidecarSummary>> _byDirectory =
+    private readonly Dictionary<string, Entry> _byDirectory =
         new(StringComparer.OrdinalIgnoreCase);
     private Task? _inFlightRefresh;
+    private long _nextStamp;
+    // Reads stamped at or below this started before the last invalidation.
+    private long _invalidatedAt;
 
+    /// <summary>Drops every cached directory; reads already running will not store what they read.</summary>
     public void Invalidate()
     {
         lock (_gate)
+        {
+            _invalidatedAt = ++_nextStamp;
             _byDirectory.Clear();
+        }
+    }
+
+    private long BeginRead()
+    {
+        lock (_gate)
+            return ++_nextStamp;
+    }
+
+    private void Store(long stamp, Dictionary<string, IReadOnlyList<PostSidecarSummary>> projected)
+    {
+        lock (_gate)
+        {
+            if (stamp <= _invalidatedAt)
+                return;
+            foreach (var (directory, summaries) in projected)
+            {
+                if (_byDirectory.TryGetValue(directory, out var existing) && existing.Stamp > stamp)
+                    continue;
+                _byDirectory[directory] = new Entry(stamp, summaries);
+            }
+        }
     }
 
     public Task<List<PostSidecarSummary>> RefreshDirectoriesAsync(
@@ -65,8 +101,12 @@ internal sealed class PostSidecarCache
         token.ThrowIfCancellationRequested();
 
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        long stamp;
         lock (_gate)
+        {
             _inFlightRefresh = tcs.Task;
+            stamp = ++_nextStamp;
+        }
 
         try
         {
@@ -84,12 +124,7 @@ internal sealed class PostSidecarCache
                 combined.AddRange(summaries);
             }
 
-            lock (_gate)
-            {
-                foreach (var (directory, summaries) in projected)
-                    _byDirectory[directory] = summaries;
-            }
-
+            Store(stamp, projected);
             return combined;
         }
         finally
@@ -156,12 +191,13 @@ internal sealed class PostSidecarCache
 
         var combined = new List<PostSidecarSummary>();
         var missing = new List<string>();
+        var stamp = BeginRead();
         lock (_gate)
         {
             foreach (var directory in uniqueDirs)
             {
                 if (_byDirectory.TryGetValue(directory, out var cached))
-                    combined.AddRange(cached);
+                    combined.AddRange(cached.Summaries);
                 else
                     missing.Add(directory);
             }
@@ -182,11 +218,7 @@ internal sealed class PostSidecarCache
                 combined.AddRange(summaries);
             }
 
-            lock (_gate)
-            {
-                foreach (var (directory, summaries) in projected)
-                    _byDirectory[directory] = summaries;
-            }
+            Store(stamp, projected);
         }
 
         return combined;

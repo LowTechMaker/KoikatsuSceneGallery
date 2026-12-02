@@ -18,6 +18,19 @@ public class ThumbnailCacheService
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _undecodable =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // Source cards that could not be decoded this session, keyed by path and write
+    // time: on an HDD every retry is a seek and a multi-MB read for nothing. A card
+    // rewritten on disk gets a new write time, hence a new key, and is tried again.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _badSources =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static string SourceKey(string filePath, DateTime dateModified) =>
+        $"{dateModified.Ticks}|{filePath}";
+
+    /// <summary>Whether this source card failed to decode earlier this session at this write time.</summary>
+    internal bool IsKnownBadSource(string filePath, DateTime dateModified) =>
+        _badSources.ContainsKey(SourceKey(filePath, dateModified));
+
     /// <summary>
     /// The whole cache changed under the cards (cleared, trimmed, or moved): every
     /// thumbnail path a card holds may now point at nothing. Raised on the caller's thread.
@@ -148,6 +161,9 @@ public class ThumbnailCacheService
         DateTime dateModified,
         CancellationToken cancellationToken = default)
     {
+        // Past this point a failure is the cache write's (disk full, a locked cache
+        // folder), not the source card's, and must not mark the card bad.
+        var decoded = false;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -167,6 +183,9 @@ public class ThumbnailCacheService
                     return null;
             }
 
+            if (IsKnownBadSource(filePath, dateModified))
+                return null;
+
             using var sourceStream = new FileStream(
                 filePath,
                 FileMode.Open,
@@ -183,7 +202,10 @@ public class ThumbnailCacheService
             var originalWidth = decoder.PixelWidth;
             var originalHeight = decoder.PixelHeight;
             if (originalWidth == 0 || originalHeight == 0)
+            {
+                _badSources.TryAdd(SourceKey(filePath, dateModified), 0);
                 return null;
+            }
 
             var scale = (double)ThumbnailWidth / originalWidth;
             var scaledHeight = Math.Max(1u, (uint)(originalHeight * scale));
@@ -205,6 +227,7 @@ public class ThumbnailCacheService
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
+            decoded = true;
             return await WriteJpegAtomicallyAsync(
                     snapshot,
                     folder,
@@ -224,6 +247,10 @@ public class ThumbnailCacheService
         catch (Exception ex)
         {
             _logger.LogError("Thumbnail.GenerateImage", ex, filePath);
+            // A file that could not be opened (gone, locked by the game or a copy)
+            // may well open next time; a file that opened and would not decode will not.
+            if (!decoded && ex is not (IOException or UnauthorizedAccessException))
+                _badSources.TryAdd(SourceKey(filePath, dateModified), 0);
             return null;
         }
     }

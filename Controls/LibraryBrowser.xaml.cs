@@ -59,7 +59,9 @@ public sealed partial class LibraryBrowser : UserControl
     private System.Numerics.Vector2 _drillOrigin;
     private bool _leavingGroup;
     private Frame? _frame;
-    private bool _active, _reload, _syncing;
+    private bool _reload, _syncing;
+    private readonly BrowserActivationState _activation = new();
+    private bool _active => _activation.IsActive;
     private string? _groupKey, _groupTitle, _returnPath;
     private double _returnOffset;
     private int _returnIndex;
@@ -159,10 +161,13 @@ public sealed partial class LibraryBrowser : UserControl
 
     public void Activate(Frame frame)
     {
-        _frame = frame; _active = true;
+        _frame = frame;
+        // A new scope was set while hidden (a cached shelf page showing another shelf):
+        // the grid still sits where the previous scope was left.
+        var resetToTop = _activation.Activate();
         AttachScrollViewer();
         var pendingOffset = _detailContext?.ReturnPath is null ? _savedScrollOffset : null;
-        BeginProgrammaticScroll(pendingOffset ?? _scrollViewer?.VerticalOffset);
+        BeginProgrammaticScroll(resetToTop ? 0 : pendingOffset ?? _scrollViewer?.VerticalOffset);
         UpdateInspectorVisibility();
         SetScopedMetadataSubscriptions(true);
         SetScopedRatingSubscriptions(true);
@@ -172,6 +177,7 @@ public sealed partial class LibraryBrowser : UserControl
         UpdateSize(_settings.ThumbnailSize);
         SetSearchText(_groupKey is null ? MainQuery : _groupSearch);
         Refresh();
+        if (resetToTop) _scrollViewer?.ChangeView(null, 0, null, disableAnimation: true);
         var restoreOffset = _detailContext?.ReturnPath is null ? _savedScrollOffset : null;
         _savedScrollOffset = null;
         if (_scope is null && (_adapter!.Cards.Count == 0 || _reload)) Load();
@@ -219,12 +225,16 @@ public sealed partial class LibraryBrowser : UserControl
         { if (await VM.ReloadIfFileCountChangedAsync()) { MarkItemsDirty(); QueueRefresh(); } });
     public void Deactivate()
     {
+        // Idempotent: a host may deactivate on navigation and again on Unloaded
+        // (AuthorDetailPage). The second call would find the scroll viewer already
+        // detached and overwrite the saved offset with null.
+        if (!_activation.TryDeactivate()) return;
         if (_search.IsRunning)
             ApplySearch(refresh: false);
         else
             _search.Stop();
         _savedScrollOffset = _scrollViewer?.VerticalOffset;
-        _active = false; _refresh.Stop(); _metadataOptionsTimer?.Stop();
+        _refresh.Stop(); _metadataOptionsTimer?.Stop();
         ResetScrollTracking(detach: true);
         // The control is reused across navigations, so half-finished state must not survive.
         _leavingGroup = false;
@@ -501,7 +511,7 @@ public sealed partial class LibraryBrowser : UserControl
         GalleryGrid.SelectedItems.Clear();
         _inspector?.Show([]);
         SetSearchText("");
-        if (_active)
+        if (_activation.ScopeReset())
         {
             Refresh();
             ScrollFirst();
