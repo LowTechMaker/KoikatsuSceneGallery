@@ -187,7 +187,7 @@ public sealed partial class LauncherPage
             CloseButtonText = UiText.Get("Launcher_Close"),
             DefaultButton = ContentDialogButton.Close,
         };
-        if (await ShowDialogSafeAsync(dialog) == ContentDialogResult.Primary)
+        if (await _dialogs.ShowAsync(dialog, "Launcher.LogSummary") == ContentDialogResult.Primary)
             LauncherPlatform.OpenFolder(LogSummary.LogPath(install.Folder));
 
         static TextBlock Heading(string key) => new()
@@ -244,7 +244,7 @@ public sealed partial class LauncherPage
             CloseButtonText = UiText.Get("Launcher_Close"),
             DefaultButton = ContentDialogButton.Close,
         };
-        await ShowDialogSafeAsync(dialog);
+        await _dialogs.ShowAsync(dialog, "Launcher.HealthFindings");
     }
 
     /// <summary>True to go ahead: nothing serious, or the user said start anyway.</summary>
@@ -265,7 +265,7 @@ public sealed partial class LauncherPage
             CloseButtonText = UiText.Get("LauncherInstalls_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
-        return await ShowDialogSafeAsync(dialog) == ContentDialogResult.Primary;
+        return await _dialogs.ShowAsync(dialog, "Launcher.ConfirmLaunch") == ContentDialogResult.Primary;
     }
 
     private async Task ShowHealthDialogAsync()

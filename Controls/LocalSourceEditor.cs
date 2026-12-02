@@ -163,7 +163,7 @@ internal static class LocalSourceEditor
             }
         });
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "LocalSource.Edit") != ContentDialogResult.Primary)
             return null;
 
         var edited = name.Text.Trim();

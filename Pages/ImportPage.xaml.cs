@@ -587,7 +587,7 @@ public sealed partial class ImportPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
         dialog.Resources["ContentDialogMaxWidth"] = 900.0;
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return null;
+        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.Conflict") != ContentDialogResult.Primary) return null;
 
         return pickers.ToDictionary(
             pair => pair.Conflict,
@@ -643,7 +643,7 @@ public sealed partial class ImportPage : Page
                 CloseButtonText = UiText.Get("Import_SauceNaoCancelButton"),
                 DefaultButton = ContentDialogButton.Primary
             };
-            if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(confirmation, "Import.ReverseConfirm") != ContentDialogResult.Primary) return;
             ViewModel.IsResolvingReview = true;
             ViewModel.Review.ReviewBatchStatusText = UiText.Get("Import_Review_Working");
             try
@@ -988,7 +988,7 @@ public sealed partial class ImportPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        var response = await dialog.ShowAsync();
+        var response = await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.SauceNaoResult");
         if (response != ContentDialogResult.Primary)
             return null;
 
@@ -1006,7 +1006,7 @@ public sealed partial class ImportPage : Page
             Content = message,
             CloseButtonText = UiText.Get("Import_SauceNaoCloseButton"),
         };
-        await dialog.ShowAsync();
+        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.Message");
     }
 
     private void SetBatchRatingFetchFailed_AllAges(object sender, RoutedEventArgs e) =>

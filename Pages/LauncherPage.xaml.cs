@@ -29,13 +29,13 @@ public sealed partial class LauncherPage : Page
     private readonly CardStateService _states = App.Services.GetRequiredService<CardStateService>();
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
     private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
+    private readonly IDialogService _dialogs = App.Services.GetRequiredService<IDialogService>();
     private readonly HomeFeatured _featured;
     private readonly CardLoupe _loupe = new();
     private System.Numerics.Vector2 _depthTarget;
     private System.Numerics.Vector2 _depthNow;
     private bool _depthTicking;
     private TimeSpan? _depthLastFrame;
-    private bool _dialogOpen;
 
     public LauncherPage()
     {
@@ -521,25 +521,6 @@ public sealed partial class LauncherPage : Page
         });
 
     private void SeeMore_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.NavigateToSection("recommended");
-
-    private async Task<ContentDialogResult?> ShowDialogSafeAsync(ContentDialog dialog)
-    {
-        if (_dialogOpen) return null;
-        _dialogOpen = true;
-        try
-        {
-            return await dialog.ShowAsync();
-        }
-        catch (System.Runtime.InteropServices.COMException ex)
-        {
-            _logger.LogError("Launcher.DialogOverlap", ex);
-            return null;
-        }
-        finally
-        {
-            _dialogOpen = false;
-        }
-    }
 
     // ------------------------------------------------------------ the loupe
 

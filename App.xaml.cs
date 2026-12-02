@@ -27,6 +27,7 @@ public partial class App : Application
     private readonly ThumbnailPriorityScheduler _thumbnailScheduler = new();
     private readonly PluginService _pluginService;
     private readonly LocalSourceRegistry _localSourceRegistry;
+    private readonly DialogService _dialogService;
     private ThumbnailCacheService _thumbnailCacheService = null!;
     private MainWindow? _mainWindow;
 
@@ -41,6 +42,7 @@ public partial class App : Application
             _logger,
             Path.Combine(AppPaths.LocalFolder, AppFiles.PluginsFolder));
         _localSourceRegistry = new LocalSourceRegistry(_logger);
+        _dialogService = new DialogService(_logger, () => _mainWindow?.Content?.XamlRoot);
         AppLanguage.ApplyStartup(_settingsService.LoadLanguageSync(), _logger);
         InitializeComponent();
 
@@ -343,6 +345,7 @@ public partial class App : Application
             // cleanup without claiming that an exiting process will await it.
             metadataShutdown.Start().Observe(_logger, "App.MetadataShutdown");
             _thumbnailScheduler.Dispose();
+            _dialogService.Dispose();
             // Normally already done in Closing; same task when it was.
             _pluginService.ShutdownAsync().Observe(_logger, "App.PluginShutdown");
         };
@@ -401,6 +404,7 @@ public partial class App : Application
         AuthorPostService? authorPostService)
     {
         Services.Add(_logger);
+        Services.Add<IDialogService>(_dialogService);
         Services.Add(_settingsService);
         Services.Add(_sceneCardService);
         Services.Add(_characterCardService);
@@ -565,7 +569,7 @@ public partial class App : Application
                     DefaultButton = ContentDialogButton.Primary,
                 };
 
-                var result = await dialog.ShowAsync();
+                var result = await _dialogService.ShowAsync(dialog, "Plugin.TextInput", ct);
                 var value = result == ContentDialogResult.Primary
                     ? textBox.Text?.Trim()
                     : null;
@@ -573,7 +577,7 @@ public partial class App : Application
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"ShowInputDialogAsync failed: {ex.Message}");
+                _logger.LogError("Plugin.TextInput", ex);
                 tcs.TrySetResult(null);
             }
             finally

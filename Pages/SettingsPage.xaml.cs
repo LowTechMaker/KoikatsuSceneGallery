@@ -305,7 +305,7 @@ public sealed partial class SettingsPage : Page
 
         try
         {
-            await dialog.ShowAsync();
+            await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Settings.PluginSettings");
         }
         finally
         {

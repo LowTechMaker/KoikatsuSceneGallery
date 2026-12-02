@@ -1,4 +1,5 @@
 using KoikatsuSceneGallery.Helpers;
+using KoikatsuSceneGallery.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -98,7 +99,9 @@ internal static class CharacterGroupPicker
                 dialog.Hide();
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Detail.GroupPicker");
+        if (result is null)
+            return null;
         if (result == ContentDialogResult.Secondary)
             return string.Empty;
 

@@ -66,7 +66,7 @@ internal static class LauncherInstallsDialog
             CloseButtonText = UiText.Get("LauncherInstalls_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Launcher.ManageInstalls") != ContentDialogResult.Primary) return;
 
         var installs = drafts.Select(draft => draft.Result()).Where(install => install.Folder.Length > 0).ToList();
         var activeId = installs.Any(install => install.Id == launcher.State.ActiveId) ? launcher.State.ActiveId : installs.FirstOrDefault()?.Id;

@@ -696,7 +696,7 @@ public sealed partial class AuthorDetailPage : Page
             }
         };
 
-        await dialog.ShowAsync();
+        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "AuthorDetail.AssignUnclassified");
     }
 
     private void PostImage_ItemClick(object sender, ItemClickEventArgs e)

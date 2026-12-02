@@ -116,7 +116,7 @@ internal static class GameSettingsDialog
             CloseButtonText = UiText.Get("LauncherInstalls_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Launcher.GameSettings") != ContentDialogResult.Primary) return;
 
         var matchDisplay = size.SelectedIndex == 0;
         var (chosenWidth, chosenHeight) = matchDisplay

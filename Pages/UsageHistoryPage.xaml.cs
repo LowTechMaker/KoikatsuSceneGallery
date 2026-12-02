@@ -238,7 +238,7 @@ public sealed partial class UsageHistoryPage : Page
                 CloseButtonText = UiText.Get("Usage_ClearConfirmNo"),
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(confirm, "Usage.ClearConfirm") != ContentDialogResult.Primary) return;
             await _viewModel.ClearAsync();
             SyncScopesToBrowsers();
             UpdateChrome();

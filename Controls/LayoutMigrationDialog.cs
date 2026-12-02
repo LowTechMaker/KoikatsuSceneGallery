@@ -239,7 +239,7 @@ internal static class LayoutMigrationDialog
             }
         };
 
-        await dialog.ShowAsync();
+        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Settings.LayoutMigration");
     }
 
     private static string Summary(LayoutMigrationPlan plan)

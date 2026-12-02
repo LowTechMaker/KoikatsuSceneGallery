@@ -98,7 +98,7 @@ internal static class LocalSourceImportUi
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "LocalSource.Create") != ContentDialogResult.Primary)
             return null;
 
         var name = input.Text.Trim();
@@ -160,7 +160,7 @@ internal static class LocalSourceImportUi
             DefaultButton = ContentDialogButton.Close,
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "LocalSource.Duplicates") == ContentDialogResult.Primary)
             await RevealAsync(paths);
     }
 
