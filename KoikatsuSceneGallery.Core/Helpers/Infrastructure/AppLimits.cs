@@ -24,7 +24,7 @@ internal static class AppLimits
     /// It was written five ways, and the import had no cap at all.
     /// </summary>
     public static int IoWorkers => Math.Clamp(Environment.ProcessorCount - 1, 1, 4);
-    /// <summary>Thumbnail decoding: a small pool and a bounded queue, so the UI stays first.</summary>
+    /// <summary>Thumbnail decoding: capped at 2 workers to prevent HDD random-seek queue saturation while keeping UI responsive.</summary>
     public const int ThumbnailWorkers = 2;
     public const int ThumbnailQueue = 128;
     /// <summary>Shared in-memory LRU capacity for decoded thumbnail BitmapImages across UI surfaces.</summary>
@@ -48,7 +48,7 @@ internal static class AppLimits
     /// <summary>Random cards kept ready for the shuffle sort.</summary>
     public const int ShufflePool = 20;
     /// <summary>The gallery's container cache length (how many screens ahead and behind are realised).</summary>
-    public const int DefaultCacheLength = 2;
+    public const double DefaultCacheLength = 1.5;
 
     // ------------------------------------------------------------ files
 

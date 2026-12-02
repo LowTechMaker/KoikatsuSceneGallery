@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using KoikatsuSceneGallery.Models;
+using KoikatsuSceneGallery.Services;
 using KoikatsuSceneGallery.ViewModels;
 
 namespace KoikatsuSceneGallery.Helpers;
@@ -19,6 +20,8 @@ internal interface ILibrary
     event NotifyCollectionChangedEventHandler? CardsChanged;
     bool Supports(CardBase card);
     Task LoadAsync();
+    bool TryApplyCachedThumbnail(CardBase card);
+    void RequestThumbnail(CardBase card, ThumbnailWorkPriority priority = ThumbnailWorkPriority.Visible);
     void Thumbnail(CardBase card, bool release = false);
     void WatchFolders(Action callback);
 }
@@ -27,7 +30,9 @@ internal interface ILibrary
 internal sealed class LibraryAdapter<TCard>(
     LibraryKind kind, GalleryViewModelBase viewModel, ObservableCollection<TCard> cards,
     string titleKey, double imageRatio, bool groupingEnabled,
-    Func<bool> isParsing, Func<Task> load, Action<TCard> requestThumbnail,
+    Func<bool> isParsing, Func<Task> load,
+    Func<TCard, bool> tryApplyCachedThumbnail,
+    Action<TCard, ThumbnailWorkPriority> requestThumbnail,
     Action<TCard> releaseThumbnail, Action<Action> watchFolders) : ILibrary where TCard : CardBase
 {
     public LibraryKind Kind { get; } = kind;
@@ -44,10 +49,15 @@ internal sealed class LibraryAdapter<TCard>(
     }
     public bool Supports(CardBase card) => card is TCard;
     public Task LoadAsync() => load();
+    public bool TryApplyCachedThumbnail(CardBase card) => card is TCard typed && tryApplyCachedThumbnail(typed);
+    public void RequestThumbnail(CardBase card, ThumbnailWorkPriority priority = ThumbnailWorkPriority.Visible)
+    {
+        if (card is TCard typed) requestThumbnail(typed, priority);
+    }
     public void Thumbnail(CardBase card, bool release = false)
     {
         if (card is not TCard typed) return;
-        if (release) releaseThumbnail(typed); else requestThumbnail(typed);
+        if (release) releaseThumbnail(typed); else requestThumbnail(typed, ThumbnailWorkPriority.Visible);
     }
     public void WatchFolders(Action callback) => watchFolders(callback);
 }

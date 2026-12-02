@@ -76,7 +76,13 @@ public sealed partial class LibraryBrowser : UserControl
         _search = DispatcherQueue.CreateTimer(); _search.Interval = AppTiming.SearchDebounce; _search.IsRepeating = false;
         _search.Tick += (_, _) => ApplySearch();
         InitInspectorHost();
-        Loaded += (_, _) => _layout?.OnLoaded(RequestVisible);
+        InitScrollTracking();
+        Loaded += (_, _) =>
+        {
+            AttachScrollViewer();
+            _layout?.OnLoaded();
+        };
+        Unloaded += (_, _) => ResetScrollTracking(detach: true);
     }
     /// <summary>The card grid, for hosts that animate its containers on entry.</summary>
     internal GridView CardGrid => GalleryGrid;
@@ -120,6 +126,8 @@ public sealed partial class LibraryBrowser : UserControl
     public void Activate(Frame frame)
     {
         _frame = frame; _active = true;
+        AttachScrollViewer();
+        _scrollGate.Reset(_scrollViewer?.VerticalOffset ?? double.NaN);
         UpdateInspectorVisibility();
         SetScopedMetadataSubscriptions(true);
         SetScopedRatingSubscriptions(true);
@@ -149,6 +157,7 @@ public sealed partial class LibraryBrowser : UserControl
     public void Deactivate()
     {
         ApplySearch(); _active = false; _refresh.Stop(); _search.Stop(); _metadataOptionsTimer?.Stop();
+        ResetScrollTracking(detach: true);
         // The control is reused across navigations, so half-finished state must not survive.
         _leavingGroup = false;
         CardMotion.Reset(GalleryGrid);
@@ -156,7 +165,10 @@ public sealed partial class LibraryBrowser : UserControl
         SetScopedMetadataSubscriptions(false);
         SetScopedRatingSubscriptions(false);
         if (_scope is null || VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) VM.CancelPendingWork();
-        foreach (var item in _items) _adapter?.Thumbnail(item.Card, true);
+        if (_adapter is not null && VM.PendingThumbnailCount > 0)
+        {
+            foreach (var item in _items) ReleaseEntryThumbnails(item);
+        }
     }
     private void Load()
     {
@@ -593,23 +605,25 @@ public sealed partial class LibraryBrowser : UserControl
         if (args.Item is not GalleryEntry entry) return;
         if (args.InRecycleQueue)
         {
-            _adapter?.Thumbnail(entry.Card, true);
-            if (entry.IsGroup) { _adapter?.Thumbnail(entry.SecondCard, true); _adapter?.Thumbnail(entry.ThirdCard, true); }
+            ReleaseEntryThumbnails(entry);
             return;
         }
-        args.RegisterUpdateCallback((_, phase) =>
+
+        if (args.Phase == 0)
         {
-            if (phase.Item is not GalleryEntry item) return;
-            _adapter?.Thumbnail(item.Card);
-            // The cards fanned out behind a group's cover show their own pictures.
-            if (item.IsGroup) { _adapter?.Thumbnail(item.SecondCard); _adapter?.Thumbnail(item.ThirdCard); }
-        });
-        _layout?.EnsureLayoutOnFirstContent();
+            _layout?.EnsureLayoutOnFirstContent();
+            TryApplyCachedEntryThumbnails(entry);
+            args.RegisterUpdateCallback(1, Container_ChangingPhase1);
+        }
     }
-    private void RequestVisible()
+
+    private void Container_ChangingPhase1(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
-        if (!_active || GalleryGrid.ItemsPanelRoot is not ItemsWrapGrid panel) return;
-        for (var i = Math.Max(0, panel.FirstVisibleIndex); i <= panel.LastVisibleIndex && i < _items.Count; i++) _adapter?.Thumbnail(_items[i].Card);
+        if (args.InRecycleQueue || args.Item is not GalleryEntry item) return;
+        if (TryApplyCachedEntryThumbnails(item)) return;
+        if (_scrollGate.IsScrolling) return;
+
+        RequestEntryThumbnails(item, ThumbnailWorkPriority.Visible);
     }
     private void Settings_Click(object sender, RoutedEventArgs e) => _frame?.Navigate(typeof(SettingsPage), "filters");
     private void Drag_Starting(object sender, DragItemsStartingEventArgs e)

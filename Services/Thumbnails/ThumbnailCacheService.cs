@@ -105,7 +105,7 @@ public class ThumbnailCacheService
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.Read | FileShare.Delete,
-                bufferSize: 4096,
+                bufferSize: 65536,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
             using var randomAccessStream = sourceStream.AsRandomAccessStream();
             var decoder = await BitmapDecoder.CreateAsync(randomAccessStream)

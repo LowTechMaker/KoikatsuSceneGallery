@@ -274,6 +274,12 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
         card.MetadataLoaded = true;
     }
 
+    public bool TryApplyCachedThumbnail(CoordinateCard card)
+        => TryResolveMemoryCachedThumbnailCore(
+            card,
+            item => _thumbnailCacheService.TryGetVerifiedCachedPath(item.FilePath, item.DateModified),
+            _thumbnailCacheService.CacheGeneration);
+
     public void RequestThumbnail(
         CoordinateCard card,
         ThumbnailWorkPriority priority = ThumbnailWorkPriority.Prefetch)

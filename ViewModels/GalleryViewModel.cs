@@ -599,6 +599,12 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
         card.MetadataLoaded = true;
     }
 
+    public bool TryApplyCachedThumbnail(SceneCard card)
+        => TryResolveMemoryCachedThumbnailCore(
+            card,
+            _thumbnailCacheService.TryGetVerifiedCachedPath,
+            _thumbnailCacheService.CacheGeneration);
+
     public void RequestThumbnail(
         SceneCard card,
         ThumbnailWorkPriority priority = ThumbnailWorkPriority.Prefetch)

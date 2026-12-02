@@ -219,8 +219,8 @@ public class SettingsService
         /// Off-screen render buffer for the gallery, as a multiple of the
         /// viewport (ItemsWrapGrid.CacheLength). Higher = more thumbnails kept
         /// realized above/below the view (smoother fast-scroll) but more eager
-        /// thumbnail generation and memory/CPU. Advanced setting; 2 balances
-        /// scroll smoothness and memory usage.
+        /// thumbnail generation and memory/CPU. Advanced setting; 1.5 balances
+        /// fast-jump speed, HDD I/O, and memory usage.
         /// </summary>
         public double CacheLength { get; set; } = AppLimits.DefaultCacheLength;
 

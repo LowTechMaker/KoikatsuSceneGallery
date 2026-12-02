@@ -69,7 +69,7 @@ internal sealed class GalleryLayoutEngine
             _sizeChangedHooked = true;
         }
 
-        if (_scrollViewer is null)
+        if (_scrollViewer is null && _onScrollStop is not null)
         {
             _scrollViewer = VisualTreeSearch.FindDescendant<ScrollViewer>(_grid);
             if (_scrollViewer is not null)
@@ -103,7 +103,7 @@ internal sealed class GalleryLayoutEngine
     public void ApplyCacheLength()
     {
         if (_grid.ItemsPanelRoot is ItemsWrapGrid panel)
-            panel.CacheLength = _settingsViewModel.CacheLength;
+            panel.CacheLength = Math.Clamp(_settingsViewModel.CacheLength, 0.5, 40.0);
     }
 
     public void SetMetadataReserve(double height)
@@ -152,9 +152,9 @@ internal sealed class GalleryLayoutEngine
         _appliedAvailable = available;
         _setShuffleDisplayCount(columns * 2);
 
-        double cellW = (available / columns) - 0.5;
+        double cellW = Math.Max(1, (available / columns) - 0.5);
         panel.ItemWidth = cellW;
-        panel.ItemHeight = CellHeight(cellW);
+        panel.ItemHeight = Math.Max(1, CellHeight(cellW));
     }
 
     private double CellHeight(double cellW)
@@ -171,9 +171,9 @@ internal sealed class GalleryLayoutEngine
     private void ApplyProvisional(ItemsWrapGrid panel, bool force = false)
     {
         if (!force && !double.IsNaN(panel.ItemWidth)) return;
-        double cellW = _baseItemWidth + CellOverheadW;
+        double cellW = Math.Max(1, _baseItemWidth + CellOverheadW);
         panel.ItemWidth = cellW;
-        panel.ItemHeight = CellHeight(cellW);
+        panel.ItemHeight = Math.Max(1, CellHeight(cellW));
     }
 
     private void HookPanel(ItemsWrapGrid panel)

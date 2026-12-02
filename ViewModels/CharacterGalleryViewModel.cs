@@ -458,6 +458,12 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
                             && pair.Value.Any(card => card.Author?.Key == author.Key)))
             .OrderBy(entry => entry.Key, StringComparer.CurrentCulture)];
 
+    public bool TryApplyCachedThumbnail(CharacterCard card)
+        => TryResolveMemoryCachedThumbnailCore(
+            card,
+            item => _thumbnailCacheService.TryGetVerifiedCachedPath(item.FilePath, item.DateModified),
+            _thumbnailCacheService.CacheGeneration);
+
     public void RequestThumbnail(
         CharacterCard card,
         ThumbnailWorkPriority priority = ThumbnailWorkPriority.Prefetch)

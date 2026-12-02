@@ -40,13 +40,23 @@ public sealed class XamlLightweightingTests
     }
 
     [Fact]
-    public void LibraryBrowserAndAppLimitsUseReducedCacheLength()
+    public void LibraryBrowserAndAppLimitsUseReducedCacheLengthAndPhasedFixedGrid()
     {
-        Assert.Equal(2, AppLimits.DefaultCacheLength);
+        Assert.Equal(1.5, AppLimits.DefaultCacheLength);
 
         var doc = XDocument.Load(RepoFile("Controls", "LibraryBrowser.xaml"));
         var itemsWrapGrid = doc.Descendants(PresentationNs + "ItemsWrapGrid").Single();
-        Assert.Equal("2", itemsWrapGrid.Attribute("CacheLength")?.Value);
+        Assert.Equal("1.5", itemsWrapGrid.Attribute("CacheLength")?.Value);
+
+        Assert.True(double.TryParse(itemsWrapGrid.Attribute("ItemWidth")?.Value, out var itemWidth) && itemWidth > 0);
+        Assert.True(double.TryParse(itemsWrapGrid.Attribute("ItemHeight")?.Value, out var itemHeight) && itemHeight > 0);
+
+        var phases = doc.Descendants()
+            .Select(el => el.Attribute(XamlNs + "Phase")?.Value)
+            .Where(v => v is not null)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("1", phases);
+        Assert.Contains("2", phases);
     }
 
     [Fact]

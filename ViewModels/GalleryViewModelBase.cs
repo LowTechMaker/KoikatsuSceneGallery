@@ -249,6 +249,39 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     /// <paramref name="onGenerated"/> runs only for a non-null generated path before UI dispatch
     /// (never for cache hits); its exceptions use the same logging and completion path as generation failures.
     /// </summary>
+    /// <summary>
+    /// Resolves a thumbnail from in-memory caches only without touching disk or
+    /// enqueueing background thumbnail generation. Call on the UI thread.
+    /// </summary>
+    protected bool TryResolveMemoryCachedThumbnailCore<TCard>(
+        TCard card,
+        Func<TCard, string?> tryGetVerifiedPath,
+        long cacheGeneration = 0) where TCard : CardBase
+    {
+        if (cacheGeneration != _thumbnailCacheGeneration)
+        {
+            _thumbnailPathCache.Clear();
+            _thumbnailCacheGeneration = cacheGeneration;
+        }
+
+        if (card.HasThumbnail) return true;
+        if (_thumbnailPathCache.TryGetValue(card.FilePath, out var cached))
+        {
+            card.ThumbnailPath = cached;
+            return true;
+        }
+
+        var verifiedCached = tryGetVerifiedPath(card);
+        if (verifiedCached is not null)
+        {
+            _thumbnailPathCache[card.FilePath] = verifiedCached;
+            card.ThumbnailPath = verifiedCached;
+            return true;
+        }
+
+        return false;
+    }
+
     protected void RequestThumbnailCore<TCard>(
         TCard card,
         ThumbnailWorkPriority priority,
@@ -259,26 +292,8 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         Action<TCard, string>? onGenerated = null,
         long cacheGeneration = 0) where TCard : CardBase
     {
-        if (cacheGeneration != _thumbnailCacheGeneration)
-        {
-            _thumbnailPathCache.Clear();
-            _thumbnailCacheGeneration = cacheGeneration;
-        }
-
-        if (card.HasThumbnail) return;
-        if (_thumbnailPathCache.TryGetValue(card.FilePath, out var cached))
-        {
-            card.ThumbnailPath = cached;
+        if (TryResolveMemoryCachedThumbnailCore(card, tryGetVerifiedPath, cacheGeneration))
             return;
-        }
-
-        var verifiedCached = tryGetVerifiedPath(card);
-        if (verifiedCached is not null)
-        {
-            _thumbnailPathCache[card.FilePath] = verifiedCached;
-            card.ThumbnailPath = verifiedCached;
-            return;
-        }
 
         if (!TryBeginThumbnailRequest(card.FilePath, priority, out var request)) return;
         _ = ScheduleThumbnailRequest(request, token => GenerateThumbnailAsync(
@@ -396,7 +411,8 @@ public abstract partial class GalleryViewModelBase : ObservableObject
             request.Priority,
             action,
             request.TokenSource.Token,
-            () => _dispatcherQueue.TryEnqueue(() => CompleteThumbnailRequest(request)));
+            () => _dispatcherQueue.TryEnqueue(() => CompleteThumbnailRequest(request)),
+            sortKey: request.FilePath);
         if (handle is { } scheduled)
         {
             request.Handle = scheduled;
@@ -420,6 +436,40 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         if (request.Handle is { } handle)
             _thumbnailScheduler.Cancel(handle);
     }
+
+    /// <summary>
+    /// Cancels thumbnail requests still waiting in the scheduler queue before disk
+    /// decoding starts (e.g., on a large scrollbar jump), leaving active decodes to finish cleanly.
+    /// </summary>
+    public int CancelQueuedThumbnailRequests()
+    {
+        if (_thumbnailRequests.Count == 0) return 0;
+
+        List<ThumbnailRequest>? removed = null;
+        foreach (var request in _thumbnailRequests.Values)
+        {
+            if (request.Handle is not { } handle) continue;
+            if (!_thumbnailScheduler.Cancel(handle)) continue;
+
+            request.TokenSource.Cancel();
+            (removed ??= []).Add(request);
+        }
+
+        if (removed is null) return 0;
+
+        foreach (var request in removed)
+        {
+            if (_thumbnailRequests.TryGetValue(request.FilePath, out var current)
+                && ReferenceEquals(current, request))
+            {
+                _thumbnailRequests.Remove(request.FilePath);
+            }
+        }
+
+        return removed.Count;
+    }
+
+    public IDisposable PauseThumbnailPrefetch() => _thumbnailScheduler.PausePrefetch();
 
     protected void CompleteThumbnailRequest(ThumbnailRequest request)
     {

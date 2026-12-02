@@ -953,10 +953,10 @@
                             <NumberBox
                                 AutomationProperties.AutomationId="SettingsCacheBufferNumberBox"
                                 MinWidth="160"
-                                LargeChange="4"
+                                LargeChange="1"
                                 Maximum="40"
-                                Minimum="2"
-                                SmallChange="2"
+                                Minimum="1"
+                                SmallChange="0.5"
                                 SpinButtonPlacementMode="Inline"
                                 Value="{x:Bind ViewModel.CacheLength, Mode=TwoWay}" />
                         </controls:SettingsCard>

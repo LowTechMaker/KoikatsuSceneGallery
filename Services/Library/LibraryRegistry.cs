@@ -26,15 +26,24 @@ internal sealed class LibraryRegistry
         CharacterGalleryViewModel characters, CoordinateGalleryViewModel coordinates) => new([
         new LibraryAdapter<SceneCard>(LibraryKind.Scenes, scenes, scenes.Cards,
             "Gallery_Title.Text", 135.0 / 240, true, () => scenes.IsParsingMetadata,
-            () => scenes.LoadCardsCommand.ExecuteAsync(null), card => scenes.RequestThumbnail(card), scenes.ReleaseThumbnail,
+            () => scenes.LoadCardsCommand.ExecuteAsync(null),
+            scenes.TryApplyCachedThumbnail,
+            (card, priority) => scenes.RequestThumbnail(card, priority),
+            scenes.ReleaseThumbnail,
             callback => settings.SceneFolderPathsChanged += callback),
         new LibraryAdapter<CharacterCard>(LibraryKind.Characters, characters, characters.Cards,
             "Character_Title.Text", 352.0 / 252, true, () => characters.IsParsingMetadata,
-            () => characters.LoadCardsCommand.ExecuteAsync(null), card => characters.RequestThumbnail(card), characters.ReleaseThumbnail,
+            () => characters.LoadCardsCommand.ExecuteAsync(null),
+            characters.TryApplyCachedThumbnail,
+            (card, priority) => characters.RequestThumbnail(card, priority),
+            characters.ReleaseThumbnail,
             callback => settings.CharacterFolderPathsChanged += callback),
         new LibraryAdapter<CoordinateCard>(LibraryKind.Coordinates, coordinates, coordinates.Cards,
             "Coordinate_Title.Text", 352.0 / 252, true, () => coordinates.IsParsingMetadata,
-            () => coordinates.LoadCardsCommand.ExecuteAsync(null), card => coordinates.RequestThumbnail(card), coordinates.ReleaseThumbnail,
+            () => coordinates.LoadCardsCommand.ExecuteAsync(null),
+            coordinates.TryApplyCachedThumbnail,
+            (card, priority) => coordinates.RequestThumbnail(card, priority),
+            coordinates.ReleaseThumbnail,
             callback => settings.CoordinateFolderPathsChanged += callback)
     ]);
 }
