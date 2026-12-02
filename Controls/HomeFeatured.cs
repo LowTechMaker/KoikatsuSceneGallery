@@ -225,6 +225,7 @@ internal sealed class HomeFeatured : UserControl
     /// <summary>A new hand: the strip is built again and the first card shown.</summary>
     private void NewHand()
     {
+        UnwatchStrip();
         _strip.Children.Clear();
         _stripItems.Clear();
         var cards = Featured();
@@ -239,11 +240,7 @@ internal sealed class HomeFeatured : UserControl
                 CornerRadius = (CornerRadius)Application.Current.Resources["ControlCornerRadius"],
                 BorderThickness = new Thickness(2),
                 Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
-                Child = new Image
-                {
-                    Stretch = Stretch.UniformToFill,
-                    Source = new BitmapImage { DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth, UriSource = new Uri(card.FilePath) },
-                },
+                Child = StripImage(card),
             };
             var button = new Button { Style = (Style)Application.Current.Resources["PlainTileButtonStyle"], Content = frame };
             AutomationProperties.SetName(button, card.FileName);
@@ -256,6 +253,61 @@ internal sealed class HomeFeatured : UserControl
         _index = 0;
         Show();
         CardMotion.EnterStaggered([.. _strip.Children], rise: 6);
+    }
+
+    /// <summary>The strip's cards still showing their file, watched for their thumbnail.</summary>
+    private readonly List<(CardBase Card, Image Image)> _stripWaiting = [];
+
+    /// <summary>
+    /// A strip picture: the card's cached thumbnail when it has one (a small JPEG),
+    /// else the card file itself decoded at strip size, swapped for the thumbnail
+    /// once the gallery makes it (performance phase 1: the strip read each full
+    /// card file before).
+    /// </summary>
+    private Image StripImage(CardBase card)
+    {
+        var image = new Image { Stretch = Stretch.UniformToFill, Source = StripPicture(card) };
+        if (!card.HasThumbnail)
+        {
+            if (_stripWaiting.Count == 0) Unloaded += OnStripUnloaded;
+            // One subscription per card, however many strip pictures show it.
+            if (!_stripWaiting.Exists(waiting => ReferenceEquals(waiting.Card, card)))
+                card.PropertyChanged += OnStripCardChanged;
+            _stripWaiting.Add((card, image));
+        }
+        return image;
+    }
+
+    private static BitmapImage StripPicture(CardBase card) => new()
+    {
+        DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth,
+        UriSource = card.ThumbnailUri ?? new Uri(card.FilePath),
+    };
+
+    private void OnStripCardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(CardBase.ThumbnailPath) || sender is not CardBase card || !card.HasThumbnail) return;
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(() => OnStripCardChanged(sender, e));
+            return;
+        }
+        for (var i = _stripWaiting.Count - 1; i >= 0; i--)
+        {
+            if (!ReferenceEquals(_stripWaiting[i].Card, card)) continue;
+            _stripWaiting[i].Image.Source = StripPicture(card);
+            _stripWaiting.RemoveAt(i);
+        }
+        card.PropertyChanged -= OnStripCardChanged;
+    }
+
+    private void OnStripUnloaded(object sender, RoutedEventArgs e) => UnwatchStrip();
+
+    private void UnwatchStrip()
+    {
+        foreach (var (card, _) in _stripWaiting) card.PropertyChanged -= OnStripCardChanged;
+        _stripWaiting.Clear();
+        Unloaded -= OnStripUnloaded;
     }
 
     /// <summary>Shows the featured card at <paramref name="index"/> (wrapping), and starts the interval again.</summary>

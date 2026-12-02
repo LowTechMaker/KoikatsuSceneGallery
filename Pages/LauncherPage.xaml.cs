@@ -36,6 +36,9 @@ public sealed partial class LauncherPage : Page
     private System.Numerics.Vector2 _depthNow;
     private bool _depthTicking;
     private TimeSpan? _depthLastFrame;
+    /// <summary>Between OnNavigatedTo and OnNavigatedFrom; queued work checks it before touching the page.</summary>
+    private bool _onPage;
+    private bool _refreshQueued;
 
     public LauncherPage()
     {
@@ -64,7 +67,7 @@ public sealed partial class LauncherPage : Page
 
         PageRoot.SizeChanged += (_, _) => FitToWindow();
         // The backdrop is lent to the window, so it has its own size.
-        BackdropLayer.SizeChanged += (_, _) => LayoutSceneWall();
+        BackdropLayer.SizeChanged += (_, _) => ScheduleSceneWallLayout();
         PageRoot.PointerMoved += (_, e) =>
         {
             var point = e.GetCurrentPoint(PageRoot).Position;
@@ -177,10 +180,20 @@ public sealed partial class LauncherPage : Page
         CardMotion.Entrance(StartArea, 24, TimeSpan.FromMilliseconds(200));
     }
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    /// <summary>
+    /// The page comes up in layers that never wait on each other (performance phase 1):
+    /// the controls from the state already in memory at once; then, each on its own,
+    /// what the active install's folder says (folders, character, background, which
+    /// the view model sets property by property and <see cref="OnViewModelChanged"/>
+    /// applies as each arrives), the quick health check, and the recommended cards
+    /// (card states and the deal), which used to hold up all the rest.
+    /// </summary>
+    protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        _onPage = true;
         _viewModel.StateChanged += OnLauncherChanged;
+        _viewModel.PropertyChanged += OnViewModelChanged;
         _gallery.CardsReloaded += RefreshRecommended;
         _gallery.CachedCardsShown += RefreshRecommended;
         _featured.Resume();
@@ -188,30 +201,38 @@ public sealed partial class LauncherPage : Page
         ShowImmediateChrome();
         FitToWindow();
         PlayEntrance();
-        try
-        {
-            _gallery.ActivateThumbnailRequests();
-            if (_gallery.Cards.Count == 0) _ = _gallery.LoadCardsCommand.ExecuteAsync(null);
-            await _states.EnsureLoadedAsync();
-            _home.Refresh();
-            await RefreshViewAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Launcher.OnNavigatedTo", ex);
-        }
+        // What the view model already holds (the page is cached between visits).
+        ApplyChara();
+        ApplyBackground();
+        ApplySceneWall();
+
+        _gallery.ActivateThumbnailRequests();
+        if (_gallery.Cards.Count == 0) _gallery.LoadCardsCommand.ExecuteAsync(null).Observe(_logger, "Launcher.LoadCards");
+        RequestRefresh();
+        UiEventGuard.Run(_logger, "Launcher.Recommended", LoadRecommendedAsync);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        _onPage = false;
         _loupe.Close(animate: false);
         _featured.Suspend();
         StopDepth();
+        StopSceneWall();
         _viewModel.CancelHealthCheck();
         _viewModel.StateChanged -= OnLauncherChanged;
+        _viewModel.PropertyChanged -= OnViewModelChanged;
         _gallery.CardsReloaded -= RefreshRecommended;
         _gallery.CachedCardsShown -= RefreshRecommended;
         base.OnNavigatedFrom(e);
+    }
+
+    /// <summary>The recommended panel's layer: the card states, then the deal.</summary>
+    private async Task LoadRecommendedAsync()
+    {
+        await _states.EnsureLoadedAsync();
+        if (!_onPage) return;
+        _home.Refresh();
     }
 
     /// <summary>
@@ -233,18 +254,68 @@ public sealed partial class LauncherPage : Page
         if (!PageRoot.Children.Contains(BackdropLayer)) PageRoot.Children.Insert(0, BackdropLayer);
     }
 
-    private void OnLauncherChanged()
-        => DispatcherQueue.TryEnqueue(() => UiEventGuard.Run(_logger, "Launcher.RefreshView", RefreshViewAsync));
+    /// <summary>
+    /// Any change to the launcher (loaded, install switched, game started...). Several in
+    /// a row, or one arriving with the page's own first refresh, make one refresh.
+    /// </summary>
+    private void OnLauncherChanged() => RequestRefresh();
+
+    private void RequestRefresh()
+    {
+        if (_refreshQueued) return;
+        _refreshQueued = true;
+        if (!DispatcherQueue.TryEnqueue(RunRefresh)) _refreshQueued = false;
+    }
+
+    private void RunRefresh()
+    {
+        _refreshQueued = false;
+        if (!_onPage) return;
+        ShowImmediateChrome();
+        // Until the installs are read there is nothing to look up; the load's own
+        // change brings the page back here.
+        if (!_viewModel.IsLoaded) return;
+        UiEventGuard.Run(_logger, "Launcher.RefreshActive", () => _viewModel.RefreshActiveAsync(SceneCardPaths()));
+        UiEventGuard.Run(_logger, "Launcher.QuickHealth", async () =>
+        {
+            await _viewModel.RefreshQuickHealthAsync();
+            if (_onPage) ShowFindings();
+        });
+    }
+
+    /// <summary>Applies each picture, and the folders, as the view model's layers finish.</summary>
+    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(() => OnViewModelChanged(sender, e));
+            return;
+        }
+        if (!_onPage) return;
+        switch (e.PropertyName)
+        {
+            case nameof(LauncherViewModel.CharaImagePath):
+                ApplyChara();
+                break;
+            case nameof(LauncherViewModel.BackgroundImagePath):
+            case nameof(LauncherViewModel.UseBackgroundVeil):
+                ApplyBackground();
+                break;
+            case nameof(LauncherViewModel.SceneWallPaths):
+                ApplySceneWall();
+                break;
+            case nameof(LauncherViewModel.ActiveFolders):
+                BuildMorePanel(_viewModel.ActiveFolders);
+                break;
+        }
+    }
 
     private void RefreshRecommended() => DispatcherQueue.TryEnqueue(() =>
     {
+        if (!_onPage) return;
         _home.Refresh();
-        // A random scene background waits for the cards; show one once they are in.
-        if (_viewModel.TryResolveRandomBackground(SceneCardPaths()))
-        {
-            ApplyBackground();
-            ApplySceneWall();
-        }
+        // The scene wall waits for the cards; and a reload brings new card objects.
+        if (!_viewModel.TryResolveRandomBackground(SceneCardPaths())) RebindSceneWallCards();
     });
 
     // ------------------------------------------------------------ the install
@@ -254,13 +325,28 @@ public sealed partial class LauncherPage : Page
 
     private void ShowImmediateChrome()
     {
+        // Not read yet (the load runs beside the app's start-up): no name, no logo and
+        // a resting start button, rather than a flash of "no install" and "set up".
+        if (!_viewModel.IsLoaded)
+        {
+            ToolTipService.SetToolTip(InstallSwitcher, null);
+            GameLogo.Source = null;
+            StudioButton.Visibility = Visibility.Collapsed;
+            StartLabel.Text = UiText.Get("Launcher_Start");
+            StartIcon.Glyph = "";
+            StartButton.IsEnabled = false;
+            return;
+        }
+
         var install = _viewModel.Active;
         var name = install?.Name ?? UiText.Get("Launcher_NoInstall");
         ToolTipService.SetToolTip(InstallSwitcher, name);
         AutomationProperties.SetName(InstallSwitcher, name);
-        GameLogo.Source = new BitmapImage(new Uri(install?.Game == ModGame.KoikatsuSunshine
+        var logo = install?.Game == ModGame.KoikatsuSunshine
             ? "ms-appx:///Assets/Launcher/KoikatsuSunshineLogo.png"
-            : "ms-appx:///Assets/Launcher/KoikatsuLogo.png"));
+            : "ms-appx:///Assets/Launcher/KoikatsuLogo.png";
+        if ((GameLogo.Source as BitmapImage)?.UriSource?.OriginalString != logo)
+            GameLogo.Source = new BitmapImage(new Uri(logo));
         BuildInstallMenu();
         BuildMorePanel(_viewModel.ActiveFolders);
 
@@ -274,53 +360,80 @@ public sealed partial class LauncherPage : Page
         ShowSession();
     }
 
-    private async Task RefreshViewAsync()
+    /// <summary>The screen the window is on, in physical pixels: no picture is decoded larger.</summary>
+    private (int Width, int Height) ScreenPixels()
     {
-        ShowImmediateChrome();
-        await _viewModel.RefreshActiveAsync(SceneCardPaths());
-        ApplyVisuals();
-        BuildMorePanel(_viewModel.ActiveFolders);
-        await _viewModel.RefreshQuickHealthAsync();
-        ShowFindings();
+        try
+        {
+            if (MainWindow.Instance is { } window)
+            {
+                var bounds = Microsoft.UI.Windowing.DisplayArea
+                    .GetFromWindowId(window.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).OuterBounds;
+                if (bounds.Width > 0 && bounds.Height > 0) return (bounds.Width, bounds.Height);
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            _logger.LogError("Launcher.ScreenSize", ex);
+        }
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        var size = XamlRoot?.Size ?? new Windows.Foundation.Size(3840, 2160);
+        return ((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale));
     }
 
-    private void ApplyVisuals()
-    {
-        ApplyChara();
-        ApplyBackground();
-        ApplySceneWall();
-    }
+    private string? _appliedChara;
+    private string? _appliedBackground;
 
+    /// <summary>The character, decoded no taller than the screen (a tall Chara.png is several thousand pixels).</summary>
     private void ApplyChara()
     {
         var path = _viewModel.CharaImagePath;
+        if (path == _appliedChara) return;
+        _appliedChara = path;
         if (string.IsNullOrEmpty(path))
         {
             CharaImage.Source = null;
             CharaImage.Visibility = Visibility.Collapsed;
             return;
         }
-        CharaImage.Source = new BitmapImage(new Uri(path));
+        var picture = new BitmapImage { DecodePixelType = DecodePixelType.Physical };
+        if (LauncherImageSizing.FitDecodeHeight(_viewModel.CharaImagePixelSize, ScreenPixels().Height) is { } height)
+            picture.DecodePixelHeight = height;
+        if (!TrySetSource(picture, path, "Launcher.Chara")) return;
+        CharaImage.Source = picture;
         CharaImage.Visibility = Visibility.Visible;
     }
 
+    /// <summary>The background, decoded only as large as it covers the screen (4K and 8K screenshots).</summary>
     private void ApplyBackground()
     {
         BackgroundVeil.Visibility = _viewModel.UseBackgroundVeil ? Visibility.Visible : Visibility.Collapsed;
         var path = _viewModel.BackgroundImagePath;
+        if (path == _appliedBackground) return;
+        _appliedBackground = path;
         if (string.IsNullOrEmpty(path))
         {
             BackgroundImage.Source = null;
             return;
         }
+        var screen = ScreenPixels();
+        var picture = new BitmapImage { DecodePixelType = DecodePixelType.Physical };
+        if (LauncherImageSizing.CoverDecodeWidth(_viewModel.BackgroundImagePixelSize, screen.Width, screen.Height) is { } width)
+            picture.DecodePixelWidth = width;
+        BackgroundImage.Source = TrySetSource(picture, path, "Launcher.Background") ? picture : null;
+    }
+
+    private bool TrySetSource(BitmapImage picture, string path, string operation)
+    {
         try
         {
-            BackgroundImage.Source = new BitmapImage(new Uri(path));
+            picture.UriSource = new Uri(path);
+            return true;
         }
         catch (Exception ex) when (ex is UriFormatException or ArgumentException)
         {
-            _logger.LogError("Launcher.Background", ex, path);
-            BackgroundImage.Source = null;
+            _logger.LogError(operation, ex, path);
+            return false;
         }
     }
 

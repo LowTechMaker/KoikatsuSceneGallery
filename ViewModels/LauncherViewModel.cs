@@ -29,6 +29,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     private string? _shownBackgroundKey;
     private LauncherVisualPaths? _visuals;
+    /// <summary>What the last finished refresh read the disk for; a refresh for the same is skipped.</summary>
+    private (GameInstallation Install, GameInstallInfo? Info)? _refreshedFor;
     private string? _healthKey;
     private string? _dismissedFindingsSignature;
     private CancellationTokenSource? _activeRefreshCts;
@@ -63,6 +65,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? BackgroundImagePath { get; set; }
 
+    /// <summary>
+    /// <see cref="CharaImagePath"/>'s size from its header (null when unknown), set
+    /// before the path changes so the page decodes it no larger than the screen.
+    /// </summary>
+    public ImagePixelSize? CharaImagePixelSize { get; private set; }
+
+    /// <summary><see cref="BackgroundImagePath"/>'s size, set before the path changes.</summary>
+    public ImagePixelSize? BackgroundImagePixelSize { get; private set; }
+
     [ObservableProperty]
     public partial bool UseBackgroundVeil { get; set; }
 
@@ -88,6 +99,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public IReadOnlyList<LaunchOption> SecondaryLaunchOptions =>
         [.. Options.Where(option => option.Target is not (LaunchTarget.Game or LaunchTarget.Studio))];
 
+    /// <summary>False until the installs are read; the page shows no install state before that.</summary>
+    public bool IsLoaded => _launcher.IsLoaded;
+
     public bool IsActiveGameRunning => Active is { } install && _launcher.RunningInstallId == install.Id;
     public bool RunsAtLowIntegrity => _launcher.RunsAtLowIntegrity;
 
@@ -109,45 +123,103 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public static string FindingsSignature(IReadOnlyList<HealthFinding> findings)
         => string.Join("|", findings.Select(finding => $"{finding.Issue}:{finding.Detail}"));
 
+    /// <summary>A new visit: random pictures are dealt again and the disk is read again.</summary>
     public void ResetVisitCache()
     {
         _shownBackgroundKey = null;
+        _refreshedFor = null;
     }
 
+    /// <summary>
+    /// Reads what the active install's page needs, in layers that do not wait on each
+    /// other: the folders (the "…" panel), the character, and the background, which in
+    /// screenshot mode waits on listing <c>UserData/cap</c> and on nothing else. Each
+    /// property is set as soon as its own read is done, so the page (which follows
+    /// <see cref="ObservableObject.PropertyChanged"/>) shows the character and the
+    /// menus while a big screenshot folder is still being listed. A refresh for the
+    /// same install, probe and visit as the last finished one reads nothing again
+    /// (the load's change and the page's arrival used to read everything twice).
+    /// </summary>
     public async Task RefreshActiveAsync(IReadOnlyList<string> sceneCardPaths, CancellationToken ct = default)
     {
         if (_disposed) return;
-        using var linked = ReplaceCts(ref _activeRefreshCts, ct);
-        var token = linked.Token;
-
         var install = _launcher.Active;
+        var info = _launcher.ActiveInfo;
         if (install is null)
         {
+            CancelActiveRefresh();
             ActiveFolders = [];
+            CharaImagePixelSize = null;
             CharaImagePath = null;
+            BackgroundImagePixelSize = null;
             BackgroundImagePath = null;
             SceneWallPaths = [];
             UseBackgroundVeil = false;
             _shownBackgroundKey = null;
             _visuals = null;
+            _refreshedFor = null;
             return;
         }
+        if (_refreshedFor is { } done && done.Install == install && ReferenceEquals(done.Info, info)) return;
 
+        using var linked = ReplaceCts(ref _activeRefreshCts, ct);
+        var token = linked.Token;
+        var wantsScreenshot = !LauncherCustomization.UsesSceneWall(install)
+            && install.BackgroundMode == LauncherBackgroundMode.RandomScreenshot
+            && _shownBackgroundKey != BackgroundKey(install);
+
+        var foldersTask = _launcher.ListActiveFoldersAsync(token);
+        var visualsTask = _launcher.ResolveVisualPathsAsync(install, token);
         try
         {
-            var foldersTask = _launcher.ListActiveFoldersAsync(token);
-            var visualsTask = _launcher.ResolveVisualPathsAsync(install, token);
-            await Task.WhenAll(foldersTask, visualsTask);
-            if (token.IsCancellationRequested || _disposed) return;
-
-            ActiveFolders = foldersTask.Result;
-            _visuals = visualsTask.Result;
-            CharaImagePath = _visuals.CharaImagePath;
-            ChooseBackground(install, sceneCardPaths);
+            await Task.WhenAll(ApplyFoldersAsync(), ApplyVisualsAsync(), wantsScreenshot ? ApplyScreenshotAsync() : Task.CompletedTask);
+            if (Current()) _refreshedFor = (install, info);
         }
         catch (OperationCanceledException)
         {
         }
+
+        bool Current() => !token.IsCancellationRequested && !_disposed;
+
+        async Task ApplyFoldersAsync()
+        {
+            var folders = await foldersTask;
+            if (Current()) ActiveFolders = folders;
+        }
+
+        async Task ApplyVisualsAsync()
+        {
+            var visuals = await visualsTask;
+            if (!Current()) return;
+            _visuals = visuals;
+            CharaImagePixelSize = visuals.CharaSize;
+            CharaImagePath = visuals.CharaImagePath;
+            // In screenshot mode the background waits for its own layer.
+            if (!wantsScreenshot) ChooseBackground(install, sceneCardPaths, screenshot: null);
+        }
+
+        async Task ApplyScreenshotAsync()
+        {
+            var screenshots = await _launcher.ListScreenshotsAsync(install, token);
+            (string Path, ImagePixelSize? Size)? pick = null;
+            if (screenshots.Count > 0)
+            {
+                var path = screenshots[_nextRandom(screenshots.Count)];
+                pick = (path, await _launcher.ReadImageSizeAsync(path, token));
+            }
+            // No screenshots: the picture, which needs the visuals. Taken from the task
+            // itself: the visuals layer's own continuation may not have run yet.
+            if (pick is null) _visuals = await visualsTask;
+            if (Current()) ChooseBackground(install, sceneCardPaths, pick);
+        }
+    }
+
+    private void CancelActiveRefresh()
+    {
+        var previous = Interlocked.Exchange(ref _activeRefreshCts, null);
+        if (previous is null) return;
+        try { previous.Cancel(); }
+        catch (ObjectDisposedException) { }
     }
 
     /// <summary>
@@ -158,50 +230,56 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     {
         if (_launcher.Active is not { } install || sceneCardPaths.Count == 0) return false;
         if (!LauncherCustomization.UsesSceneWall(install) || SceneWallPaths.Count > 0) return false;
-        ChooseBackground(install, sceneCardPaths);
+        ChooseBackground(install, sceneCardPaths, screenshot: null);
         return true;
     }
+
+    private static string BackgroundKey(GameInstallation install)
+        => $"{install.Id}|{install.BackgroundMode}|{install.SceneWall}|{install.BackgroundImage}";
 
     /// <summary>
     /// Picks what is behind the launcher. In order: the scene wall when its switch
     /// is on (scene cards only ever show as the wall: user decision, no single
-    /// random card); a random screenshot in that mode; else the user's
+    /// random card); the dealt screenshot in that mode; else the user's
     /// picture or the game's <c>LauncherBG.png</c>. A random pick is kept for the
     /// rest of the visit (<see cref="ResetVisitCache"/> deals again) unless the
     /// install's background settings change.
     /// </summary>
-    private void ChooseBackground(GameInstallation install, IReadOnlyList<string> sceneCardPaths)
+    private void ChooseBackground(
+        GameInstallation install,
+        IReadOnlyList<string> sceneCardPaths,
+        (string Path, ImagePixelSize? Size)? screenshot)
     {
-        var key = $"{install.Id}|{install.BackgroundMode}|{install.SceneWall}|{install.BackgroundImage}";
+        var key = BackgroundKey(install);
         if (_shownBackgroundKey == key) return;
 
         var wall = LauncherCustomization.UsesSceneWall(install);
         if (wall && sceneCardPaths.Count > 0)
         {
             // No frosted veil: the wall has its own dim, and blurred cards would be mush.
-            Show(null, Deal(sceneCardPaths, SceneWallSize), veil: false);
+            Show(null, null, Deal(sceneCardPaths, SceneWallSize));
             return;
         }
 
-        if (!wall
-            && install.BackgroundMode == LauncherBackgroundMode.RandomScreenshot
-            && _visuals is { Screenshots.Count: > 0 } visuals)
+        if (!wall && screenshot is { } pick)
         {
-            Show(visuals.Screenshots[_nextRandom(visuals.Screenshots.Count)], [], veil: false);
+            Show(pick.Path, pick.Size, []);
             return;
         }
 
         // The fallback; not remembered as dealt, so cards arriving later still deal.
+        BackgroundImagePixelSize = _visuals?.CustomBackgroundSize;
         BackgroundImagePath = _visuals?.CustomBackgroundPath;
         SceneWallPaths = [];
         UseBackgroundVeil = false;
         _shownBackgroundKey = null;
 
-        void Show(string? path, IReadOnlyList<string> wall, bool veil)
+        void Show(string? path, ImagePixelSize? size, IReadOnlyList<string> wallPaths)
         {
+            BackgroundImagePixelSize = size;
             BackgroundImagePath = path;
-            SceneWallPaths = wall;
-            UseBackgroundVeil = veil;
+            SceneWallPaths = wallPaths;
+            UseBackgroundVeil = false;
             _shownBackgroundKey = key;
         }
     }

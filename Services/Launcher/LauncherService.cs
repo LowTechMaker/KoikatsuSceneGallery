@@ -2,10 +2,17 @@ using System.Diagnostics;
 
 namespace KoikatsuSceneGallery.Services;
 
+/// <summary>
+/// The pictures the launcher page shows for an install, with their sizes read from
+/// the file headers (null when unknown) so the page can decode them no larger than
+/// the screen. Screenshots are listed apart (<see cref="LauncherService.ListScreenshotsAsync"/>):
+/// a big <c>UserData/cap</c> must not hold up the character or the menus.
+/// </summary>
 public sealed record LauncherVisualPaths(
     string? CharaImagePath,
     string? CustomBackgroundPath,
-    IReadOnlyList<string> Screenshots);
+    ImagePixelSize? CharaSize = null,
+    ImagePixelSize? CustomBackgroundSize = null);
 
 public sealed record GameSettingsSnapshot(
     GameSetupRead SetupRead,
@@ -27,8 +34,11 @@ public sealed class LauncherService(
     Func<ProcessStartInfo, Process?>? startProcess = null,
     Func<DateTimeOffset>? now = null,
     IBackgroundActivityCenter? activities = null,
-    Func<string>? gameRunningTitle = null) : IDisposable
+    Func<string>? gameRunningTitle = null,
+    Func<string, CancellationToken, IReadOnlyList<string>>? listScreenshots = null) : IDisposable
 {
+    private readonly Func<string, CancellationToken, IReadOnlyList<string>> _listScreenshots =
+        listScreenshots ?? LauncherCustomization.ListScreenshots;
     private readonly ICurrentUserRegistry? _currentUserRegistry = currentUserRegistry;
     private readonly Func<int, (int Width, int Height)?>? _displaySize = displaySize;
     private readonly Func<GameInstallInfo, bool> _isAnyGameRunning = isAnyGameRunning ?? IsAnyGameRunning;
@@ -47,6 +57,13 @@ public sealed class LauncherService(
     private bool _disposed;
 
     public LauncherState State { get; private set; } = new();
+
+    /// <summary>
+    /// Whether <see cref="LoadAsync"/> has finished (or failed). Before that the state is
+    /// empty only because it is not read yet, and the launcher page shows neither the
+    /// installs nor "no install". The app starts the load early, beside the plugins.
+    /// </summary>
+    public bool IsLoaded { get; private set; }
     public GameInstallation? Active => State.Active;
 
     /// <summary>The active install's folder as it is on disk; re-read on every change.</summary>
@@ -84,11 +101,23 @@ public sealed class LauncherService(
 
     public async Task LoadAsync(string? koikatsuFolder, string? sunshineFolder, CancellationToken ct = default)
     {
-        var loaded = await store.LoadAsync(koikatsuFolder, sunshineFolder, ct).ConfigureAwait(false);
-        var active = loaded.Active;
-        var info = active is not null
-            ? await Task.Run(() => GameInstallProbe.Probe(active.Folder, active.Game), ct).ConfigureAwait(false)
-            : null;
+        LauncherState loaded;
+        GameInstallInfo? info;
+        try
+        {
+            loaded = await store.LoadAsync(koikatsuFolder, sunshineFolder, ct).ConfigureAwait(false);
+            var active = loaded.Active;
+            info = active is not null
+                ? await Task.Run(() => GameInstallProbe.Probe(active.Folder, active.Game), ct).ConfigureAwait(false)
+                : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The page must not wait forever on a load that failed: it shows the
+            // empty state (set up an install) instead. The caller logs the error.
+            MarkLoaded();
+            throw;
+        }
 
         bool shouldSeedSave;
         lock (_sync)
@@ -96,11 +125,23 @@ public sealed class LauncherService(
             if (_stopping || _disposed) return;
             State = loaded;
             ActiveInfo = info;
+            IsLoaded = true;
             shouldSeedSave = !File.Exists(store.Path);
         }
+        // The page can show the installs now; the first run's seed is written after.
+        Changed?.Invoke();
         // The seed is saved at once, so later edits of the mod folders do not
         // reappear as installs on the next start.
         if (shouldSeedSave) await EnqueueSaveAsync().ConfigureAwait(false);
+    }
+
+    private void MarkLoaded()
+    {
+        lock (_sync)
+        {
+            if (_stopping || _disposed || IsLoaded) return;
+            IsLoaded = true;
+        }
         Changed?.Invoke();
     }
 
@@ -258,12 +299,29 @@ public sealed class LauncherService(
         => Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
+            var chara = LauncherCustomization.ResolveCharaImage(install);
+            var background = LauncherCustomization.ResolveCustomBackgroundImage(install);
             return new LauncherVisualPaths(
-                LauncherCustomization.ResolveCharaImage(install),
-                LauncherCustomization.ResolveCustomBackgroundImage(install),
-                install.BackgroundMode == LauncherBackgroundMode.RandomScreenshot && !LauncherCustomization.UsesSceneWall(install)
-                    ? LauncherCustomization.ListScreenshots(install.Folder, ct)
-                    : []);
+                chara,
+                background,
+                chara is null ? null : LauncherImageSizing.ReadPixelSize(chara),
+                background is null ? null : LauncherImageSizing.ReadPixelSize(background));
+        }, ct);
+
+    /// <summary>The install's screenshots (<c>UserData/cap</c>), listed off the UI thread.</summary>
+    public Task<IReadOnlyList<string>> ListScreenshotsAsync(GameInstallation install, CancellationToken ct = default)
+        => Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return _listScreenshots(install.Folder, ct);
+        }, ct);
+
+    /// <summary>A picture's size from its header, read off the UI thread; null when unknown.</summary>
+    public Task<ImagePixelSize?> ReadImageSizeAsync(string path, CancellationToken ct = default)
+        => Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return LauncherImageSizing.ReadPixelSize(path);
         }, ct);
 
     /// <summary>Changes one install in place (the settings page's appearance cards).</summary>

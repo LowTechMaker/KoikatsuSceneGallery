@@ -30,6 +30,8 @@ public partial class App : Application
     private readonly DialogService _dialogService;
     private readonly AppLifetime _appLifetime = new();
     private readonly BackgroundActivityCenter _activityCenter = new();
+    /// <summary>Built and loading as soon as the config is read, before the plugins (see StartLauncher).</summary>
+    private LauncherService? _launcher;
     private ThumbnailCacheService _thumbnailCacheService = null!;
     private MainWindow? _mainWindow;
 
@@ -109,6 +111,11 @@ public partial class App : Application
             _logger.LogError("OnLaunched", ex);
             _thumbnailCacheService ??= new ThumbnailCacheService(_logger, null);
         }
+
+        // The launcher page is the first page: its installs load now, beside the
+        // plugins and the view models, rather than after them, so the first frame
+        // usually has them already (performance phase 1).
+        StartLauncher(config);
 
         var thumbnailCacheService = _thumbnailCacheService;
         var shutdownToken = AppShutdownToken;
@@ -423,6 +430,28 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Builds the launcher and starts reading its installs at once, off the UI thread,
+    /// with the game folders straight from the config (the settings view model that
+    /// used to supply them is built only after the plugins have loaded). The launcher
+    /// keeps its installs in its own file; the first run seeds them from the mod
+    /// settings' game folders, which it only reads.
+    /// </summary>
+    private void StartLauncher(SettingsService.ConfigData? config)
+    {
+        _launcher = new LauncherService(
+            new LauncherStateStore(Path.Combine(AppPaths.LocalFolder, AppFiles.LauncherState)),
+            _logger,
+            LauncherPlatform.CurrentUserRegistry,
+            LauncherPlatform.DisplaySize,
+            LauncherService.IsAnyGameRunning,
+            () => LauncherPlatform.RunsAtLowIntegrity,
+            activities: _activityCenter,
+            gameRunningTitle: () => UiText.Get("Activity_LauncherRunning"));
+        _launcher.LoadAsync(config?.KoikatsuGameFolder, config?.KoikatsuSunshineGameFolder, AppShutdownToken)
+            .Observe(_logger, "Launcher.Load");
+    }
+
     private void RegisterServices(
         AuthorInfoService authorInfoService,
         SettingsViewModel settingsViewModel,
@@ -477,25 +506,14 @@ public partial class App : Application
         Services.Add(new TagDictionaryService(_pluginService.Capabilities, _logger));
         Services.Add(_userCardRatings);
         Services.Add(new InstalledModService(_settingsService.LoadConfigAsync, _logger, () => settingsViewModel.ModAnalysisEnabled));
-        // The launcher keeps its installs in its own file; the first run seeds them
-        // from the mod settings' game folders, which it only reads.
-        var launcher = new LauncherService(
-            new LauncherStateStore(Path.Combine(AppPaths.LocalFolder, AppFiles.LauncherState)),
-            _logger,
-            LauncherPlatform.CurrentUserRegistry,
-            LauncherPlatform.DisplaySize,
-            LauncherService.IsAnyGameRunning,
-            () => LauncherPlatform.RunsAtLowIntegrity,
-            activities: _activityCenter,
-            gameRunningTitle: () => UiText.Get("Activity_LauncherRunning"));
+        // Built and already loading since the config was read (StartLauncher).
+        var launcher = _launcher ?? throw new InvalidOperationException("The launcher starts before the services are registered.");
         Services.Add(launcher);
         Services.Add(new LauncherViewModel(
             launcher,
             _logger,
             activities: _activityCenter,
             healthCheckTitle: () => UiText.Get("Activity_LauncherHealthCheck")));
-        launcher.LoadAsync(settingsViewModel.KoikatsuGameFolder, settingsViewModel.KoikatsuSunshineGameFolder, AppShutdownToken)
-            .Observe(_logger, "Launcher.Load");
         LauncherJumpList.Attach(launcher, _logger);
         var cardStates = new CardStateService(new CardStateStore(), settingsViewModel, _logger);
         Services.Add(cardStates);

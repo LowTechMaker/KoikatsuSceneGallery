@@ -635,7 +635,8 @@ public sealed partial class ImportPage : Page
                     Spacing = 12,
                     Children =
                     {
-                        new Image { Source = new BitmapImage(selected[0].ThumbnailUri), Height = 150, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform },
+                        // Shown 150 tall: decoded no larger (performance phase 1).
+                        new Image { Source = new BitmapImage { DecodePixelHeight = 150, DecodePixelType = DecodePixelType.Logical, UriSource = selected[0].ThumbnailUri }, Height = 150, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform },
                         new TextBlock { Text = context, TextWrapping = TextWrapping.Wrap }
                     }
                 },
@@ -945,7 +946,8 @@ public sealed partial class ImportPage : Page
                 CornerRadius = (CornerRadius)Application.Current.Resources["SurfaceCornerRadius"],
                 Child = new Image
                 {
-                    Source = new BitmapImage(thumbnailUri),
+                    // The frame is 260 wide: decoded no wider (performance phase 1).
+                    Source = new BitmapImage { DecodePixelWidth = 260, DecodePixelType = DecodePixelType.Logical, UriSource = thumbnailUri },
                     Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
                 },
             });
