@@ -19,6 +19,7 @@ public sealed partial class UsageHistoryPage : Page
         App.Services.GetRequiredService<CardStateService>(),
         App.Services.GetRequiredService<LibraryRegistry>());
 
+    private readonly KeyedLazyPool<LibraryKind, LibraryBrowser> _browsers = new();
     private LibraryBrowser? _activeBrowser;
     private LibraryKind _selectedKind = LibraryKind.Scenes;
     private bool _isGridMode = true;
@@ -32,18 +33,30 @@ public sealed partial class UsageHistoryPage : Page
         _initialized = true;
         NavigationCacheMode = NavigationCacheMode.Required;
         HistoryList.ItemsSource = _viewModel.FilteredRows;
-
-        var title = UiText.Get("Usage_Header.Title");
-        InitializeBrowser(ScenesBrowser, LibraryKind.Scenes, _viewModel.SceneCards, title);
-        InitializeBrowser(CharactersBrowser, LibraryKind.Characters, _viewModel.CharacterCards, title);
-        InitializeBrowser(CoordinatesBrowser, LibraryKind.Coordinates, _viewModel.CoordinateCards, title);
     }
 
-    private void InitializeBrowser(LibraryBrowser browser, LibraryKind kind, IReadOnlyList<CardBase> scope, string title)
+    private IReadOnlyList<CardBase> ScopeFor(LibraryKind kind) => kind switch
     {
-        browser.ShowKindHeading = false;
-        browser.Initialize(kind, scope, title);
-        browser.SetLastUsedOrder(_viewModel.LastUsedByPath, selectAsDefault: true);
+        LibraryKind.Scenes => _viewModel.SceneCards,
+        LibraryKind.Characters => _viewModel.CharacterCards,
+        LibraryKind.Coordinates => _viewModel.CoordinateCards,
+        _ => [],
+    };
+
+    private LibraryBrowser GetOrCreateBrowser(LibraryKind kind)
+    {
+        return _browsers.GetOrCreate(kind, targetKind =>
+        {
+            var browser = new LibraryBrowser
+            {
+                Visibility = Visibility.Collapsed,
+                ShowKindHeading = false,
+            };
+            browser.Initialize(targetKind, ScopeFor(targetKind), UiText.Get("Usage_Header.Title"));
+            browser.SetLastUsedOrder(_viewModel.LastUsedByPath, selectAsDefault: true);
+            BrowserHost.Children.Add(browser);
+            return browser;
+        });
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -91,9 +104,8 @@ public sealed partial class UsageHistoryPage : Page
 
     private void SyncScopesToBrowsers()
     {
-        ScenesBrowser.UpdateScope(_viewModel.SceneCards, _viewModel.LastUsedByPath);
-        CharactersBrowser.UpdateScope(_viewModel.CharacterCards, _viewModel.LastUsedByPath);
-        CoordinatesBrowser.UpdateScope(_viewModel.CoordinateCards, _viewModel.LastUsedByPath);
+        foreach (var (kind, browser) in _browsers.CreatedEntries)
+            browser.UpdateScope(ScopeFor(kind), _viewModel.LastUsedByPath);
     }
 
     private void UpdateChrome()
@@ -163,21 +175,13 @@ public sealed partial class UsageHistoryPage : Page
 
     private void SyncActiveBrowser()
     {
-        LibraryBrowser? target = null;
-        if (_isNavigatedTo && !_viewModel.IsEmpty && _isGridMode)
-        {
-            target = _selectedKind switch
-            {
-                LibraryKind.Scenes when _viewModel.SceneCards.Count > 0 => ScenesBrowser,
-                LibraryKind.Characters when _viewModel.CharacterCards.Count > 0 => CharactersBrowser,
-                LibraryKind.Coordinates when _viewModel.CoordinateCards.Count > 0 => CoordinatesBrowser,
-                _ => null,
-            };
-        }
+        LibraryKind? targetKind = _isNavigatedTo && !_viewModel.IsEmpty && _isGridMode && ScopeFor(_selectedKind).Count > 0
+            ? _selectedKind
+            : null;
 
-        ScenesBrowser.Visibility = ReferenceEquals(target, ScenesBrowser) ? Visibility.Visible : Visibility.Collapsed;
-        CharactersBrowser.Visibility = ReferenceEquals(target, CharactersBrowser) ? Visibility.Visible : Visibility.Collapsed;
-        CoordinatesBrowser.Visibility = ReferenceEquals(target, CoordinatesBrowser) ? Visibility.Visible : Visibility.Collapsed;
+        var target = targetKind is { } kind ? GetOrCreateBrowser(kind) : null;
+        foreach (var browser in _browsers.CreatedValues)
+            browser.Visibility = ReferenceEquals(browser, target) ? Visibility.Visible : Visibility.Collapsed;
 
         if (!ReferenceEquals(_activeBrowser, target))
         {

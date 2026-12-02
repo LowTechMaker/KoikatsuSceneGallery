@@ -21,15 +21,7 @@ public sealed partial class AuthorDetailPage : Page
         App.Services.GetRequiredService<CoordinateGalleryViewModel>(),
         App.Services.GetRequiredService<IAppLogger>());
 
-    private const double SceneImageRatio = 135.0 / 240.0;
-    private const double CharaImageRatio = 352.0 / 252.0;
     private const double PostImageRatio = 3.0 / 4.0;
-    private const double CardMargin = 4;
-    private const double CardInset = 4 + 1;
-    private const double CellOverheadW = CardMargin * 2;
-    private const double ContentInsetW = (CardMargin + CardInset) * 2;
-    private const double FilenameReserve = 30;
-    private const double DesiredWidth = 240;
     private const double PostDesiredWidth = 160;
     private const double PostItemSpacing = 8;
     private const int OverviewTabIndex = 0;
@@ -43,11 +35,8 @@ public sealed partial class AuthorDetailPage : Page
     private readonly HashSet<SceneCard> _requestedSceneThumbnails = [];
     private readonly HashSet<CharacterCard> _requestedCharacterThumbnails = [];
     private readonly HashSet<CoordinateCard> _requestedCoordinateThumbnails = [];
+    private readonly KeyedLazyPool<int, LibraryBrowser> _browsers = new();
 
-    private GridView ScenesGrid => ScenesBrowser.ItemsGrid;
-    private GridView CharactersGrid => CharactersBrowser.ItemsGrid;
-    private GridView CoordinatesGrid => CoordinatesBrowser.ItemsGrid;
-    private bool _browsersInitialized;
     private bool _isNavigatedTo;
     private bool _syncingTabSelection;
     private int _selectedTabIndex = OverviewTabIndex;
@@ -55,20 +44,30 @@ public sealed partial class AuthorDetailPage : Page
 
     public bool IsLocalDropTarget => ViewModel.IsLocalSource;
 
-    private void InitializeBrowsers()
+    private (LibraryKind Kind, IReadOnlyList<CardBase> Scope)? BrowserTargetForTab(int tabIndex) => tabIndex switch
     {
-        if (_browsersInitialized) return;
-        _browsersInitialized = true;
-        // The tabs above already say 場景 / 角色 / 服裝.
-        ScenesBrowser.ShowKindHeading = false;
-        CharactersBrowser.ShowKindHeading = false;
-        CoordinatesBrowser.ShowKindHeading = false;
-        ScenesBrowser.Initialize(LibraryKind.Scenes, ViewModel.Scenes, ViewModel.Author?.Name);
-        CharactersBrowser.Initialize(LibraryKind.Characters, ViewModel.Characters, ViewModel.Author?.Name);
-        CoordinatesBrowser.Initialize(LibraryKind.Coordinates, ViewModel.Coordinates, ViewModel.Author?.Name);
-        foreach (var (browser, index) in new[] { (ScenesBrowser, ScenesTabIndex), (CharactersBrowser, CharactersTabIndex), (CoordinatesBrowser, CoordinatesTabIndex) })
+        ScenesTabIndex => (LibraryKind.Scenes, ViewModel.Scenes),
+        CharactersTabIndex => (LibraryKind.Characters, ViewModel.Characters),
+        CoordinatesTabIndex => (LibraryKind.Coordinates, ViewModel.Coordinates),
+        _ => null,
+    };
+
+    private LibraryBrowser? GetOrCreateBrowser(int tabIndex)
+    {
+        if (BrowserTargetForTab(tabIndex) is not var (kind, scope))
+            return null;
+
+        return _browsers.GetOrCreate(tabIndex, index =>
         {
-            if (_navigationParameter?.BrowserStates.TryGetValue(index, out var saved) == true) browser.RestoreState(saved);
+            // The tabs above already say 場景 / 角色 / 服裝.
+            var browser = new LibraryBrowser
+            {
+                Visibility = Visibility.Collapsed,
+                ShowKindHeading = false,
+            };
+            browser.Initialize(kind, scope, ViewModel.Author?.Name);
+            if (_navigationParameter?.BrowserStates.TryGetValue(index, out var saved) == true)
+                browser.RestoreState(saved);
             browser.OpeningDetail += () => SetRestoreSelectedTabOnBack(index);
             browser.Loaded += (_, _) =>
             {
@@ -79,7 +78,9 @@ public sealed partial class AuthorDetailPage : Page
                 }
             };
             browser.Unloaded += (_, _) => browser.Deactivate();
-        }
+            BrowserHost.Children.Add(browser);
+            return browser;
+        });
     }
 
     public AuthorDetailPage()
@@ -115,7 +116,6 @@ public sealed partial class AuthorDetailPage : Page
             {
                 UpdateTabPresence();
             }
-            InitializeBrowsers();
             RestoreSelectedTab(e.NavigationMode);
             if (ViewModel.CanLoadPosts
                 && (!restoringSameAuthor
@@ -155,6 +155,11 @@ public sealed partial class AuthorDetailPage : Page
                 return;
 
             ViewModel.RefreshCards();
+            foreach (var (tabIndex, browser) in _browsers.CreatedEntries)
+            {
+                if (BrowserTargetForTab(tabIndex) is var (_, scope))
+                    browser.UpdateScope(scope);
+            }
             UpdateTabPresence();
             RequestOverviewThumbnails();
         });
@@ -166,20 +171,11 @@ public sealed partial class AuthorDetailPage : Page
         _isNavigatedTo = false;
         _activeBrowser?.Deactivate();
         _activeBrowser = null;
-        if (_navigationParameter is not null && _browsersInitialized)
-            foreach (var (browser, index) in new[] { (ScenesBrowser, ScenesTabIndex), (CharactersBrowser, CharactersTabIndex), (CoordinatesBrowser, CoordinatesTabIndex) })
+        if (_navigationParameter is not null)
+            foreach (var (index, browser) in _browsers.CreatedEntries)
                 _navigationParameter.BrowserStates[index] = browser.SaveState();
         ReleaseRequestedThumbnails();
         PageCancellation.Stop(ref _postsCts);
-        ScenesGrid.SizeChanged -= Grid_SizeChanged;
-        CharactersGrid.SizeChanged -= Grid_SizeChanged;
-        CoordinatesGrid.SizeChanged -= Grid_SizeChanged;
-    }
-
-    private void Grid_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (sender is GridView grid)
-            ApplyLayout(grid, grid == ScenesGrid ? SceneImageRatio : CharaImageRatio);
     }
 
     private void OverviewContent_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -326,21 +322,6 @@ public sealed partial class AuthorDetailPage : Page
         foreach (var card in _requestedCoordinateThumbnails)
             coordinateViewModel.ReleaseThumbnail(card);
         _requestedCoordinateThumbnails.Clear();
-    }
-
-    private static void ApplyLayout(GridView grid, double imageRatio)
-    {
-        if (grid.ItemsPanelRoot is not ItemsWrapGrid panel || panel.ActualWidth <= 0)
-            return;
-
-        double available = panel.ActualWidth;
-        int columns = Math.Max(1, (int)Math.Floor(available / (DesiredWidth + CellOverheadW)));
-        double cellW = (available / columns) - 0.5;
-        double imageH = Math.Max(0, cellW - ContentInsetW) * imageRatio;
-        double cellH = imageH + FilenameReserve + (CardMargin + CardInset) * 2;
-
-        panel.ItemWidth = cellW;
-        panel.ItemHeight = cellH;
     }
 
     private static void ApplyPostImageLayout(GridView grid)
@@ -919,18 +900,11 @@ public sealed partial class AuthorDetailPage : Page
     private void SyncActiveContent()
     {
         OverviewPanel.Visibility = _selectedTabIndex == OverviewTabIndex ? Visibility.Visible : Visibility.Collapsed;
-        ScenesBrowser.Visibility = _selectedTabIndex == ScenesTabIndex ? Visibility.Visible : Visibility.Collapsed;
-        CharactersBrowser.Visibility = _selectedTabIndex == CharactersTabIndex ? Visibility.Visible : Visibility.Collapsed;
-        CoordinatesBrowser.Visibility = _selectedTabIndex == CoordinatesTabIndex ? Visibility.Visible : Visibility.Collapsed;
         PostsPanel.Visibility = _selectedTabIndex == PostsTabIndex ? Visibility.Visible : Visibility.Collapsed;
 
-        var nextBrowser = _selectedTabIndex switch
-        {
-            ScenesTabIndex => ScenesBrowser,
-            CharactersTabIndex => CharactersBrowser,
-            CoordinatesTabIndex => CoordinatesBrowser,
-            _ => null,
-        };
+        var nextBrowser = GetOrCreateBrowser(_selectedTabIndex);
+        foreach (var browser in _browsers.CreatedValues)
+            browser.Visibility = ReferenceEquals(browser, nextBrowser) ? Visibility.Visible : Visibility.Collapsed;
 
         if (!ReferenceEquals(_activeBrowser, nextBrowser))
         {

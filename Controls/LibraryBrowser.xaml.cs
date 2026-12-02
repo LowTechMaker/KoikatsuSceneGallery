@@ -323,6 +323,30 @@ public sealed partial class LibraryBrowser : UserControl
         if (lastUsedByPath is not null) SetLastUsedOrder(lastUsedByPath, selectAsDefault: false);
         if (_active) Refresh();
     }
+
+    public void ResetScope(IReadOnlyList<CardBase> scope, string? title = null)
+    {
+        _scope = scope;
+        _scopeTitle = title;
+        _localQuery = "";
+        _groupKey = null;
+        _groupTitle = null;
+        _groupSearch = "";
+        _returnPath = null;
+        _returnIndex = 0;
+        _returnOffset = 0;
+        _detailContext = null;
+        _shuffleOrder.Clear();
+        _keys.Clear();
+        GalleryGrid.SelectedItems.Clear();
+        _inspector?.Show([]);
+        SetSearchText("");
+        if (_active)
+        {
+            Refresh();
+            ScrollFirst();
+        }
+    }
     public BrowserState SaveState() => new(_localQuery, _groupKey, _groupTitle, _groupSearch, _returnPath, _returnIndex, _returnOffset, _localSort, _localAscending, _detailContext);
     public void RestoreState(BrowserState state)
     {

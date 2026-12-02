@@ -84,9 +84,7 @@
                 </SelectorBar>
 
                 <Grid Grid.Row="1">
-                    <controls:LibraryBrowser x:Name="ScenesBrowser" Visibility="Collapsed" />
-                    <controls:LibraryBrowser x:Name="CharactersBrowser" Visibility="Collapsed" />
-                    <controls:LibraryBrowser x:Name="CoordinatesBrowser" Visibility="Collapsed" />
+                    <Grid x:Name="BrowserHost" />
 
                     <StackPanel
                         x:Name="GridUnavailablePanel"

@@ -96,8 +96,8 @@
             <Grid x:Name="SettingsTabs" Grid.Column="1" Grid.Row="1">
 
             <!-- General Tab -->
-            <appControls:SettingsTab x:Uid="Settings_TabGeneral" Glyph="{StaticResource GlyphSettings}">
-                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+            <appControls:SettingsTab x:Uid="Settings_TabGeneral" Glyph="{StaticResource GlyphSettings}" Visibility="Collapsed">
+                <ScrollViewer x:Name="GeneralTabContent" x:Load="{x:Bind TabLoad.General, Mode=OneWay}" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="{StaticResource Space8}">
 
                         <!-- Display Section -->
@@ -284,8 +284,8 @@
             </appControls:SettingsTab>
 
             <!-- Folders Tab -->
-            <appControls:SettingsTab x:Uid="Settings_TabFolders" Glyph="{StaticResource GlyphFolder}">
-                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+            <appControls:SettingsTab x:Uid="Settings_TabFolders" Glyph="{StaticResource GlyphFolder}" Visibility="Collapsed">
+                <ScrollViewer x:Name="FoldersTabContent" x:Load="{x:Bind TabLoad.Folders, Mode=OneWay}" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="{StaticResource Space8}">
 
                         <TextBlock x:Uid="Settings_FoldersIntro" Style="{StaticResource SettingsIntroStyle}" />
@@ -500,8 +500,8 @@
 
             <!-- Launcher Tab: its own installs (launcher.json), apart from the mod folders,
                  and how the launcher page looks for each install (SettingsPage.Launcher.cs). -->
-            <appControls:SettingsTab x:Uid="Settings_TabLauncher" Glyph="&#xE7FC;">
-                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+            <appControls:SettingsTab x:Uid="Settings_TabLauncher" Glyph="&#xE7FC;" Visibility="Collapsed">
+                <ScrollViewer x:Name="LauncherTabContent" x:Load="{x:Bind TabLoad.Launcher, Mode=OneWay}" Loaded="LauncherTabContent_Loaded" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="{StaticResource Space8}">
 
                         <TextBlock
@@ -599,8 +599,8 @@
             </appControls:SettingsTab>
 
             <!-- Filters Tab -->
-            <appControls:SettingsTab x:Uid="Settings_TabFilters" Glyph="{StaticResource GlyphFilter}">
-                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+            <appControls:SettingsTab x:Uid="Settings_TabFilters" Glyph="{StaticResource GlyphFilter}" Visibility="Collapsed">
+                <ScrollViewer x:Name="FiltersTabContent" x:Load="{x:Bind TabLoad.Filters, Mode=OneWay}" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="{StaticResource Space8}">
                         <TextBlock x:Uid="Settings_SizeFiltersHeader" Style="{StaticResource SectionTitleTextBlockStyle}" />
                         <TextBlock x:Uid="Settings_FiltersIntro" Style="{StaticResource SettingsIntroStyle}" />
@@ -863,8 +863,8 @@
             </appControls:SettingsTab>
 
             <!-- Advanced Tab -->
-            <appControls:SettingsTab x:Uid="Settings_TabAdvanced" Glyph="&#xE9F5;">
-                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+            <appControls:SettingsTab x:Uid="Settings_TabAdvanced" Glyph="&#xE9F5;" Visibility="Collapsed">
+                <ScrollViewer x:Name="AdvancedTabContent" x:Load="{x:Bind TabLoad.Advanced, Mode=OneWay}" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="{StaticResource Space8}">
 
                         <!-- Cache Section -->
@@ -973,8 +973,8 @@
             </appControls:SettingsTab>
 
             <!-- Plugins Tab -->
-            <appControls:SettingsTab x:Uid="Settings_TabPlugins" Glyph="&#xEA86;">
-                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+            <appControls:SettingsTab x:Uid="Settings_TabPlugins" Glyph="&#xEA86;" Visibility="Collapsed">
+                <ScrollViewer x:Name="PluginsTabContent" x:Load="{x:Bind TabLoad.Plugins, Mode=OneWay}" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="20">
 
                         <!-- Overview -->
@@ -1117,8 +1117,8 @@
             </appControls:SettingsTab>
 
             <!-- Experimental Tab -->
-            <appControls:SettingsTab x:Uid="Settings_TabOcd" Glyph="&#xE7BE;">
-                <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+            <appControls:SettingsTab x:Uid="Settings_TabOcd" Glyph="&#xE7BE;" Visibility="Collapsed">
+                <ScrollViewer x:Name="ExperimentalTabContent" x:Load="{x:Bind TabLoad.Experimental, Mode=OneWay}" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="{StaticResource Space8}">
 
                         <InfoBar

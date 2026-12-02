@@ -48,7 +48,7 @@ internal static class AppLimits
     /// <summary>Random cards kept ready for the shuffle sort.</summary>
     public const int ShufflePool = 20;
     /// <summary>The gallery's container cache length (how many screens ahead and behind are realised).</summary>
-    public const int DefaultCacheLength = 4;
+    public const int DefaultCacheLength = 2;
 
     // ------------------------------------------------------------ files
 

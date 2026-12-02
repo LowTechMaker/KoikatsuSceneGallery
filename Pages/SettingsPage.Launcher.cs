@@ -61,9 +61,11 @@ public sealed partial class SettingsPage
         if (_launcherAttached) FillLauncherSettings();
     });
 
+    private void LauncherTabContent_Loaded(object sender, RoutedEventArgs e) => FillLauncherSettings();
+
     private void FillLauncherSettings()
     {
-        if (_launcherSettings is null) return;
+        if (_launcherSettings is null || LauncherTabContent is null) return;
         _fillingLauncher = true;
         try
         {
