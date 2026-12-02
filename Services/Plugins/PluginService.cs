@@ -1,4 +1,5 @@
 using System.Reflection;
+using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Services.Plugins;
 using SceneGallery.PluginSdk;
 
@@ -35,9 +36,10 @@ public sealed record LoadedPluginInfo(
 /// Load order: shared Core into the default context; every plugin folder read
 /// through its plugin.json (nothing is loaded to list it); SDK and Core
 /// requirements checked; data directory migrated from the 1.x name once;
-/// then each plugin, in id order, created in its own load context and
-/// initialized under a deadline. Every step is guarded, so one broken plugin
-/// only shows up as Failed.
+/// then the plugins, a few at a time off the UI thread, each created in its
+/// own load context and initialized under a deadline, their capabilities
+/// committed in id order. Every step is guarded, so one broken plugin only
+/// shows up as Failed.
 /// </remarks>
 public sealed class PluginService
 {
@@ -53,7 +55,11 @@ public sealed class PluginService
     private readonly HostUserInteraction _user = new();
     private readonly BrowserProfileService _profiles;
     private Task? _shutdown;
-    private bool _loadStarted;
+    private Task? _loadTask;
+    /// <summary>Stops a running load when the app closes (ShutdownAsync).</summary>
+    private readonly CancellationTokenSource _loadStop = new();
+    /// <summary>Set once shutdown has taken its list of instances; a later one is disposed where it is made.</summary>
+    private bool _instancesClosed;
 
     public event Action? PluginsChanged;
 
@@ -284,61 +290,113 @@ public sealed class PluginService
         Log(ownerId, "registered built-in");
     }
 
-    /// <summary>Loads every installed plugin. Once; later calls do nothing.</summary>
+    /// <summary>
+    /// Loads every installed plugin, off the UI thread. Once: later calls return the same
+    /// task. Plugins load and initialize side by side (a few at a time), so one slow
+    /// plugin no longer holds up the next; what they register is still committed in id
+    /// order (Ordinal), as before, so provider clashes and the order of capabilities and
+    /// of the plugin list do not change (startup performance phase 2).
+    /// </summary>
     /// <param name="language">BCP-47 tag of the UI language, handed to plugins as <see cref="IPluginContext.Language"/>.</param>
-    public async Task LoadAsync(string language)
+    /// <param name="cancellationToken">The app closing: no further plugin is started.</param>
+    public Task LoadAsync(string language, CancellationToken cancellationToken = default)
     {
         lock (_gate)
         {
-            if (_loadStarted) return;
-            _loadStarted = true;
-        }
-
-        if (!Directory.Exists(PluginsDirectory)) return;
-
-        var core = CoreLoader.Load(PluginsDirectory, ex => _logger.LogError("Plugins.Core", ex, PluginsDirectory));
-        if (core.Version is not null)
-            Log("host", $"SceneGallery.PluginCore {core.Version.ToString(2)} loaded");
-
-        IReadOnlyList<PluginCandidate> candidates;
-        try
-        {
-            candidates = PluginCatalog.Discover(PluginsDirectory);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Plugins.Discover", ex, PluginsDirectory);
-            return;
-        }
-
-        foreach (var candidate in candidates.Where(c => c.Manifest is null))
-            AddInfo(new LoadedPluginInfo(candidate.DisplayName, candidate.DisplayName, "?", PluginStatus.Failed, candidate.Problem, candidate.Location));
-
-        var seen = new Dictionary<string, PluginCandidate>(StringComparer.OrdinalIgnoreCase);
-        foreach (var candidate in candidates.Where(c => c.Manifest is not null).OrderBy(c => c.Manifest!.Id, StringComparer.Ordinal))
-        {
-            var manifest = candidate.Manifest!;
-            if (seen.TryGetValue(manifest.Id, out var first))
+            if (_loadTask is not null) return _loadTask;
+            // Closing before the plugins were ever loaded: there is nothing to load for.
+            if (_shutdown is not null) return _loadTask = Task.CompletedTask;
+            var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _loadStop.Token);
+            return _loadTask = Task.Run(async () =>
             {
-                AddInfo(Failed(candidate, $"Another plugin with id '{manifest.Id}' is installed in {first.Location}; remove one of them."));
-                continue;
-            }
-            seen.Add(manifest.Id, candidate);
-
-            var problem = CheckSdk(manifest.RequiredSdk, HostSdkVersion) ?? CoreLoader.Check(manifest.RequiredCore, core);
-            if (problem is not null)
-            {
-                AddInfo(Failed(candidate, problem));
-                continue;
-            }
-
-            AddInfo(await LoadOneAsync(candidate, manifest, language).ConfigureAwait(false));
+                try { await LoadCoreAsync(language, linked.Token).ConfigureAwait(false); }
+                finally { linked.Dispose(); }
+            }, CancellationToken.None);
         }
-
-        PluginsChanged?.Invoke();
     }
 
-    private async Task<LoadedPluginInfo> LoadOneAsync(PluginCandidate candidate, PluginManifestFile manifest, string language)
+    /// <summary>The plugin load, or a finished task before <see cref="LoadAsync"/> was called.</summary>
+    public Task Loading
+    {
+        get { lock (_gate) return _loadTask ?? Task.CompletedTask; }
+    }
+
+    /// <summary>How many plugins load at once: enough to overlap their waits, few enough not to crowd start-up.</summary>
+    internal static int LoadParallelism => Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+
+    /// <summary>One plugin to load, or one already known to fail, in commit order.</summary>
+    private sealed record LoadJob(PluginCandidate Candidate, PluginManifestFile? Manifest, LoadedPluginInfo? KnownFailure);
+
+    /// <summary>A plugin made and initialized, its capabilities not yet committed.</summary>
+    private sealed record PreparedPlugin(LoadedPluginInfo? Failure, PluginInstance? Instance, PluginContext? Context);
+
+    private async Task LoadCoreAsync(string language, CancellationToken ct)
+    {
+        // As before: no Plugins folder, nothing loaded and nothing to announce.
+        if (!Directory.Exists(PluginsDirectory)) return;
+        try
+        {
+
+            var core = CoreLoader.Load(PluginsDirectory, ex => _logger.LogError("Plugins.Core", ex, PluginsDirectory));
+            if (core.Version is not null)
+                Log("host", $"SceneGallery.PluginCore {core.Version.ToString(2)} loaded");
+
+            IReadOnlyList<PluginCandidate> candidates;
+            try
+            {
+                candidates = PluginCatalog.Discover(PluginsDirectory);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError("Plugins.Discover", ex, PluginsDirectory);
+                return;
+            }
+
+            foreach (var candidate in candidates.Where(c => c.Manifest is null))
+                AddInfo(new LoadedPluginInfo(candidate.DisplayName, candidate.DisplayName, "?", PluginStatus.Failed, candidate.Problem, candidate.Location));
+
+            // Duplicates and SDK/Core checks first, in id order, exactly as before; only
+            // what passes is loaded, and every job is committed in this same order.
+            var jobs = new List<LoadJob>();
+            var seen = new Dictionary<string, PluginCandidate>(StringComparer.OrdinalIgnoreCase);
+            foreach (var candidate in candidates.Where(c => c.Manifest is not null).OrderBy(c => c.Manifest!.Id, StringComparer.Ordinal))
+            {
+                var manifest = candidate.Manifest!;
+                if (seen.TryGetValue(manifest.Id, out var first))
+                {
+                    jobs.Add(new LoadJob(candidate, manifest, Failed(candidate, $"Another plugin with id '{manifest.Id}' is installed in {first.Location}; remove one of them.")));
+                    continue;
+                }
+                seen.Add(manifest.Id, candidate);
+
+                var problem = CheckSdk(manifest.RequiredSdk, HostSdkVersion) ?? CoreLoader.Check(manifest.RequiredCore, core);
+                jobs.Add(new LoadJob(candidate, manifest, problem is null ? null : Failed(candidate, problem)));
+            }
+
+            try
+            {
+                await OrderedParallel.RunAsync(
+                    jobs,
+                    LoadParallelism,
+                    (job, token) => job.KnownFailure is { } failure
+                        ? Task.FromResult(new PreparedPlugin(failure, null, null))
+                        : PrepareOneAsync(job.Candidate, job.Manifest!, language, token),
+                    CommitOne,
+                    ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Log("host", "plugin loading stopped: the app is closing");
+            }
+        }
+        finally
+        {
+            PluginsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Creates and initializes one plugin; no capability is committed here.</summary>
+    private async Task<PreparedPlugin> PrepareOneAsync(PluginCandidate candidate, PluginManifestFile manifest, string language, CancellationToken ct)
     {
         IPlugin plugin;
         try
@@ -348,27 +406,43 @@ public sealed class PluginService
             var assembly = loadContext.LoadFromAssemblyPath(assemblyPath);
             var type = assembly.GetType(manifest.EntryType, throwOnError: false);
             if (type is null)
-                return Failed(candidate, $"Entry type {manifest.EntryType} named in plugin.json is not in {manifest.Assembly}.");
+                return new(Failed(candidate, $"Entry type {manifest.EntryType} named in plugin.json is not in {manifest.Assembly}."), null, null);
             if (!typeof(IPlugin).IsAssignableFrom(type) || type.IsAbstract)
             {
                 // A type may *look* like IPlugin but fail the cast when a stray
                 // copy of the contracts DLL got loaded into the plugin's context.
                 var lookalike = type.GetInterfaces().Any(i => i.FullName == typeof(IPlugin).FullName);
-                return Failed(candidate, lookalike
+                return new(Failed(candidate, lookalike
                     ? "Plugin implements IPlugin from a different SceneGallery.PluginSdk.dll — delete the duplicate SceneGallery.PluginSdk.dll from the plugin's folder."
-                    : $"{manifest.EntryType} is not a concrete IPlugin implementation.");
+                    : $"{manifest.EntryType} is not a concrete IPlugin implementation."), null, null);
             }
             plugin = (IPlugin)Activator.CreateInstance(type)!;
         }
         catch (Exception ex)
         {
             CrashLog(manifest.Id, ex);
-            return Failed(candidate, ex is TargetInvocationException { InnerException: { } inner } ? inner.Message : ex.Message);
+            return new(Failed(candidate, ex is TargetInvocationException { InnerException: { } inner } ? inner.Message : ex.Message), null, null);
         }
 
         var stopping = new CancellationTokenSource();
         var instance = new PluginInstance(manifest.Id, plugin, stopping);
-        lock (_gate) _instances.Add(instance);   // disposed at shutdown whatever happens next
+        bool closing;
+        lock (_gate)
+        {
+            // Disposed at shutdown whatever happens next, unless shutdown has already
+            // taken its list: then this one is disposed here, and not initialized.
+            closing = _instancesClosed;
+            if (!closing) _instances.Add(instance);
+        }
+        if (closing || ct.IsCancellationRequested)
+        {
+            if (closing)
+            {
+                PluginLifecycle.ShutdownAsync([instance], PluginLifecycle.ShutdownTimeout, CrashLog)
+                    .Observe(_logger, $"Plugin:{manifest.Id}.LateDispose");
+            }
+            return new(Failed(candidate, "Not loaded: the app was closing."), null, null);
+        }
 
         PluginContext context;
         try
@@ -389,7 +463,7 @@ public sealed class PluginService
         catch (Exception ex)
         {
             CrashLog(manifest.Id, ex);
-            return Failed(candidate, ex.Message);
+            return new(Failed(candidate, ex.Message), null, null);
         }
 
         var error = await PluginLifecycle.InitializeAsync(
@@ -397,19 +471,31 @@ public sealed class PluginService
         if (error is not null)
         {
             Log(manifest.Id, error);
-            return Failed(candidate, error);
+            return new(Failed(candidate, error), null, null);
+        }
+        return new(null, instance, context);
+    }
+
+    /// <summary>Registers one prepared plugin and adds its row to the list; called in id order, never concurrently.</summary>
+    private void CommitOne(LoadJob job, PreparedPlugin prepared)
+    {
+        if (prepared.Failure is { } failure || prepared.Instance is not { } instance || prepared.Context is not { } context)
+        {
+            AddInfo(prepared.Failure ?? Failed(job.Candidate, "Not loaded."));
+            return;
         }
 
+        var manifest = job.Manifest!;
         var refused = Capabilities.Commit(manifest.Id, builtIn: false, context.Seal());
         foreach (var problem in refused)
             Log(manifest.Id, problem);
 
         lock (_gate) _loaded[manifest.Id] = new PluginEntry(instance, context);
         Log(manifest.Id, $"loaded v{manifest.Version}");
-        return new LoadedPluginInfo(
+        AddInfo(new LoadedPluginInfo(
             manifest.Id, manifest.Name, manifest.Version, PluginStatus.Loaded,
             refused.Count > 0 ? string.Join(Environment.NewLine, refused) : null,
-            candidate.AssemblyPath!, manifest.Description, manifest.UpdateUrl);
+            job.Candidate.AssemblyPath!, manifest.Description, manifest.UpdateUrl));
     }
 
     /// <summary>
@@ -501,17 +587,50 @@ public sealed class PluginService
 
     /// <summary>
     /// Stops and disposes every plugin the host created, in parallel, within
-    /// <see cref="PluginLifecycle.ShutdownTimeout"/>. Safe to call more than
-    /// once; later calls return the same task.
+    /// <see cref="PluginLifecycle.ShutdownTimeout"/>. A load still running is told to
+    /// stop and waited for (bounded: initialization has its own deadline), so a plugin
+    /// it was still bringing up is disposed too, never left behind. Safe to call more
+    /// than once; later calls return the same task.
     /// </summary>
     public Task ShutdownAsync()
     {
         lock (_gate)
-            return _shutdown ??= ShutdownCoreAsync([.. _instances]);
+            // Started outside the lock: cancelling the load runs its callbacks inline.
+            return _shutdown ??= Task.Run(ShutdownCoreAsync);
     }
 
-    private async Task ShutdownCoreAsync(IReadOnlyList<PluginInstance> instances)
+    /// <summary>How long shutdown waits for a running load: one initialization deadline, and a little.</summary>
+    private static readonly TimeSpan LoadStopWait = PluginLifecycle.InitializeTimeout + TimeSpan.FromSeconds(2);
+
+    private async Task ShutdownCoreAsync()
     {
+        Task? load;
+        lock (_gate) load = _loadTask;
+        try { _loadStop.Cancel(); }
+        catch (AggregateException ex) { _logger.LogError("Plugins.StopLoad", ex); }
+
+        if (load is not null)
+        {
+            try
+            {
+                await load.WaitAsync(LoadStopWait).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                Log("host", $"plugin loading did not stop within {LoadStopWait.TotalSeconds:0} seconds; a plugin it still brings up is disposed when it does");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError("Plugins.Load", ex);
+            }
+        }
+
+        IReadOnlyList<PluginInstance> instances;
+        lock (_gate)
+        {
+            _instancesClosed = true;
+            instances = [.. _instances];
+        }
         if (instances.Count == 0) return;
         var unfinished = await PluginLifecycle.ShutdownAsync(
             instances, PluginLifecycle.ShutdownTimeout, CrashLog).ConfigureAwait(false);

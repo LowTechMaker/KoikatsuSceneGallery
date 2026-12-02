@@ -15,7 +15,7 @@ namespace KoikatsuSceneGallery.Pages;
 public sealed partial class AuthorDetailPage : Page
 {
     public AuthorDetailViewModel ViewModel { get; } = new(
-        App.Services.GetService<AuthorPostService>(),
+        () => App.Services.GetService<AuthorPostService>(),
         App.Services.GetRequiredService<GalleryViewModel>(),
         App.Services.GetRequiredService<CharacterGalleryViewModel>(),
         App.Services.GetRequiredService<CoordinateGalleryViewModel>(),

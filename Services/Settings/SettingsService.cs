@@ -58,6 +58,41 @@ public class SettingsService
     }
 
     /// <summary>
+    /// The config, read once, synchronously, before the UI loads its resources: the app's
+    /// constructor takes the language from it, and start-up takes the whole of it back with
+    /// <see cref="TakeStartupConfig"/> instead of reading the file a second time (startup
+    /// performance phase 2). Missing, unreadable or corrupt falls back to defaults, as
+    /// <see cref="LoadConfigAsync"/> does; the language stays "" then.
+    /// </summary>
+    public ConfigData LoadStartupConfigSync()
+    {
+        ConfigData config;
+        _gate.Wait();
+        try
+        {
+            config = StartupConfigFile.Read(_configPath, () => new ConfigData(), (data, language) => data.Language = language);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        _startupConfig.Set(config);
+        return config;
+    }
+
+    /// <summary>
+    /// The config <see cref="LoadStartupConfigSync"/> read, once; null after that (or when it
+    /// never ran), so every later read goes to <see cref="LoadConfigAsync"/> and sees the
+    /// latest file. Only for start-up, before anything could have saved.
+    /// </summary>
+    public ConfigData? TakeStartupConfig() => _startupConfig.Take();
+
+    /// <summary>The language a config holds, trimmed; "" when none.</summary>
+    public static string LanguageOf(ConfigData config) => config.Language?.Trim() ?? "";
+
+    private readonly TakeOnce<ConfigData> _startupConfig = new();
+
+    /// <summary>
     /// Synchronously reads the saved <c>Language</c> preference before the UI
     /// loads resources, returning an empty string if the config is missing,
     /// corrupt, or omits the field.

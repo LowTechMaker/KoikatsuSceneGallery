@@ -14,6 +14,7 @@ using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Pages;
 using KoikatsuSceneGallery.Services;
+using KoikatsuSceneGallery.Services.Plugins;
 using KoikatsuSceneGallery.ViewModels;
 using SceneGallery.PluginSdk;
 
@@ -45,11 +46,11 @@ public sealed partial class MainWindow : Window
         InitializePalette();
         InitializeWindowDrop();
 
-        if (App.Services.GetService<ImportViewModel>() is { } importViewModel)
-        {
-            importViewModel.PropertyChanged += ImportViewModel_PropertyChanged;
-            UpdateImportNavBadge();
-        }
+        // Online import exists only once the plugins have loaded, which may be after
+        // the window opens (startup performance phase 2): hooked up when it does.
+        HookImportViewModel();
+        var pluginServices = App.Services.GetRequiredService<PluginServicesReadiness>();
+        pluginServices.Ready += OnPluginServicesReady;
 
         InitializeActivity();
 
@@ -99,11 +100,38 @@ public sealed partial class MainWindow : Window
         settings.RatingFilterChanged += () => DispatcherQueue.TryEnqueue(ApplyRatingFilter);
         Closed += (_, _) =>
         {
+            pluginServices.Ready -= OnPluginServicesReady;
             CleanupLauncherChrome();
             CleanupActivity();
         };
 
         NavFrame.Navigate(typeof(LauncherPage));
+    }
+
+    private bool _importHooked;
+
+    private void HookImportViewModel()
+    {
+        if (_importHooked || App.Services.GetService<ImportViewModel>() is not { } importViewModel) return;
+        _importHooked = true;
+        importViewModel.PropertyChanged += ImportViewModel_PropertyChanged;
+        UpdateImportNavBadge();
+    }
+
+    /// <summary>
+    /// The plugins have loaded and the services built on them are registered (or are
+    /// known not to exist): the import entry and its badge follow, and a "needs a
+    /// plugin" page shown for import in the meantime gives way to the real page.
+    /// </summary>
+    private void OnPluginServicesReady()
+    {
+        HookImportViewModel();
+        ApplyNavVisibility();
+        if (NavFrame.Content is FeatureUnavailablePage { Feature: "import" }
+            && App.Services.GetService<ImportViewModel>() is not null)
+        {
+            NavigateToSection("import");
+        }
     }
 
     private void ImportViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)

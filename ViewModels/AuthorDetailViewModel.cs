@@ -40,14 +40,18 @@ public partial class AuthorDetailViewModel : ObservableObject
     private const double PreviewHeight = 132;
     private const double PreviewSpacing = 8;
     private double _overviewPreviewWidth = 800;
-    private readonly AuthorPostService? _authorPostService;
+    /// <summary>
+    /// Looked up when needed, not kept: it is registered once the plugins have loaded,
+    /// which can be after this page was built (startup performance phase 2).
+    /// </summary>
+    private readonly Func<AuthorPostService?> _authorPostService;
     private readonly GalleryViewModel _galleryViewModel;
     private readonly CharacterGalleryViewModel _characterGalleryViewModel;
     private readonly CoordinateGalleryViewModel _coordinateGalleryViewModel;
     private readonly IAppLogger _logger;
 
     public AuthorDetailViewModel(
-        AuthorPostService? authorPostService,
+        Func<AuthorPostService?> authorPostService,
         GalleryViewModel galleryViewModel,
         CharacterGalleryViewModel characterGalleryViewModel,
         CoordinateGalleryViewModel coordinateGalleryViewModel,
@@ -141,7 +145,7 @@ public partial class AuthorDetailViewModel : ObservableObject
     public partial bool IsLoadingPosts { get; set; }
 
     public bool CanLoadPosts => Author is { } author
-                                && _authorPostService?.CanScanPosts(author.Key) == true;
+                                && _authorPostService()?.CanScanPosts(author.Key) == true;
 
     public void Load(AuthorSummary summary)
     {

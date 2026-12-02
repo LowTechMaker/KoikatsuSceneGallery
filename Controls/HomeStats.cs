@@ -24,7 +24,9 @@ internal sealed class HomeStats : UserControl
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
     private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
     private readonly UserCardRatingStore _ratings = App.Services.GetRequiredService<UserCardRatingStore>();
-    private readonly ImportViewModel? _import = App.Services.GetService<ImportViewModel>();
+    /// <summary>Null until the plugins have loaded (and for good without an import plugin).</summary>
+    private ImportViewModel? _import;
+    private readonly Services.Plugins.PluginServicesReadiness _pluginServices = App.Services.GetRequiredService<Services.Plugins.PluginServicesReadiness>();
     private readonly TextBlock _scenes = new() { Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] };
     private readonly Button _new;
     private readonly Button _unrated;
@@ -74,7 +76,11 @@ internal sealed class HomeStats : UserControl
             BorderThickness = new Thickness(1),
             Child = layout,
         };
-        if (_import is not null) _import.PropertyChanged += Import_Changed;
+        // Online import is registered once the plugins have loaded, maybe after this
+        // was built (startup performance phase 2): picked up now or when it is.
+        HookImport();
+        Loaded += (_, _) => { _pluginServices.Ready += HookImport; HookImport(); };
+        Unloaded += (_, _) => _pluginServices.Ready -= HookImport;
         _ratings.RatingChanged += _ => DispatcherQueue.TryEnqueue(Refresh);
         ShowImport();
         // Simple mode: the unrated and import lines lead to pages it hides, so
@@ -129,6 +135,14 @@ internal sealed class HomeStats : UserControl
     {
         var since = DateTime.Now.AddDays(-UiMetrics.HomeNewDays);
         return [.. _gallery.Cards.Where(card => card.DateCreated >= since).OrderByDescending(card => card.DateCreated)];
+    }
+
+    private void HookImport()
+    {
+        if (_import is not null || App.Services.GetService<ImportViewModel>() is not { } import) return;
+        _import = import;
+        _import.PropertyChanged += Import_Changed;
+        ShowImport();
     }
 
     private void Import_Changed(object? sender, PropertyChangedEventArgs e)
