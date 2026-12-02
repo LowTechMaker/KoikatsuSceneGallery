@@ -44,6 +44,7 @@
      </StackPanel>
      <DropDownButton.Flyout>
       <MenuFlyout Placement="BottomEdgeAlignedRight">
+       <RadioMenuFlyoutItem x:Name="SortByLastUsed" x:Uid="Gallery_SortLastUsed" Tag="LastUsed" GroupName="sort" Click="SortField_Click" Visibility="Collapsed"/>
        <RadioMenuFlyoutItem x:Name="SortByName" x:Uid="Gallery_SortName" Tag="Name" GroupName="sort" Click="SortField_Click"/>
        <RadioMenuFlyoutItem x:Name="SortByDateModified" x:Uid="Gallery_SortDateModified" Tag="DateModified" GroupName="sort" Click="SortField_Click"/>
        <RadioMenuFlyoutItem x:Name="SortByDateAdded" x:Uid="Gallery_SortDateAdded" Tag="DateAdded" GroupName="sort" Click="SortField_Click"/>

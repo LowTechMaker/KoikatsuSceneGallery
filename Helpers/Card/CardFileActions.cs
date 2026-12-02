@@ -33,8 +33,7 @@ internal static class CardFileActions
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetStorageItems(files);
         Clipboard.SetContent(package);
-        // Copying cards out is exactly what record mode is for.
-        // The card state's "used" is recorded always, record mode or not.
+        // Copying cards out records usage and updates the card's used state.
         App.Services.GetService<UsageRecordService>()?.Record(paths, operation);
         App.Services.GetService<CardStateService>()?.MarkUsed(paths);
         AppToast.Show(UiText.Format("CardMenu_FilesCopied", files.Count), InfoBarSeverity.Success, key: "clipboard");

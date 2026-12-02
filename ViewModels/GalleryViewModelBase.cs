@@ -15,7 +15,8 @@ public enum SortOption
     DateModified,
     DateAdded,
     FileSize,
-    Shuffle
+    Shuffle,
+    LastUsed
 }
 
 public static class ShuffleConstants

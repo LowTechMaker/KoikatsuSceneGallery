@@ -1581,6 +1581,9 @@
   <data name="Gallery_SortFileSize.Text" xml:space="preserve">
     <value>File Size</value>
   </data>
+  <data name="Gallery_SortLastUsed.Text" xml:space="preserve">
+    <value>Last used</value>
+  </data>
   <data name="Gallery_SortName.Text" xml:space="preserve">
     <value>Name</value>
   </data>
@@ -1596,7 +1599,7 @@
   <data name="Nav_Usage.AutomationProperties.Name" xml:space="preserve">
     <value>Usage log</value>
   </data>
-  <data name="Nav_Usage_Label.Text" xml:space="preserve">
+  <data name="Nav_Usage.Content" xml:space="preserve">
     <value>Usage log</value>
   </data>
   <data name="Origin_SelectorBar.AutomationProperties.Name" xml:space="preserve">
@@ -1619,12 +1622,6 @@
   </data>
   <data name="Platform_patreon" xml:space="preserve">
     <value>Patreon</value>
-  </data>
-  <data name="Record_NavToggle.AutomationProperties.Name" xml:space="preserve">
-    <value>Record mode</value>
-  </data>
-  <data name="Record_NavToggle.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Record the origin page of every card you drag or copy out</value>
   </data>
   <data name="SC_DiscoverySpread.Description" xml:space="preserve">
     <value>Nudge cards that look alike apart in the random grid. Reorders only — no card is ever hidden</value>
@@ -1723,7 +1720,7 @@
     <value>Clear</value>
   </data>
   <data name="Usage_ClearConfirmBody" xml:space="preserve">
-    <value>Every recorded entry is deleted. This cannot be undone</value>
+    <value>Clears the usage log and Recently used list. Card use counts and other stats are kept. This cannot be undone.</value>
   </data>
   <data name="Usage_ClearConfirmNo" xml:space="preserve">
     <value>Cancel</value>
@@ -1738,16 +1735,37 @@
     <value>{0} entries</value>
   </data>
   <data name="Usage_EmptyDescription.Text" xml:space="preserve">
-    <value>Flip the switch beside “Usage log” in the sidebar, then drag or copy a card out. Its original page is logged here</value>
+    <value>Drag or copy a card out, and it will show up here automatically — along with its original page link if it has one</value>
   </data>
   <data name="Usage_EmptyTitle.Text" xml:space="preserve">
     <value>Nothing recorded yet</value>
   </data>
   <data name="Usage_Export.Content" xml:space="preserve">
-    <value>Copy all</value>
+    <value>Copy links</value>
+  </data>
+  <data name="Usage_GridUnavailableDescription.Text" xml:space="preserve">
+    <value>Some past entries no longer exist on disk or aren't in a loaded folder. Switch to Timeline to see the full log.</value>
+  </data>
+  <data name="Usage_GridUnavailableTitle.Text" xml:space="preserve">
+    <value>None of these cards are in the library right now</value>
+  </data>
+  <data name="Usage_KindTabFormat" xml:space="preserve">
+    <value>{0} ({1})</value>
   </data>
   <data name="Usage_NoOrigin" xml:space="preserve">
     <value>No original page</value>
+  </data>
+  <data name="Usage_OnlyWithOrigin.Content" xml:space="preserve">
+    <value>Only with original link</value>
+  </data>
+  <data name="Usage_SubtitleSummary" xml:space="preserve">
+    <value>{0} cards · {1} events</value>
+  </data>
+  <data name="Usage_ViewGrid.Text" xml:space="preserve">
+    <value>Cards</value>
+  </data>
+  <data name="Usage_ViewTimeline.Text" xml:space="preserve">
+    <value>Timeline</value>
   </data>
   <data name="Usage_Header.Title" xml:space="preserve">
     <value>Usage log</value>
@@ -2101,12 +2119,6 @@
   <data name="Nav_Explore.Content" xml:space="preserve">
     <value>Explore</value>
   </data>
-  <data name="Record_NavToggleOn" xml:space="preserve">
-    <value>Record mode is on: every card dragged or copied out is logged under Usage history.</value>
-  </data>
-  <data name="Record_NavToggleOff" xml:space="preserve">
-    <value>Record mode is off. Turn it on to log every card dragged or copied out.</value>
-  </data>
   <data name="FeatureUnavailable_PluginHint.Text" xml:space="preserve">
     <value>Plugins are DLL files placed in the Plugins folder. The plugins page lists what is installed and shows how to add more.</value>
   </data>
@@ -2166,12 +2178,6 @@
   </data>
   <data name="Palette_Settings" xml:space="preserve">
     <value>Settings</value>
-  </data>
-  <data name="Palette_RecordOn" xml:space="preserve">
-    <value>Turn record mode on</value>
-  </data>
-  <data name="Palette_RecordOff" xml:space="preserve">
-    <value>Turn record mode off</value>
   </data>
   <data name="Palette_SwitchPlatform" xml:space="preserve">
     <value>Switch platform: {0}</value>
@@ -2490,11 +2496,9 @@
   <data name="Loupe_Fit" xml:space="preserve"><value>Fit</value></data>
   <data name="Loupe_Hint" xml:space="preserve"><value>← → next card · wheel zooms · drag pans · double-click close-up · Esc back</value></data>
   <data name="Loupe_BackLabel" xml:space="preserve"><value>Back</value></data>
-  <data name="Record_TitleBarLabel.Text" xml:space="preserve"><value>Recording</value></data>
   <data name="Browser_More" xml:space="preserve"><value>More</value></data>
   <data name="Authors_LocalSources" xml:space="preserve"><value>Local sources</value></data>
   <data name="Authors_LocalSourcesLabel.Text" xml:space="preserve"><value>Local sources</value></data>
-  <data name="Record_MenuToggle" xml:space="preserve"><value>Record mode</value></data>
   <data name="Home_TileSelected" xml:space="preserve"><value>Selected</value></data>
   <data name="TitleBar_RatingFilter" xml:space="preserve"><value>Rating filter</value></data>
   <data name="SC_RatingFilterEnabled.Header" xml:space="preserve"><value>Use the rating filter</value></data>

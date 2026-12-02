@@ -158,7 +158,8 @@ internal static class DetailNavigationHelper
     {
         if (card is null) return;
         // The detail pages' drag-out: the card is on its way to the game, the
-        // same as a drag from the gallery, so it counts as used.
+        // same as a drag from the gallery, so it is recorded and counts as used.
+        App.Services.GetService<UsageRecordService>()?.Record([card.FilePath], "Detail.Drag");
         App.Services.GetService<CardStateService>()?.MarkUsed([card.FilePath]);
         var deferral = e.GetDeferral();
         try

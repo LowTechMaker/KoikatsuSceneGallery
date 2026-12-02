@@ -196,11 +196,12 @@ public class SettingsService
         public DiscoveryHandPreset DiscoveryHandPreset { get; set; } = DiscoveryHandPreset.PokerSuit;
 
         /// <summary>
-        /// Records the origin page of every card dragged or copied out of the
-        /// app. Off by default: it is a deliberate act of note-keeping, not a
-        /// default behaviour.
+        /// Timestamp of the last time the user cleared usage history and the
+        /// "Recently played" list. Entries in <c>CardStateStore</c> at or
+        /// before this time are omitted from both lists without erasing play
+        /// counts used for recommendations.
         /// </summary>
-        public bool RecordModeEnabled { get; set; }
+        public DateTimeOffset? UsageHistoryClearedAt { get; set; }
 
         /// <summary>
         /// Animates a group's cards back onto their stacked tile when it

@@ -305,24 +305,6 @@
                         </Flyout>
                     </Button.Flyout>
                 </Button>
-                <!--  Record mode is on: says so where it is always in sight (it used
-                      to be a badge on the usage entry, which left the pane), and
-                      opens the log.  -->
-                <Button
-                    x:Name="RecordingButton"
-                    AutomationProperties.AutomationId="RecordingButton"
-                    VerticalAlignment="Center"
-                    Click="RecordingButton_Click"
-                    Style="{StaticResource SubtleButtonStyle}"
-                    Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Ellipse Width="8" Height="8" Fill="{ThemeResource SystemFillColorCriticalBrush}" VerticalAlignment="Center" />
-                        <TextBlock
-                            x:Uid="Record_TitleBarLabel"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
                 <Button
                     x:Name="PaletteButton"
                     x:Uid="Palette_OpenButton"
@@ -417,8 +399,6 @@
                                     Tag="rating" AutomationProperties.AutomationId="RatingNavItem">
                     <NavigationViewItem.Icon><FontIcon Glyph="{StaticResource GlyphRating}" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <!--  The row navigates to the log; the switch on the right turns
-                      recording on and off without leaving the page you are on.  -->
                 <NavigationViewItem
                     x:Name="UsageNavItem"
                     x:Uid="Nav_Usage"
@@ -428,26 +408,6 @@
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="{StaticResource GlyphUsage}" />
                     </NavigationViewItem.Icon>
-                    <Grid ColumnSpacing="{StaticResource Space8}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            x:Uid="Nav_Usage_Label"
-                            VerticalAlignment="Center"
-                            TextTrimming="CharacterEllipsis" />
-                        <ToggleSwitch
-                            x:Name="RecordModeNavToggle"
-                            x:Uid="Record_NavToggle"
-                            Grid.Column="1"
-                            MinWidth="0"
-                            AutomationProperties.AutomationId="RecordModeNavToggle"
-                            OffContent=""
-                            OnContent=""
-                            PointerPressed="RecordModeNavToggle_PointerPressed"
-                            Toggled="RecordModeNavToggle_Toggled" />
-                    </Grid>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>

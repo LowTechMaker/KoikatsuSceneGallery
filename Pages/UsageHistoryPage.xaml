@@ -6,6 +6,7 @@
     xmlns:controls="using:KoikatsuSceneGallery.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:viewmodels="using:KoikatsuSceneGallery.ViewModels"
     mc:Ignorable="d">
 
@@ -18,11 +19,32 @@
         <controls:PageHeader x:Name="Header" x:Uid="Usage_Header">
             <controls:PageHeader.Actions>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                    <toolkit:Segmented
+                        x:Name="ViewModeSwitcher"
+                        AutomationProperties.AutomationId="UsageViewModeSwitcher"
+                        SelectedIndex="0"
+                        SelectionChanged="ViewMode_Changed"
+                        SelectionMode="Single">
+                        <toolkit:SegmentedItem Tag="grid">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphThumbnail}" />
+                                <TextBlock x:Uid="Usage_ViewGrid" />
+                            </StackPanel>
+                        </toolkit:SegmentedItem>
+                        <toolkit:SegmentedItem Tag="timeline">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphUsage}" />
+                                <TextBlock x:Uid="Usage_ViewTimeline" />
+                            </StackPanel>
+                        </toolkit:SegmentedItem>
+                    </toolkit:Segmented>
                     <Button
+                        x:Name="ExportButton"
                         x:Uid="Usage_Export"
                         AutomationProperties.AutomationId="UsageExportButton"
                         Click="Export_Click" />
                     <Button
+                        x:Name="ClearButton"
                         x:Uid="Usage_Clear"
                         AutomationProperties.AutomationId="UsageClearButton"
                         Click="Clear_Click" />
@@ -30,73 +52,148 @@
             </controls:PageHeader.Actions>
         </controls:PageHeader>
 
-        <ListView
-            x:Name="HistoryList"
-            Grid.Row="1"
-            AutomationProperties.AutomationId="UsageHistoryList"
-            IsItemClickEnabled="True"
-            ItemClick="Row_Click"
-            SelectionMode="None">
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="viewmodels:UsageHistoryRow">
-                    <Grid
-                        Padding="0,8"
-                        ColumnSpacing="{StaticResource Space12}"
-                        ToolTipService.ToolTip="{x:Bind Record.FilePath}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Border
-                            Width="64"
-                            Height="40"
-                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}">
-                            <Image Source="{x:Bind controls:LibraryBrowser.Thumbnail(ThumbnailUri)}"
-                                   Stretch="UniformToFill" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock
-                                MaxLines="1"
-                                Text="{x:Bind FileName}"
-                                TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                MaxLines="1"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="{x:Bind OriginText}"
-                                TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                        <TextBlock
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="{x:Bind WhenText}" />
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+        <Grid Grid.Row="1">
+            <Grid x:Name="GridViewContainer" RowSpacing="{StaticResource Space8}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-        <StackPanel
-            x:Name="EmptyPanel"
-            Grid.Row="1"
-            MaxWidth="{StaticResource EmptyStateMaxWidth}"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Spacing="{StaticResource Space12}"
-            Visibility="Collapsed">
-            <TextBlock
-                x:Uid="Usage_EmptyTitle"
-                Style="{StaticResource SubtitleTextBlockStyle}"
-                TextAlignment="Center"
-                TextWrapping="Wrap" />
-            <TextBlock
-                x:Uid="Usage_EmptyDescription"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextAlignment="Center"
-                TextWrapping="Wrap" />
-        </StackPanel>
+                <SelectorBar
+                    x:Name="KindSelectorBar"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.AutomationId="UsageKindSelectorBar"
+                    SelectionChanged="KindSelectorBar_SelectionChanged"
+                    Visibility="Collapsed">
+                    <SelectorBarItem
+                        x:Name="ScenesKindItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight"
+                        IsSelected="True"
+                        Tag="Scenes" />
+                    <SelectorBarItem
+                        x:Name="CharactersKindItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight"
+                        Tag="Characters" />
+                    <SelectorBarItem
+                        x:Name="CoordinatesKindItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight"
+                        Tag="Coordinates" />
+                </SelectorBar>
+
+                <Grid Grid.Row="1">
+                    <controls:LibraryBrowser x:Name="ScenesBrowser" Visibility="Collapsed" />
+                    <controls:LibraryBrowser x:Name="CharactersBrowser" Visibility="Collapsed" />
+                    <controls:LibraryBrowser x:Name="CoordinatesBrowser" Visibility="Collapsed" />
+
+                    <StackPanel
+                        x:Name="GridUnavailablePanel"
+                        MaxWidth="{StaticResource EmptyStateMaxWidth}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="{StaticResource Space12}"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Uid="Usage_GridUnavailableTitle"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Uid="Usage_GridUnavailableDescription"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <Grid
+                x:Name="TimelineViewContainer"
+                RowSpacing="{StaticResource Space8}"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <CheckBox
+                    x:Name="OnlyWithOriginCheck"
+                    x:Uid="Usage_OnlyWithOrigin"
+                    AutomationProperties.AutomationId="UsageOnlyWithOriginCheck"
+                    Checked="OnlyWithOrigin_Changed"
+                    Unchecked="OnlyWithOrigin_Changed" />
+
+                <ListView
+                    x:Name="HistoryList"
+                    Grid.Row="1"
+                    AutomationProperties.AutomationId="UsageHistoryList"
+                    IsItemClickEnabled="True"
+                    ItemClick="Row_Click"
+                    SelectionMode="None">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="viewmodels:UsageHistoryRow">
+                            <Grid
+                                Padding="0,8"
+                                ColumnSpacing="{StaticResource Space12}"
+                                ToolTipService.ToolTip="{x:Bind Record.FilePath}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border
+                                    Width="64"
+                                    Height="40"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    CornerRadius="{StaticResource ControlCornerRadius}">
+                                    <Image
+                                        Source="{x:Bind controls:LibraryBrowser.Thumbnail(ThumbnailUri)}"
+                                        Stretch="UniformToFill" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock
+                                        MaxLines="1"
+                                        Text="{x:Bind FileName}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        MaxLines="1"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{x:Bind OriginText}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind WhenText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+
+            <StackPanel
+                x:Name="EmptyPanel"
+                MaxWidth="{StaticResource EmptyStateMaxWidth}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="{StaticResource Space12}"
+                Visibility="Collapsed">
+                <TextBlock
+                    x:Uid="Usage_EmptyTitle"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    x:Uid="Usage_EmptyDescription"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Page>

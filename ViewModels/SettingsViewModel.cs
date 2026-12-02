@@ -107,11 +107,10 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Also surfaced in the title bar, so it can be flipped mid-session without
-    /// a trip to settings.
+    /// Timestamp when the user last cleared usage history and Recently Played,
+    /// kept so clearing does not erase recommendation play stats in CardStateStore.
     /// </summary>
-    [ObservableProperty]
-    public partial bool RecordModeEnabled { get; set; }
+    public DateTimeOffset? UsageHistoryClearedAt { get; private set; }
 
     [ObservableProperty]
     public partial bool GroupCollapseAnimationEnabled { get; set; } = true;
@@ -499,17 +498,14 @@ public partial class SettingsViewModel : ObservableObject
         DiscoveryHandPresetChanged?.Invoke();
     }
 
-    // The title bar and the settings page both bind this, so each needs to see
-    // the other's change.
-    public event Action<bool>? RecordModeEnabledChanged;
-
-    partial void OnRecordModeEnabledChanged(bool value)
+    public void SetUsageHistoryClearedAt(DateTimeOffset? value)
     {
-        if (_isLoading)
+        if (UsageHistoryClearedAt == value)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
-        RecordModeEnabledChanged?.Invoke(value);
+        UsageHistoryClearedAt = value;
+        if (!_isLoading)
+            SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
     }
 
     // No event: each browser reads this at the moment a group closes, so a
@@ -749,7 +745,7 @@ public partial class SettingsViewModel : ObservableObject
             DiscoverySpreadEnabled = config.DiscoverySpreadEnabled;
             PokerHandEnabled = config.PokerHandEnabled;
             DiscoveryHandPreset = config.DiscoveryHandPreset;
-            RecordModeEnabled = config.RecordModeEnabled;
+            UsageHistoryClearedAt = config.UsageHistoryClearedAt;
             GroupCollapseAnimationEnabled = config.GroupCollapseAnimationEnabled;
             InspectorVisible = config.InspectorVisible;
             SquareCorners = config.SquareCorners;
@@ -1071,7 +1067,7 @@ public partial class SettingsViewModel : ObservableObject
                 DiscoverySpreadEnabled = DiscoverySpreadEnabled,
                 PokerHandEnabled = PokerHandEnabled,
                 DiscoveryHandPreset = DiscoveryHandPreset,
-                RecordModeEnabled = RecordModeEnabled,
+                UsageHistoryClearedAt = UsageHistoryClearedAt,
                 GroupCollapseAnimationEnabled = GroupCollapseAnimationEnabled,
                 InspectorVisible = InspectorVisible,
                 SquareCorners = SquareCorners,

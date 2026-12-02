@@ -42,6 +42,7 @@ public sealed partial class LibraryBrowser : UserControl
     private string _localQuery = "";
     private SortOption _localSort = SortOption.DateModified;
     private bool _localAscending;
+    private IReadOnlyDictionary<string, DateTimeOffset>? _lastUsedByPath;
     private readonly Dictionary<CardBase, int> _shuffleOrder = [];
     public GridView ItemsGrid => GalleryGrid;
     public event Action? OpeningDetail;
@@ -275,6 +276,13 @@ public sealed partial class LibraryBrowser : UserControl
         var keywords = _localQuery.Split(',').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
         var cards = _scope!.Where(c => VM.MatchesBrowseCard(c, keywords));
         foreach (var card in _scope!) if (!_shuffleOrder.ContainsKey(card)) _shuffleOrder[card] = Random.Shared.Next();
+        if (_localSort == SortOption.LastUsed)
+        {
+            return (_localAscending
+                ? cards.OrderBy(c => _lastUsedByPath?.GetValueOrDefault(c.FilePath) ?? DateTimeOffset.MinValue)
+                : cards.OrderByDescending(c => _lastUsedByPath?.GetValueOrDefault(c.FilePath) ?? DateTimeOffset.MinValue))
+                .ToArray();
+        }
         IEnumerable<CardBase> ordered = _localSort switch
         {
             SortOption.DateModified => cards.OrderBy(c => c.DateModified),
@@ -284,6 +292,27 @@ public sealed partial class LibraryBrowser : UserControl
             _ => cards.OrderBy(c => c.FileName, StringComparer.CurrentCultureIgnoreCase)
         };
         return (_localAscending || _localSort == SortOption.Shuffle ? ordered : ordered.Reverse()).ToArray();
+    }
+
+    public void SetLastUsedOrder(IReadOnlyDictionary<string, DateTimeOffset> lastUsedByPath, bool selectAsDefault = true)
+    {
+        _lastUsedByPath = lastUsedByPath;
+        SortByLastUsed.Visibility = Visibility.Visible;
+        if (selectAsDefault)
+        {
+            _localSort = SortOption.LastUsed;
+            _localAscending = false;
+            _syncing = true;
+            SelectSortItem(_localSort);
+            _syncing = false;
+        }
+    }
+
+    public void UpdateScope(IReadOnlyList<CardBase> scope, IReadOnlyDictionary<string, DateTimeOffset>? lastUsedByPath = null)
+    {
+        _scope = scope;
+        if (lastUsedByPath is not null) SetLastUsedOrder(lastUsedByPath, selectAsDefault: false);
+        if (_active) Refresh();
     }
     public BrowserState SaveState() => new(_localQuery, _groupKey, _groupTitle, _groupSearch, _returnPath, _returnIndex, _returnOffset, _localSort, _localAscending, _detailContext);
     public void RestoreState(BrowserState state)
@@ -449,7 +478,7 @@ public sealed partial class LibraryBrowser : UserControl
     }
 
     private RadioMenuFlyoutItem[] SortFieldItems =>
-        [SortByName, SortByDateModified, SortByDateAdded, SortByFileSize, SortByShuffle];
+        [SortByLastUsed, SortByName, SortByDateModified, SortByDateAdded, SortByFileSize, SortByShuffle];
 
     private void SortField_Click(object sender, RoutedEventArgs e)
     {

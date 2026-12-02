@@ -449,18 +449,13 @@ public partial class App : Application
                 library.ViewModel.RefreshHiddenCards();
             galleryViewModel.RefreshFiledRatings();
         }, TaskScheduler.Default);
+        var usageRecordService = new UsageRecordService(settingsViewModel, _logger);
+        Services.Add(usageRecordService);
         // Titles and tags come from the sidecars the scene ratings already read;
         // author counts from the author index. Neither reads a file per tile.
         // The gallery also brings the app-wide rating filter and the rule it applies.
         Services.Add(new HomeViewModel(Services.GetRequiredService<LibraryRegistry>(), cardStates,
-            galleryViewModel.RatingResolver, authorInfoService, galleryViewModel));
-        Services.Add(new UsageRecordService(
-            settingsViewModel,
-            () => Services.GetRequiredService<LibraryRegistry>().All
-                .SelectMany(library => library.Cards)
-                .DistinctBy(card => card.FilePath, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(card => card.FilePath, StringComparer.OrdinalIgnoreCase),
-            _logger));
+            galleryViewModel.RatingResolver, authorInfoService, galleryViewModel, usageRecordService));
         Services.Add(authorsViewModel);
         Services.Add(localImportViewModel);
         Services.Add(authorSourceCoordinator);

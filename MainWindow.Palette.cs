@@ -72,7 +72,7 @@ public sealed partial class MainWindow
             (AuthorsNavItem, Glyphs.Authors, "authors artists creators"),
             (TagsNavItem, Glyphs.Tags, "tags cloud"),
             (ImportNavItem, Glyphs.Import, "import add files"),
-            (UsageNavItem, Glyphs.Usage, "usage history log record"),
+            (UsageNavItem, Glyphs.Usage, "usage history log recent played"),
         })
         {
             // Wave 16 took discovery, rating, tags and usage out of the pane;
@@ -83,7 +83,7 @@ public sealed partial class MainWindow
             if (tag == "tags" && !TagsOffered) continue;
             if (tag is "home" or "authors" or "import" && item.Visibility != Visibility.Visible) continue;
             var target = item;
-            var title = target == UsageNavItem ? UiText.Get("Nav_Usage_Label.Text") : item.Content as string ?? "";
+            var title = item.Content as string ?? "";
             list.Add(Candidate(PaletteCategory.Command, glyph, title, "", page, () => NavigateToSection(tag), english));
         }
 
@@ -110,17 +110,6 @@ public sealed partial class MainWindow
     {
         var command = UiText.Get("Palette_CategoryCommand");
         var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        var recording = settings.RecordModeEnabled;
-        list.Add(Candidate(PaletteCategory.Command, Glyphs.Record,
-            UiText.Get(recording ? "Palette_RecordOff" : "Palette_RecordOn"), "", command,
-            () =>
-            {
-                settings.RecordModeEnabled = !recording;
-                AppToast.Show(UiText.Get(recording ? "Record_NavToggleOff" : "Record_NavToggleOn"),
-                    InfoBarSeverity.Success, key: "record-mode");
-            },
-            "record mode usage"));
-
         if (OriginSelectorBar.Visibility != Visibility.Visible && OriginSelectorPicker.Visibility != Visibility.Visible)
             return;
         var current = settings.EffectiveBrowseOrigin.ToConfigValue();

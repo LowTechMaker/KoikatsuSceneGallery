@@ -1581,6 +1581,9 @@
   <data name="Gallery_SortFileSize.Text" xml:space="preserve">
     <value>文件大小</value>
   </data>
+  <data name="Gallery_SortLastUsed.Text" xml:space="preserve">
+    <value>最近使用</value>
+  </data>
   <data name="Gallery_SortName.Text" xml:space="preserve">
     <value>名称</value>
   </data>
@@ -1596,7 +1599,7 @@
   <data name="Nav_Usage.AutomationProperties.Name" xml:space="preserve">
     <value>使用记录</value>
   </data>
-  <data name="Nav_Usage_Label.Text" xml:space="preserve">
+  <data name="Nav_Usage.Content" xml:space="preserve">
     <value>使用记录</value>
   </data>
   <data name="Origin_SelectorBar.AutomationProperties.Name" xml:space="preserve">
@@ -1619,12 +1622,6 @@
   </data>
   <data name="Platform_patreon" xml:space="preserve">
     <value>Patreon</value>
-  </data>
-  <data name="Record_NavToggle.AutomationProperties.Name" xml:space="preserve">
-    <value>记录模式</value>
-  </data>
-  <data name="Record_NavToggle.ToolTipService.ToolTip" xml:space="preserve">
-    <value>记录每张拖出或复制出去的卡片的原网址</value>
   </data>
   <data name="SC_DiscoverySpread.Description" xml:space="preserve">
     <value>让看起来相似的卡片在随机网格中错开。仅调换位置，不会隐藏任何卡片</value>
@@ -1723,7 +1720,7 @@
     <value>清空</value>
   </data>
   <data name="Usage_ClearConfirmBody" xml:space="preserve">
-    <value>所有已记录的项目都会被删除，且无法恢复</value>
+    <value>将清空使用记录与“最近玩过”列表，但会保留卡片的使用次数等统计信息，且无法恢复</value>
   </data>
   <data name="Usage_ClearConfirmNo" xml:space="preserve">
     <value>取消</value>
@@ -1738,16 +1735,37 @@
     <value>共 {0} 条</value>
   </data>
   <data name="Usage_EmptyDescription.Text" xml:space="preserve">
-    <value>打开侧边栏「使用记录」右边的开关，然后拖出或复制一张卡片，它的原网址就会记在这里</value>
+    <value>拖出或复制一张卡片，它就会自动记在这里；如果卡片带有原网址，也会一并记下</value>
   </data>
   <data name="Usage_EmptyTitle.Text" xml:space="preserve">
     <value>还没有任何记录</value>
   </data>
   <data name="Usage_Export.Content" xml:space="preserve">
-    <value>全部复制</value>
+    <value>复制链接</value>
+  </data>
+  <data name="Usage_GridUnavailableDescription.Text" xml:space="preserve">
+    <value>过去的记录里有些卡片已不在磁盘上，或所在的文件夹尚未加载。你可以切换到“时间线”查看完整记录。</value>
+  </data>
+  <data name="Usage_GridUnavailableTitle.Text" xml:space="preserve">
+    <value>这些卡片目前都不在收藏库中</value>
+  </data>
+  <data name="Usage_KindTabFormat" xml:space="preserve">
+    <value>{0} ({1})</value>
   </data>
   <data name="Usage_NoOrigin" xml:space="preserve">
     <value>没有原始页面</value>
+  </data>
+  <data name="Usage_OnlyWithOrigin.Content" xml:space="preserve">
+    <value>仅显示有原网址</value>
+  </data>
+  <data name="Usage_SubtitleSummary" xml:space="preserve">
+    <value>{0} 张卡片 · {1} 条记录</value>
+  </data>
+  <data name="Usage_ViewGrid.Text" xml:space="preserve">
+    <value>卡片</value>
+  </data>
+  <data name="Usage_ViewTimeline.Text" xml:space="preserve">
+    <value>时间线</value>
   </data>
   <data name="Usage_Header.Title" xml:space="preserve">
     <value>使用记录</value>
@@ -2101,12 +2119,6 @@
   <data name="Nav_Explore.Content" xml:space="preserve">
     <value>探索</value>
   </data>
-  <data name="Record_NavToggleOn" xml:space="preserve">
-    <value>记录模式已开启：每张拖出或复制出去的卡片都会记到“使用记录”。</value>
-  </data>
-  <data name="Record_NavToggleOff" xml:space="preserve">
-    <value>记录模式已关闭。开启后会记录每张拖出或复制出去的卡片。</value>
-  </data>
   <data name="FeatureUnavailable_PluginHint.Text" xml:space="preserve">
     <value>插件是放在 Plugins 文件夹里的 DLL 文件。插件页会列出已安装的插件，并说明如何加入新的插件。</value>
   </data>
@@ -2166,12 +2178,6 @@
   </data>
   <data name="Palette_Settings" xml:space="preserve">
     <value>设置</value>
-  </data>
-  <data name="Palette_RecordOn" xml:space="preserve">
-    <value>开启记录模式</value>
-  </data>
-  <data name="Palette_RecordOff" xml:space="preserve">
-    <value>关闭记录模式</value>
   </data>
   <data name="Palette_SwitchPlatform" xml:space="preserve">
     <value>切换平台：{0}</value>
@@ -2490,11 +2496,9 @@
   <data name="Loupe_Fit" xml:space="preserve"><value>适合</value></data>
   <data name="Loupe_Hint" xml:space="preserve"><value>← → 换卡 · 滚轮缩放 · 拖拽平移 · 双击特写 · Esc 返回</value></data>
   <data name="Loupe_BackLabel" xml:space="preserve"><value>返回</value></data>
-  <data name="Record_TitleBarLabel.Text" xml:space="preserve"><value>记录中</value></data>
   <data name="Browser_More" xml:space="preserve"><value>更多</value></data>
   <data name="Authors_LocalSources" xml:space="preserve"><value>本地收藏</value></data>
   <data name="Authors_LocalSourcesLabel.Text" xml:space="preserve"><value>本地收藏</value></data>
-  <data name="Record_MenuToggle" xml:space="preserve"><value>记录模式</value></data>
   <data name="Home_TileSelected" xml:space="preserve"><value>已选择</value></data>
   <data name="TitleBar_RatingFilter" xml:space="preserve"><value>分级筛选</value></data>
   <data name="SC_RatingFilterEnabled.Header" xml:space="preserve"><value>启用分级筛选</value></data>

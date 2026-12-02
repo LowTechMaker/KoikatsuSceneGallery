@@ -7,14 +7,10 @@ using KoikatsuSceneGallery.ViewModels;
 namespace KoikatsuSceneGallery.Services;
 
 /// <summary>
-/// Records which cards left the app — dragged out, or copied — together with
-/// the page they came from, while record mode is on.
+/// Records every card that left the app — dragged out, or copied — together
+/// with the page it came from when known.
 /// </summary>
 /// <remarks>
-/// Locally collected cards are skipped outright. They have no origin page by
-/// design (see <see cref="CardOrigin.LinksFor"/>), and the user asked for them
-/// to stay out of the log entirely rather than appear with an empty URL.
-///
 /// Recording happens on the UI thread inside a drag, so nothing here touches
 /// the disk synchronously: entries queue in memory and a single background
 /// writer appends them.
@@ -24,56 +20,54 @@ public sealed class UsageRecordService
     private const string LogFileName = AppFiles.UsageLog;
 
     private readonly string _logPath;
-    private readonly Func<bool> _isEnabled;
-    private readonly Func<IReadOnlyDictionary<string, CardBase>> _cardsByPath;
+    private readonly Func<DateTimeOffset?> _getClearedAt;
+    private readonly Action<DateTimeOffset?> _setClearedAt;
+    private readonly Func<DateTimeOffset> _now;
     private readonly IAppLogger _logger;
     private readonly ConcurrentQueue<UsageRecord> _pending = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
-    public UsageRecordService(
-        SettingsViewModel settings,
-        Func<IReadOnlyDictionary<string, CardBase>> cardsByPath,
-        IAppLogger logger)
-        : this(() => settings.RecordModeEnabled, cardsByPath, logger,
-               Path.Combine(AppPaths.LocalFolder, LogFileName))
+    public UsageRecordService(SettingsViewModel settings, IAppLogger logger)
+        : this(
+            logger,
+            Path.Combine(AppPaths.LocalFolder, LogFileName),
+            () => settings.UsageHistoryClearedAt,
+            settings.SetUsageHistoryClearedAt,
+            () => DateTimeOffset.Now)
     {
     }
 
-    /// <summary>
-    /// Takes the switch as a delegate rather than the whole settings view
-    /// model, which is what lets the tests drive it without a UI thread.
-    /// </summary>
     internal UsageRecordService(
-        Func<bool> isEnabled,
-        Func<IReadOnlyDictionary<string, CardBase>> cardsByPath,
         IAppLogger logger,
-        string logPath)
+        string logPath,
+        Func<DateTimeOffset?>? getClearedAt = null,
+        Action<DateTimeOffset?>? setClearedAt = null,
+        Func<DateTimeOffset>? now = null)
     {
-        _isEnabled = isEnabled;
-        _cardsByPath = cardsByPath;
         _logger = logger;
         _logPath = logPath;
+        _getClearedAt = getClearedAt ?? (() => null);
+        _setClearedAt = setClearedAt ?? (_ => { });
+        _now = now ?? (() => DateTimeOffset.Now);
     }
 
-    /// <summary>Raised after entries reach the log, so an open history page can refresh.</summary>
+    /// <summary>When the user last cleared the history, or null if never cleared.</summary>
+    public DateTimeOffset? ClearedAt => _getClearedAt();
+
+    /// <summary>Raised after entries reach the log or history is cleared, so open pages can refresh.</summary>
     public event Action? Recorded;
 
     /// <summary>
-    /// Records the given files, if record mode is on. Returns immediately; the
+    /// Records the given files unconditionally. Returns immediately; the
     /// append runs in the background.
     /// </summary>
     public void Record(IEnumerable<string> filePaths, string operation)
     {
-        if (!_isEnabled()) return;
-
-        var cards = _cardsByPath();
-        var at = DateTimeOffset.Now;
+        var at = _now();
         var queued = 0;
         foreach (var path in filePaths)
         {
             if (string.IsNullOrWhiteSpace(path)) continue;
-            cards.TryGetValue(path, out var card);
-            if (CardOrigin.IsLocal(card)) continue;
 
             var links = FilenameLinkParser.Parse(path);
             _pending.Enqueue(new(at, operation, path, links.PixivUrl ?? links.BepisDbUrl));
@@ -116,6 +110,7 @@ public sealed class UsageRecordService
         {
             while (_pending.TryDequeue(out _)) { }
             if (File.Exists(_logPath)) File.Delete(_logPath);
+            _setClearedAt(_now());
         }
         catch (Exception ex)
         {

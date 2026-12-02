@@ -97,9 +97,6 @@ public sealed partial class MainWindow : Window
         BuildRatingFilterMenu();
         ApplyRatingFilter();
         settings.RatingFilterChanged += () => DispatcherQueue.TryEnqueue(ApplyRatingFilter);
-        RecordModeNavToggle.IsOn = settings.RecordModeEnabled;
-        ShowRecordModeState(settings.RecordModeEnabled);
-        settings.RecordModeEnabledChanged += OnRecordModeEnabledChanged;
 
         NavFrame.Navigate(typeof(HomePage));
     }
@@ -282,42 +279,6 @@ public sealed partial class MainWindow : Window
                 ImportNavItem.Visibility = visibility;
                 break;
         }
-    }
-
-    private void OnRecordModeEnabledChanged(bool enabled)
-        => DispatcherQueue.TryEnqueue(() =>
-        {
-            RecordModeNavToggle.IsOn = enabled;
-            ShowRecordModeState(enabled);
-        });
-
-    /// <summary>
-    /// The switch is the only place recording is turned on, so it also has to
-    /// say that it is on - including with the pane collapsed to icons, where
-    /// the switch itself is not drawn.
-    /// </summary>
-    private void ShowRecordModeState(bool enabled)
-    {
-        var tip = UiText.Get(enabled ? "Record_NavToggleOn" : "Record_NavToggleOff");
-        ToolTipService.SetToolTip(RecordModeNavToggle, tip);
-        ToolTipService.SetToolTip(RecordingButton, tip);
-        RecordingButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void RecordingButton_Click(object sender, RoutedEventArgs e) => NavigateToSection("usage");
-
-    /// <summary>
-    /// Keeps a tap on the switch from also selecting the row. Without this the
-    /// app navigates to the log every time recording is turned on or off.
-    /// </summary>
-    private void RecordModeNavToggle_PointerPressed(object sender, PointerRoutedEventArgs e)
-        => e.Handled = true;
-
-    private void RecordModeNavToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        if (settings.RecordModeEnabled != RecordModeNavToggle.IsOn)
-            settings.RecordModeEnabled = RecordModeNavToggle.IsOn;
     }
 
     /// <summary>
