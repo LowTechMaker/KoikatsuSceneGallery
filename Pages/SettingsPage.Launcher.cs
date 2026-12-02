@@ -100,6 +100,7 @@ public sealed partial class SettingsPage
         var background = install?.BackgroundImage;
         LauncherBackgroundImageName.Text = background is null ? UiText.Get("SC_LauncherDefaultBackground") : Path.GetFileName(background);
         ToolTipService.SetToolTip(LauncherBackgroundImageName, background);
+        LauncherPickBackground.IsEnabled = pictureShown;
         LauncherResetBackground.IsEnabled = pictureShown && background is not null;
         LauncherSceneWallToggle.IsEnabled = has;
         LauncherSceneWallToggle.IsOn = wall;
@@ -108,6 +109,7 @@ public sealed partial class SettingsPage
         var charaShown = has && !install!.HideChara;
         LauncherCharaName.Text = chara is null ? UiText.Get("SC_LauncherDefaultChara") : Path.GetFileName(chara);
         ToolTipService.SetToolTip(LauncherCharaName, chara);
+        LauncherPickChara.IsEnabled = charaShown;
         LauncherResetChara.IsEnabled = charaShown && chara is not null;
         LauncherHideCharaToggle.IsEnabled = has;
         LauncherHideCharaToggle.IsOn = install?.HideChara ?? false;

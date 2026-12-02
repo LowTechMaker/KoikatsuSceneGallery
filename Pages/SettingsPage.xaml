@@ -561,7 +561,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock x:Name="LauncherBackgroundImageName" MaxWidth="200" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <Button x:Uid="SC_LauncherPickImage" AutomationProperties.AutomationId="SettingsLauncherPickBackground" Click="LauncherPickBackground_Click" />
+                                <Button x:Name="LauncherPickBackground" x:Uid="SC_LauncherPickImage" AutomationProperties.AutomationId="SettingsLauncherPickBackground" Click="LauncherPickBackground_Click" />
                                 <Button x:Name="LauncherResetBackground" x:Uid="SC_LauncherResetBackground" Click="LauncherResetBackground_Click" />
                             </StackPanel>
                         </controls:SettingsCard>
@@ -581,7 +581,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock x:Name="LauncherCharaName" MaxWidth="200" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <Button x:Uid="SC_LauncherPickImage" AutomationProperties.AutomationId="SettingsLauncherPickChara" Click="LauncherPickChara_Click" />
+                                <Button x:Name="LauncherPickChara" x:Uid="SC_LauncherPickImage" AutomationProperties.AutomationId="SettingsLauncherPickChara" Click="LauncherPickChara_Click" />
                                 <Button x:Name="LauncherResetChara" x:Uid="SC_LauncherResetChara" Click="LauncherResetChara_Click" />
                             </StackPanel>
                         </controls:SettingsCard>
