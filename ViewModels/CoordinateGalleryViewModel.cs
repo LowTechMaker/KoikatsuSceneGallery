@@ -35,8 +35,8 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
 
     private readonly GalleryMetadataSession<CoordinateCard, CoordinateMetadata> _metadata;
 
-    public CoordinateGalleryViewModel(CoordinateCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CoordinateMetadataService metadataService, CoordinateCardCacheService cardCacheService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger)
-        : base(new ObservableCollection<CoordinateCard>(), thumbnailScheduler)
+    public CoordinateGalleryViewModel(CoordinateCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CoordinateMetadataService metadataService, CoordinateCardCacheService cardCacheService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger, ThumbnailPriorityScheduler? cacheProbeScheduler = null)
+        : base(new ObservableCollection<CoordinateCard>(), thumbnailScheduler, cacheProbeScheduler)
     {
         Cards = (ObservableCollection<CoordinateCard>)_cardsSource;
         _cardService = cardService;
@@ -68,6 +68,8 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
             ApplyFilter();
         };
 
+        _thumbnailCacheService.CacheInvalidated += OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed += OnThumbnailFileFailed;
         _cardService.CardAdded += OnCardAdded;
         _cardService.CardRemoved += OnCardRemoved;
 
@@ -289,7 +291,8 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
             (item, token) => _thumbnailCacheService.EnsureThumbnailAsync(item.FilePath, item.DateModified, token),
             _logger, "CoordinateGallery",
             (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path),
-            _thumbnailCacheService.CacheGeneration);
+            _thumbnailCacheService.CacheGeneration,
+            (item, token) => _thumbnailCacheService.ProbeCachedPathAsync(item.FilePath, item.DateModified, token));
 
     public void ReleaseThumbnail(CoordinateCard card)
     {
@@ -374,6 +377,8 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
     {
         DisposeWorkCancellationSources();
         _metadata.Dispose();
+        _thumbnailCacheService.CacheInvalidated -= OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed -= OnThumbnailFileFailed;
         _cardService.CardAdded -= OnCardAdded;
         _cardService.CardRemoved -= OnCardRemoved;
         _settingsViewModel.ShowFileNamesChanged -= OnShowFileNamesSettingChanged;

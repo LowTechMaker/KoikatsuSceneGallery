@@ -79,6 +79,81 @@ public sealed class ThumbnailPipelineTests
     }
 
     [Fact]
+    public async Task LockedCacheFileIsNeverDeletedAndTheSourceIsNotRead()
+    {
+        using var harness = new TempFolders();
+        var service = new ThumbnailCacheService(new SilentLogger(), harness.CacheFolder);
+        // No source PNG on disk: reaching it would log a failure and return null, so
+        // the cache file surviving is what this checks, plus no generation output.
+        var sourcePath = Path.Combine(harness.SourceFolder, "absent.png");
+        var modified = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var cachePath = Path.Combine(harness.CacheFolder, $"{FileVersionCacheKey.Compute(sourcePath, modified)}.jpg");
+        byte[] valid = [0xFF, 0xD8, 0x11, 0x22, 0xFF, 0xD9];
+        await File.WriteAllBytesAsync(cachePath, valid);
+
+        using (new FileStream(cachePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Null(service.TryGetCachedPath(sourcePath, modified));
+            Assert.Null(await service.ProbeCachedPathAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Null(await service.EnsureThumbnailAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Null(service.TryGetVerifiedCachedPath(sourcePath, modified));
+        }
+
+        Assert.True(File.Exists(cachePath), "a locked cache file must not be deleted");
+        Assert.Equal(valid, await File.ReadAllBytesAsync(cachePath));
+        Assert.Equal(cachePath, await service.ProbeCachedPathAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task ProbeDeletesOnlyAConfirmedIncompleteFileAndNeverReadsTheSource()
+    {
+        using var harness = new TempFolders();
+        var service = new ThumbnailCacheService(new SilentLogger(), harness.CacheFolder);
+        var sourcePath = Path.Combine(harness.SourceFolder, "scene.png");
+        await WritePngAsync(sourcePath, 8, 6);
+        var modified = File.GetLastWriteTimeUtc(sourcePath);
+        var cachePath = Path.Combine(harness.CacheFolder, $"{FileVersionCacheKey.Compute(sourcePath, modified)}.jpg");
+        await File.WriteAllBytesAsync(cachePath, [0xFF, 0xD8, 0x01, 0x02]);
+
+        Assert.Null(await service.ProbeCachedPathAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.False(File.Exists(cachePath), "a confirmed incomplete file is deleted");
+        // The probe is cache-only: it did not generate a replacement from the PNG.
+        Assert.Empty(Directory.GetFiles(harness.CacheFolder));
+    }
+
+    [Fact]
+    public async Task UndecodableCacheFileIsRegeneratedByOverwriteAndReported()
+    {
+        using var harness = new TempFolders();
+        var service = new ThumbnailCacheService(new SilentLogger(), harness.CacheFolder);
+        var sourcePath = Path.Combine(harness.SourceFolder, "scene.png");
+        await WritePngAsync(sourcePath, 8, 6);
+        var modified = File.GetLastWriteTimeUtc(sourcePath);
+        var cachePath = Path.Combine(harness.CacheFolder, $"{FileVersionCacheKey.Compute(sourcePath, modified)}.jpg");
+        // Both markers present, garbage between them: passes the marker check, fails to decode.
+        byte[] garbage = [0xFF, 0xD8, 0x00, 0x00, 0x00, 0xFF, 0xD9];
+        await File.WriteAllBytesAsync(cachePath, garbage);
+        Assert.Equal(cachePath, await service.ProbeCachedPathAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        var reported = new List<string>();
+        service.ThumbnailFileFailed += reported.Add;
+        service.ReportUndecodable(cachePath);
+        service.ReportUndecodable(Path.Combine(harness.Root, "elsewhere", "preview.png"));
+
+        Assert.Equal(new[] { cachePath }, reported);
+        Assert.Null(service.TryGetVerifiedCachedPath(sourcePath, modified));
+        Assert.Null(await service.ProbeCachedPathAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.True(File.Exists(cachePath), "an undecodable file is overwritten, not deleted first");
+
+        var regenerated = await service.EnsureThumbnailAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(cachePath, regenerated);
+        Assert.NotEqual(garbage, await File.ReadAllBytesAsync(cachePath));
+        Assert.True(JpegCacheFile.IsComplete(cachePath));
+        // Trusted again once rewritten.
+        Assert.Equal(cachePath, await service.ProbeCachedPathAsync(sourcePath, modified).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task ClearCacheAndSetCacheFolderInvalidateIndexAndRaiseEvent()
     {
         using var harness = new TempFolders();

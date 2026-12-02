@@ -69,7 +69,8 @@ public sealed class ViewportScrollGate
         double verticalOffset,
         double viewportHeight,
         bool isIntermediate,
-        long nowMs)
+        long nowMs,
+        double scrollableHeight = double.NaN)
     {
         if (!double.IsFinite(verticalOffset))
             return new ScrollObservation(_isScrolling, false, false);
@@ -91,9 +92,18 @@ public sealed class ViewportScrollGate
                 _isScrolling = false;
                 _pendingSettle = false;
 
+                // Within half a viewport of the target the rows that will load are
+                // the target's rows. "Anywhere past the top" was too loose: a small
+                // layout settle on the way to a deep restore counted as arrival, so
+                // the wrong rows were requested and then cancelled by the real jump.
+                // A target past the end (the window got narrower, the list shorter)
+                // is reached at the end.
                 var reachedTarget = _programmaticTargetOffset is null
-                    || Math.Abs(verticalOffset - _programmaticTargetOffset.Value) <= 2.0
-                    || (_programmaticTargetOffset.Value > 2.0 && verticalOffset > 2.0);
+                    || Math.Abs(verticalOffset - _programmaticTargetOffset.Value)
+                        <= ArrivalTolerance(viewportHeight)
+                    || (double.IsFinite(scrollableHeight)
+                        && _programmaticTargetOffset.Value > scrollableHeight
+                        && verticalOffset >= scrollableHeight - 2.0);
                 if (reachedTarget)
                 {
                     _programmaticActive = false;
@@ -144,6 +154,12 @@ public sealed class ViewportScrollGate
 
         return new ScrollObservation(IsScrolling: false, IsLargeJump: false, ShouldArmSettleTimer: false);
     }
+
+    /// <summary>Half the viewport; 2px when the viewport height is not known yet.</summary>
+    private static double ArrivalTolerance(double viewportHeight) =>
+        viewportHeight > 0 && double.IsFinite(viewportHeight)
+            ? Math.Max(2.0, viewportHeight / 2)
+            : 2.0;
 
     public bool OnSettled()
     {

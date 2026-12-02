@@ -27,6 +27,13 @@ internal static class AppLimits
     /// <summary>Thumbnail decoding: capped at 2 workers to prevent HDD random-seek queue saturation while keeping UI responsive.</summary>
     public const int ThumbnailWorkers = 2;
     public const int ThumbnailQueue = 128;
+    /// <summary>
+    /// Cache-only thumbnail probes while scrolling: each reads one small 300px JPG and never
+    /// the source card, so a few more run at once than generation workers do.
+    /// </summary>
+    public const int ThumbnailCacheProbeWorkers = 4;
+    /// <summary>Pending cache probes; the oldest (scrolled past) are evicted first when full.</summary>
+    public const int ThumbnailCacheProbeQueue = 96;
     /// <summary>Shared in-memory LRU capacity for decoded thumbnail BitmapImages across UI surfaces.</summary>
     public const int ThumbnailBitmapCacheCapacity = 512;
 

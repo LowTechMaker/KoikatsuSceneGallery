@@ -14,7 +14,21 @@ public class ThumbnailCacheService
     private readonly ThumbnailCacheIndex _index;
     private readonly IAppLogger _logger;
 
+    // Cache files that failed to decode on screen; regenerated on their next request.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _undecodable =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The whole cache changed under the cards (cleared, trimmed, or moved): every
+    /// thumbnail path a card holds may now point at nothing. Raised on the caller's thread.
+    /// </summary>
     public event Action? CacheInvalidated;
+
+    /// <summary>
+    /// One cache file failed to decode (see <see cref="ReportUndecodable"/>). Raised on
+    /// the caller's thread with the cache file's path.
+    /// </summary>
+    public event Action<string>? ThumbnailFileFailed;
 
     public string CacheFolder => _cacheFolder;
 
@@ -44,6 +58,7 @@ public class ThumbnailCacheService
 
         _cacheFolder = nextFolder;
         _index.SetFolder(nextFolder);
+        _undecodable.Clear();
         CacheInvalidated?.Invoke();
     }
 
@@ -67,6 +82,28 @@ public class ThumbnailCacheService
     public void InvalidateVerifiedPath(string cachePath) =>
         _index.Remove(cachePath);
 
+    /// <summary>
+    /// A cache JPG that failed to decode on screen. It is no longer trusted: the next
+    /// request regenerates it (an atomic overwrite, not a delete, since a decode can
+    /// also fail on a passing lock), and <see cref="ThumbnailFileFailed"/> tells the
+    /// galleries to drop the path from their cards so that request happens.
+    /// Safe from any thread.
+    /// </summary>
+    public void ReportUndecodable(string cachePath)
+    {
+        if (string.IsNullOrWhiteSpace(cachePath))
+            return;
+
+        // The shared bitmap cache also shows pictures that are not thumbnails (post
+        // previews, launcher art); only files in the active cache folder are ours.
+        // Remove reports false for anything outside it.
+        if (!_index.Remove(cachePath) && !IsInCacheFolder(cachePath))
+            return;
+
+        _undecodable.TryAdd(cachePath, 0);
+        ThumbnailFileFailed?.Invoke(cachePath);
+    }
+
     public string? TryGetCachedPath(SceneCard card) =>
         TryGetCachedPath(card.FilePath, card.DateModified);
 
@@ -75,7 +112,30 @@ public class ThumbnailCacheService
         var snapshot = _index.Capture();
         var cacheKey = FileVersionCacheKey.Compute(filePath, dateModified);
         var cachePath = _index.GetCachePath(snapshot, cacheKey);
-        return GetUsableCachePath(snapshot, cachePath);
+        return InspectCachedFile(snapshot, cachePath) == CachedFileState.Usable ? cachePath : null;
+    }
+
+    /// <summary>
+    /// Looks for an existing, complete cache JPG off the calling thread and marks it
+    /// verified. Never opens the source card, so the cost is one small cache-file
+    /// read; returns null when the thumbnail still has to be generated.
+    /// </summary>
+    public Task<string?> ProbeCachedPathAsync(
+        string filePath,
+        DateTime dateModified,
+        CancellationToken cancellationToken = default)
+    {
+        var verified = TryGetVerifiedCachedPath(filePath, dateModified);
+        if (verified is not null)
+            return Task.FromResult<string?>(verified);
+
+        // A locked or untrusted file reads as "not here yet"; InspectCachedFile never
+        // deletes one it could not read.
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return TryGetCachedPath(filePath, dateModified);
+        }, cancellationToken);
     }
 
     public Task<string?> EnsureThumbnailAsync(
@@ -96,9 +156,16 @@ public class ThumbnailCacheService
             var cacheKey = FileVersionCacheKey.Compute(filePath, dateModified);
             var cachePath = _index.GetCachePath(snapshot, cacheKey);
 
-            var existingCachePath = GetUsableCachePath(snapshot, cachePath);
-            if (existingCachePath is not null)
-                return existingCachePath;
+            switch (InspectCachedFile(snapshot, cachePath))
+            {
+                case CachedFileState.Usable:
+                    return cachePath;
+                case CachedFileState.Unreadable:
+                    // Locked for now (antivirus, indexer, a replace in progress). Its
+                    // content is unknown, so neither delete it nor pay for the source
+                    // PNG; the next request for the card looks again.
+                    return null;
+            }
 
             using var sourceStream = new FileStream(
                 filePath,
@@ -171,10 +238,12 @@ public class ThumbnailCacheService
     {
         var folder = _cacheFolder;
         _index.Clear();
+        _undecodable.Clear();
         var result = await Task.Run(() => ThumbnailCacheMaintenance.Clear(folder,
                 (ex, file) => _logger.LogError("Thumbnail.Delete", ex, file), cancellationToken), cancellationToken)
             .ConfigureAwait(false);
         _index.Clear();
+        _undecodable.Clear();
         CacheInvalidated?.Invoke();
         return result;
     }
@@ -202,29 +271,70 @@ public class ThumbnailCacheService
         if (result.DeletedCount > 0)
         {
             _index.Clear();
+            _undecodable.Clear();
             CacheInvalidated?.Invoke();
         }
 
         return result;
     }
 
-    private string? GetUsableCachePath(ThumbnailCacheIndex.Snapshot snapshot, string cachePath)
+    private bool IsInCacheFolder(string path)
     {
-        if (!File.Exists(cachePath))
+        try
         {
-            _index.Remove(cachePath);
-            return null;
+            var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            return directory is not null
+                && string.Equals(
+                    ThumbnailCacheIndex.NormalizeFolder(directory),
+                    _index.Folder,
+                    StringComparison.OrdinalIgnoreCase);
         }
-
-        if (JpegCacheFile.IsComplete(cachePath))
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            _index.MarkVerified(snapshot, cachePath);
-            return cachePath;
+            return false;
         }
+    }
 
-        _index.Remove(cachePath);
-        TryDeleteFile("Thumbnail.DeleteInvalidCache", cachePath);
-        return null;
+    private enum CachedFileState
+    {
+        /// <summary>Complete and trusted: show it.</summary>
+        Usable,
+        /// <summary>Missing, confirmed incomplete (deleted), or failed to decode: generate it.</summary>
+        Regenerate,
+        /// <summary>Could not be read right now: leave the file and the source alone.</summary>
+        Unreadable,
+    }
+
+    /// <summary>
+    /// Deletes a cache file only when its bytes were read and a JPEG marker is
+    /// missing. A file that could not be opened (a sharing violation) is never
+    /// deleted: an antivirus scan or an atomic replace in progress looks the same.
+    /// </summary>
+    private CachedFileState InspectCachedFile(ThumbnailCacheIndex.Snapshot snapshot, string cachePath)
+    {
+        switch (JpegCacheFile.Inspect(cachePath))
+        {
+            case JpegCacheFileState.Complete:
+                if (_undecodable.ContainsKey(cachePath))
+                {
+                    // Its markers are fine but it failed to decode on screen: rewrite
+                    // it (atomically, over the old one) rather than show it again.
+                    _index.Remove(cachePath);
+                    return CachedFileState.Regenerate;
+                }
+                _index.MarkVerified(snapshot, cachePath);
+                return CachedFileState.Usable;
+            case JpegCacheFileState.Incomplete:
+                _index.Remove(cachePath);
+                TryDeleteFile("Thumbnail.DeleteInvalidCache", cachePath);
+                return CachedFileState.Regenerate;
+            case JpegCacheFileState.Unreadable:
+                _index.Remove(cachePath);
+                return CachedFileState.Unreadable;
+            default:
+                _index.Remove(cachePath);
+                return CachedFileState.Regenerate;
+        }
     }
 
     private async Task<string?> WriteJpegAtomicallyAsync(
@@ -275,6 +385,7 @@ public class ThumbnailCacheService
             .ConfigureAwait(false);
 
         _index.MarkVerified(snapshot, cachePath);
+        _undecodable.TryRemove(cachePath, out _);
         return cachePath;
     }
 

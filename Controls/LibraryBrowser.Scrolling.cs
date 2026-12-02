@@ -61,7 +61,8 @@ public sealed partial class LibraryBrowser
             _scrollViewer.VerticalOffset,
             _scrollViewer.ViewportHeight,
             e.IsIntermediate,
-            Environment.TickCount64);
+            Environment.TickCount64,
+            _scrollViewer.ScrollableHeight);
 
         if (observation.ShouldRequestVisibleImmediately)
         {

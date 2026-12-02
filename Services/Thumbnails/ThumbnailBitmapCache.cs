@@ -135,15 +135,22 @@ public sealed class ThumbnailBitmapCache : IDisposable
                     {
                         bytes = File.ReadAllBytes(path);
                     }
+                    catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        // Gone (cleared or trimmed): the cards holding it must make it again.
+                        _diskCache.ReportUndecodable(path);
+                        continue;
+                    }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
+                        // Locked for now; its content is unknown, so only stop trusting it.
                         _diskCache.InvalidateVerifiedPath(path);
                         continue;
                     }
 
                     if (!JpegCacheFile.IsComplete(bytes))
                     {
-                        _diskCache.InvalidateVerifiedPath(path);
+                        _diskCache.ReportUndecodable(path);
                         continue;
                     }
 
@@ -210,7 +217,7 @@ public sealed class ThumbnailBitmapCache : IDisposable
             {
                 _cache.RemoveIf(key, current => ReferenceEquals(current, image));
                 if (uri.IsFile)
-                    _diskCache.InvalidateVerifiedPath(uri.LocalPath);
+                    _diskCache.ReportUndecodable(uri.LocalPath);
             }
         }
     }
@@ -271,8 +278,10 @@ public sealed class ThumbnailBitmapCache : IDisposable
             if (Volatile.Read(ref _disposed) == 0)
             {
                 _cache.RemoveIf(key, current => ReferenceEquals(current, image));
+                // Missing or undecodable: the galleries drop the path from their cards
+                // (ThumbnailFileFailed) so the next request makes the thumbnail again.
                 if (uri.IsFile)
-                    _diskCache.InvalidateVerifiedPath(uri.LocalPath);
+                    _diskCache.ReportUndecodable(uri.LocalPath);
             }
         };
 

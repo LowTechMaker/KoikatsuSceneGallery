@@ -147,12 +147,59 @@ public sealed class ViewportScrollGateTests
         gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200);
 
         // E.g. window resized narrower/wider while on another tab, so max offset clamped to 4200.
-        var clamped = gate.OnViewChanged(verticalOffset: 4200, viewportHeight: 800, isIntermediate: false, nowMs: 250);
+        var clamped = gate.OnViewChanged(
+            verticalOffset: 4200, viewportHeight: 800, isIntermediate: false, nowMs: 250, scrollableHeight: 4200);
         Assert.False(clamped.IsScrolling);
         Assert.False(clamped.IsLargeJump);
         Assert.False(clamped.ShouldArmSettleTimer);
         Assert.True(clamped.ShouldRequestVisibleImmediately);
         Assert.False(gate.IsProgrammaticRestoreActive);
+    }
+
+    [Fact]
+    public void ProgrammaticScrollIgnoresSmallLayoutSettleOnTheWayToADeepTarget()
+    {
+        var gate = new ViewportScrollGate();
+        gate.BeginProgrammaticScroll(targetOffset: 50000, nowMs: 200);
+
+        // Layout anchoring nudges the viewport before the restore lands: not arrival.
+        var settle = gate.OnViewChanged(
+            verticalOffset: 120, viewportHeight: 800, isIntermediate: false, nowMs: 210, scrollableHeight: 90000);
+        Assert.False(settle.ShouldRequestVisibleImmediately);
+        Assert.False(settle.IsScrolling);
+        Assert.False(settle.ShouldArmSettleTimer);
+        Assert.True(gate.IsProgrammaticRestoreActive);
+
+        var landed = gate.OnViewChanged(
+            verticalOffset: 50000, viewportHeight: 800, isIntermediate: false, nowMs: 230, scrollableHeight: 90000);
+        Assert.True(landed.ShouldRequestVisibleImmediately);
+        Assert.False(landed.IsLargeJump);
+        Assert.False(gate.IsProgrammaticRestoreActive);
+    }
+
+    [Theory]
+    [InlineData(4600, true)]   // 400px off: half of an 800px viewport
+    [InlineData(4599, false)]  // just over half a viewport away
+    [InlineData(5399, true)]
+    public void ProgrammaticArrivalToleranceIsHalfTheViewport(double offset, bool arrived)
+    {
+        var gate = new ViewportScrollGate();
+        gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200);
+
+        var observation = gate.OnViewChanged(
+            verticalOffset: offset, viewportHeight: 800, isIntermediate: false, nowMs: 220, scrollableHeight: 90000);
+        Assert.Equal(arrived, observation.ShouldRequestVisibleImmediately);
+        Assert.Equal(!arrived, gate.IsProgrammaticRestoreActive);
+    }
+
+    [Fact]
+    public void ProgrammaticArrivalFallsBackToTwoPixelsWithoutAViewportHeight()
+    {
+        var gate = new ViewportScrollGate();
+        gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200);
+
+        Assert.False(gate.OnViewChanged(4990, viewportHeight: 0, isIntermediate: false, nowMs: 210).ShouldRequestVisibleImmediately);
+        Assert.True(gate.OnViewChanged(4999, viewportHeight: 0, isIntermediate: false, nowMs: 220).ShouldRequestVisibleImmediately);
     }
 
     [Fact]

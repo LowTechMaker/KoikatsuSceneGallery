@@ -27,6 +27,13 @@ public sealed partial class LibraryBrowser
     public static Visibility PlaceholderVisibility(Uri? thumbnail) =>
         thumbnail is null ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>
+    /// The rating badge on the picture appears with the picture: on a placeholder
+    /// it is the only thing a fast scroll would show, a coloured tag on a grey box.
+    /// </summary>
+    public static Visibility PictureBadgeVisibility(bool badgesOnPicture, Uri? thumbnail) =>
+        badgesOnPicture && thumbnail is not null ? Visibility.Visible : Visibility.Collapsed;
+
     private void Placeholder_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement placeholder) return;

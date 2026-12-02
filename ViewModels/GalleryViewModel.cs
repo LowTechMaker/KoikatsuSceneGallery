@@ -134,8 +134,8 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
 
     public event Action<string>? CardRemovedNotification;
 
-    internal GalleryViewModel(SceneCardService sceneCardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, SceneMetadataService metadataService, SceneCardCacheService cardCacheService, SettingsViewModel settingsViewModel, PluginService pluginService, ThumbnailPriorityScheduler thumbnailScheduler, SceneRatingResolver ratingResolver, IAppLogger logger)
-        : base(new ObservableCollection<SceneCard>(), thumbnailScheduler)
+    internal GalleryViewModel(SceneCardService sceneCardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, SceneMetadataService metadataService, SceneCardCacheService cardCacheService, SettingsViewModel settingsViewModel, PluginService pluginService, ThumbnailPriorityScheduler thumbnailScheduler, SceneRatingResolver ratingResolver, IAppLogger logger, ThumbnailPriorityScheduler? cacheProbeScheduler = null)
+        : base(new ObservableCollection<SceneCard>(), thumbnailScheduler, cacheProbeScheduler)
     {
         Cards = (ObservableCollection<SceneCard>)_cardsSource;
         _sceneCardService = sceneCardService;
@@ -164,6 +164,8 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
             _metadataService.PreloadAsync);
         _metadata.PendingCountChanged += count => PendingMetadataCount = count;
 
+        _thumbnailCacheService.CacheInvalidated += OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed += OnThumbnailFileFailed;
         _sceneCardService.CardAdded += OnCardAdded;
         _sceneCardService.CardRemoved += OnCardRemoved;
 
@@ -614,7 +616,8 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
             _thumbnailCacheService.EnsureThumbnailAsync,
             _logger, "Gallery",
             (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path),
-            _thumbnailCacheService.CacheGeneration);
+            _thumbnailCacheService.CacheGeneration,
+            (item, token) => _thumbnailCacheService.ProbeCachedPathAsync(item.FilePath, item.DateModified, token));
 
     public void ReleaseThumbnail(SceneCard card)
     {
@@ -701,6 +704,8 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
     {
         DisposeWorkCancellationSources();
         _metadata.Dispose();
+        _thumbnailCacheService.CacheInvalidated -= OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed -= OnThumbnailFileFailed;
         _sceneCardService.CardAdded -= OnCardAdded;
         _sceneCardService.CardRemoved -= OnCardRemoved;
         _settingsViewModel.UseUserRatingsChanged -= OnUseUserRatingsChanged;

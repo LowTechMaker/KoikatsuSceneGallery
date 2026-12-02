@@ -166,6 +166,7 @@ public sealed partial class LibraryBrowser : UserControl
         UpdateInspectorVisibility();
         SetScopedMetadataSubscriptions(true);
         SetScopedRatingSubscriptions(true);
+        SetThumbnailInvalidationSubscription(true);
         if (_scope is null || VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) VM.Activate();
         _syncing = true; SelectSortItem(_scope is null ? VM.SelectedSort : _localSort); _syncing = false;
         UpdateSize(_settings.ThumbnailSize);
@@ -231,6 +232,7 @@ public sealed partial class LibraryBrowser : UserControl
         _loupe?.Close();
         SetScopedMetadataSubscriptions(false);
         SetScopedRatingSubscriptions(false);
+        SetThumbnailInvalidationSubscription(false);
         if (_scope is null || VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) VM.CancelPendingWork();
         if (_adapter is not null && VM.PendingThumbnailCount > 0)
         {
@@ -258,6 +260,25 @@ public sealed partial class LibraryBrowser : UserControl
         else { scene.PropertyChanged -= Scene_RatingFilterChanged; scene.RatingsChanged -= OnScopedRatingsChanged; }
     }
     private void OnScopedRatingsChanged() { MarkItemsDirty(); QueueRefresh(); }
+
+    // Thumbnails lost their files (cleared cache, trimmed cache, a file that would
+    // not decode): the tiles on screen fell back to placeholders, so ask for them
+    // again. Only while shown, so a hidden browser is not kept alive by the gallery.
+    private GalleryViewModelBase? _thumbnailInvalidationSource;
+    private void SetThumbnailInvalidationSubscription(bool on)
+    {
+        if (_thumbnailInvalidationSource is { } subscribed)
+        {
+            subscribed.ThumbnailsInvalidated -= OnThumbnailsInvalidated;
+            _thumbnailInvalidationSource = null;
+        }
+        if (on && _adapter is not null)
+        {
+            _thumbnailInvalidationSource = VM;
+            VM.ThumbnailsInvalidated += OnThumbnailsInvalidated;
+        }
+    }
+    private void OnThumbnailsInvalidated() { if (_active) RequestVisible(); }
     private void Scene_RatingFilterChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     { if (e.PropertyName == nameof(GalleryViewModel.RatingFilter)) { MarkItemsDirty(); QueueRefresh(); } }
     private string Key(CardBase card)
@@ -780,9 +801,13 @@ public sealed partial class LibraryBrowser : UserControl
     {
         if (args.InRecycleQueue || args.Item is not GalleryEntry item) return;
         if (TryApplyCachedEntryThumbnails(item)) return;
-        if (_scrollGate.IsScrolling) return;
 
-        RequestEntryThumbnails(item, ThumbnailWorkPriority.Visible);
+        // While the viewport is moving, only an existing cache JPG may be read (a
+        // bounded probe a recycle cancels). Reading source PNGs stays behind the
+        // settle debounce, where RequestVisible dispatches them in path order.
+        RequestEntryThumbnails(item, _scrollGate.IsScrolling
+            ? ThumbnailWorkPriority.CachedOnly
+            : ThumbnailWorkPriority.Visible);
     }
     private void Settings_Click(object sender, RoutedEventArgs e) => _frame?.Navigate(typeof(SettingsPage), "filters");
     private void Drag_Starting(object sender, DragItemsStartingEventArgs e)

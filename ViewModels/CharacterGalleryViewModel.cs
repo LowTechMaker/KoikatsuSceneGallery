@@ -54,8 +54,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
     public event Action<string>? VersionIndexChanged;
 
-    public CharacterGalleryViewModel(CharacterCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CharacterMetadataService metadataService, CharacterCardCacheService cardCacheService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger)
-        : base(new ObservableCollection<CharacterCard>(), thumbnailScheduler)
+    public CharacterGalleryViewModel(CharacterCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CharacterMetadataService metadataService, CharacterCardCacheService cardCacheService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger, ThumbnailPriorityScheduler? cacheProbeScheduler = null)
+        : base(new ObservableCollection<CharacterCard>(), thumbnailScheduler, cacheProbeScheduler)
     {
         Cards = (ObservableCollection<CharacterCard>)_cardsSource;
         _cardService = cardService;
@@ -87,6 +87,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
             ApplyFilter();
         };
 
+        _thumbnailCacheService.CacheInvalidated += OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed += OnThumbnailFileFailed;
         _cardService.CardAdded += OnCardAdded;
         _cardService.CardRemoved += OnCardRemoved;
 
@@ -473,7 +475,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
             (item, token) => _thumbnailCacheService.EnsureThumbnailAsync(item.FilePath, item.DateModified, token),
             _logger, "CharacterGallery",
             (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path),
-            _thumbnailCacheService.CacheGeneration);
+            _thumbnailCacheService.CacheGeneration,
+            (item, token) => _thumbnailCacheService.ProbeCachedPathAsync(item.FilePath, item.DateModified, token));
 
     public void ReleaseThumbnail(CharacterCard card)
     {
@@ -593,6 +596,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
     {
         DisposeWorkCancellationSources();
         _metadata.Dispose();
+        _thumbnailCacheService.CacheInvalidated -= OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed -= OnThumbnailFileFailed;
         _cardService.CardAdded -= OnCardAdded;
         _cardService.CardRemoved -= OnCardRemoved;
         _settingsViewModel.ShowFileNamesChanged -= OnShowFileNamesSettingChanged;

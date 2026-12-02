@@ -5,7 +5,13 @@ namespace KoikatsuSceneGallery.Services;
 public enum ThumbnailWorkPriority
 {
     Prefetch,
-    Visible
+    Visible,
+    /// <summary>
+    /// A request, not a scheduler lane: resolve the thumbnail only from an existing
+    /// disk-cache JPG and never open the source card. Galleries run these on their
+    /// own bounded probe scheduler so they stay available while the user scrolls.
+    /// </summary>
+    CachedOnly
 }
 
 /// <summary>

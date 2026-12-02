@@ -28,6 +28,11 @@ public partial class App : Application
     private readonly CharacterMetadataService _characterMetadataService;
     private readonly CoordinateMetadataService _coordinateMetadataService;
     private readonly ThumbnailPriorityScheduler _thumbnailScheduler = new();
+    // Cache-only thumbnail probes: small JPG reads that keep running while the
+    // user scrolls, separate from the source-PNG generation workers.
+    private readonly ThumbnailPriorityScheduler _thumbnailProbeScheduler = new(
+        capacity: AppLimits.ThumbnailCacheProbeQueue,
+        workerCount: AppLimits.ThumbnailCacheProbeWorkers);
     private readonly PluginService _pluginService;
     private readonly LocalSourceRegistry _localSourceRegistry;
     private readonly DialogService _dialogService;
@@ -168,7 +173,8 @@ public partial class App : Application
             _pluginService,
             _thumbnailScheduler,
             new SceneRatingResolver(_pluginService.Capabilities, _userCardRatings, _logger, postSidecarCache),
-            _logger);
+            _logger,
+            _thumbnailProbeScheduler);
         var characterGalleryViewModel = new CharacterGalleryViewModel(
             _characterCardService,
             _settingsService,
@@ -177,7 +183,8 @@ public partial class App : Application
             _characterCardCacheService,
             settingsViewModel,
             _thumbnailScheduler,
-            _logger);
+            _logger,
+            _thumbnailProbeScheduler);
         var coordinateGalleryViewModel = new CoordinateGalleryViewModel(
             _coordinateCardService,
             _settingsService,
@@ -186,7 +193,8 @@ public partial class App : Application
             _coordinateCardCacheService,
             settingsViewModel,
             _thumbnailScheduler,
-            _logger);
+            _logger,
+            _thumbnailProbeScheduler);
         // Shared by the online import page and the local collection page: one
         // library scan between them, and one execution coordinator, which
         // serializes transactions so two of them never move files into the
@@ -320,6 +328,7 @@ public partial class App : Application
             authorInfoService.Dispose();
             thumbnailBitmapCache.Dispose();
             _thumbnailScheduler.Dispose();
+            _thumbnailProbeScheduler.Dispose();
             _dialogService.Dispose();
             // Normally already done in Closing; same task when it was.
             _pluginService.ShutdownAsync().Observe(_logger, "App.PluginShutdown");
