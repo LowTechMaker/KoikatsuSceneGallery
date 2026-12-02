@@ -128,6 +128,12 @@ internal sealed record LayoutMigrationResult(
 /// (<c>provider\author\…</c>), with a journal that can move everything back.
 /// </summary>
 /// <remarks>
+/// Lifecycle overview:
+/// <list type="number">
+/// <item><see cref="Plan"/> inspects every root read-only, identifies 5-level candidates, merges author folder spellings deterministically, separates document merges from card moves, and detects collisions/duplicates.</item>
+/// <item><see cref="ApplyAsync"/> opens per-root append-only write-through JSONL journals, settles any interrupted run's dangling <c>begin</c> record, files implied ratings first, executes card moves one by one, merges per-folder metadata documents, repoints app stores, and prunes emptied legacy folders.</item>
+/// <item><see cref="RollbackAsync"/> reads the newest non-undone journal per root, restores backed-up documents first, moves cards back in reverse order, repoints stores, and removes newly emptied migration folders.</item>
+/// </list>
 /// Pure file work and decisions; the app supplies the rating store and the
 /// path-keyed stores through <see cref="LayoutMigrationSteps"/>.
 ///
@@ -197,6 +203,8 @@ internal static class LibraryLayoutMigration
                 .Select(p => Path.Combine(organized, p))
                 .Distinct(PathComparison.Comparer)
                 .ToList();
+            // Phase A: count files outside <root>\<organized>\<provider> (skipping symlinks/junctions via Walk)
+            // so the user knows upfront what the migration will leave untouched.
             outOfScope.AddRange(CountOutOfScope(root, providerDirs, ct));
 
             foreach (var provider in options.ProviderFolders
@@ -209,6 +217,8 @@ internal static class LibraryLayoutMigration
                 var entries = new List<(string Source, string[] Tail, int Rating, string OldFolder)>();
                 var existingNew = new Dictionary<string, string>(StringComparer.Ordinal);
 
+                // Phase B: strip up to 2 legacy prefix segments right under providerDir: [game] then [rating].
+                // Any file with skip == 0 already resides in the 3-level layout and is ignored here.
                 foreach (var file in EnumerateFiles(providerDir, ct))
                 {
                     var segments = Path.GetRelativePath(providerDir, file).Split(Path.DirectorySeparatorChar);
@@ -225,8 +235,9 @@ internal static class LibraryLayoutMigration
                     entries.Add((file, segments[skip..], rating, Path.Combine([providerDir, .. segments[..(skip + 1)]])));
                 }
 
-                // Author folders already in the new layout are merge targets,
-                // even when empty. Ordinal order makes a tie deterministic.
+                // Phase C: pick one canonical destination folder name per author id.
+                // Author folders already in the new layout are merge targets, even when empty;
+                // Ordinal ordering keeps ties deterministic across runs.
                 if (!isUnknown)
                 {
                     foreach (var folder in Directory.EnumerateDirectories(providerDir).Order(StringComparer.Ordinal))
@@ -268,6 +279,8 @@ internal static class LibraryLayoutMigration
                     }
                 }
 
+                // Phase D: project each source to its target path (handling Unknown loose vs grouped files),
+                // then split per-folder metadata documents (merges) from cards (first wins; rest become Duplicate/Collision stays).
                 var byDestination = new Dictionary<string, List<(string Source, int Rating)>>(PathComparison.Comparer);
                 foreach (var (source, rest, rating, _) in entries)
                 {
@@ -324,6 +337,7 @@ internal static class LibraryLayoutMigration
                     }
                 }
 
+                // Phase E: collect legacy game/rating subtrees for post-move empty-folder pruning.
                 foreach (var folder in EnumerateDirectories(providerDir, ct))
                 {
                     var first = Path.GetRelativePath(providerDir, folder).Split(Path.DirectorySeparatorChar)[0];
@@ -332,6 +346,7 @@ internal static class LibraryLayoutMigration
             }
         }
 
+        // Deepest paths first so child directories are removed before their parents.
         oldFolders.Sort((a, b) => b.Length.CompareTo(a.Length));
         // A rollback that did not finish is finished by rolling back again, never by migrating into it.
         return new LayoutMigrationPlan(roots, moves, merges, stays, filed, authorsMerged, outOfScope, oldFolders,
@@ -424,7 +439,11 @@ internal static class LibraryLayoutMigration
         IReadOnlyList<JournalSource>? Sources = null,
         DateTimeOffset? At = null);
 
-    /// <summary>One root's journal: JSON lines, each flushed to disk before the next step.</summary>
+    /// <summary>
+    /// One root's append-only JSONL journal: opened with <see cref="FileOptions.WriteThrough"/>
+    /// and flushed to disk after every entry; repairs a torn trailing line from an earlier crash
+    /// before appending new entries.
+    /// </summary>
     private sealed class Journal : IDisposable
     {
         private readonly FileStream _stream;
@@ -601,7 +620,9 @@ internal static class LibraryLayoutMigration
         var stopped = false;
         try
         {
-            // 1. A journal per root with work, continuing an unfinished one when there is.
+            // 1. Open one journal per root with work, continuing any unfinished run on that root.
+            // Resumed runs settle an interrupted move first and carry prior "moved" pairs into repoint
+            // in case the crashed run never updated path-keyed stores.
             foreach (var root in plan.Roots)
             {
                 bool Under(string path) => path.StartsWith(root + Path.DirectorySeparatorChar, PathComparison.Comparison);
@@ -629,7 +650,8 @@ internal static class LibraryLayoutMigration
                 }
             }
 
-            // 2. Every rating the old folders imply, on disk before anything moves.
+            // 2. Persist every rating implied by old folders before moving any file.
+            // Any card whose rating fails to save is recorded in notFiled and kept in place (RatingNotSaved).
             var notFiled = new HashSet<string>(PathComparison.Comparer);
             if (plan.Ratings.Count > 0)
             {
@@ -638,7 +660,8 @@ internal static class LibraryLayoutMigration
             }
             foreach (var journal in journals.Values) journal.Write(new JournalEntry("ratings", Length: plan.Ratings.Count));
 
-            // 3. The moves, one by one; cancellation only between files.
+            // 3. Execute moves sequentially; cancellation is checked only between files so no single move
+            // is aborted mid-flight, and Matches() rejects any file modified or removed since planning.
             var done = 0;
             foreach (var move in plan.Moves)
             {
@@ -690,15 +713,16 @@ internal static class LibraryLayoutMigration
                 progress?.Report(new(++done, plan.Moves.Count));
             }
 
-            // 4. Documents: merged after the files, so they only point at what moved.
+            // 4. Merge per-folder metadata documents after file moves, backing up originals beside the journal.
+            // 5. Repoint all path-keyed app stores non-cancelably for every moved pair so disk and stores stay in sync.
             foreach (var merge in plan.Merges)
                 await MergeAsync(merge, journals[merge.Root], stayed).ConfigureAwait(false);
 
-            // 5. Everything keyed by path follows, once per root.
             foreach (var (_, pairs) in repoint.Where(m => m.Value.Count > 0))
                 await steps.PathsMoved(pairs, CancellationToken.None).ConfigureAwait(false);
 
-            // 6. Old folders that are now empty, deepest first.
+            // 6. Prune emptied legacy folders deepest-first, associating each folder with its longest matching root
+            // so nested library roots still journal under the owning root.
             foreach (var folder in plan.OldFolders)
             {
                 if (!Directory.Exists(folder) || Directory.EnumerateFileSystemEntries(folder).Any()) continue;
@@ -888,7 +912,11 @@ internal static class LibraryLayoutMigration
 
     /// <summary>
     /// Moves everything one journal moved back, last first, with the same
-    /// guards. A file changed, moved or deleted since is skipped and reported.
+    /// guards. Phases are idempotent so an interrupted rollback can be re-run safely:
+    /// recreate pruned folders (<c>rmdir</c>), restore backed-up documents (<c>doc-restored</c>),
+    /// reverse unreturned moves (<c>returned</c>), repoint stores, delete emptied created folders
+    /// (<c>mkdir</c>), and mark <c>undo-stopped</c> or <c>undone</c>.
+    /// A file changed, moved, or deleted since migration is skipped and reported.
     /// Filed ratings stay: they agree with the folders the cards are back in.
     /// </summary>
     public static async Task<LayoutMigrationResult> RollbackAsync(

@@ -4,7 +4,6 @@ using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using KoikatsuSceneGallery.Services.Plugins;
-using Microsoft.UI.Xaml;
 using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.ViewModels;
@@ -67,7 +66,6 @@ internal sealed partial class ImportAuthorCheckViewModel : ObservableObject
 
     /// <summary>Whether an author check can work: something lists an author's posts and something reads their links.</summary>
     public bool CanCheckAuthors => _capabilities.All<IAuthorPostSource>().Count > 0 && _linkMatch.HasInspectors;
-    public Visibility AuthorCheckVisibility => CanCheckAuthors ? Visibility.Visible : Visibility.Collapsed;
 
     public bool HasReviewCards => _items.Count > 0;
 

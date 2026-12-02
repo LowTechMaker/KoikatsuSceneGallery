@@ -16,9 +16,16 @@ using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.ViewModels;
 
+/// <summary>
+/// Coordinates the import workflow across specialized sub-ViewModels (<see cref="Intake"/>,
+/// <see cref="ModsPane"/>, <see cref="LinkMatch"/>, <see cref="AuthorCheck"/>,
+/// <see cref="Review"/>, <see cref="Execution"/>, and <see cref="Assignment"/>) and the
+/// shared <see cref="Board"/>. Presentation and enablement rules are isolated in
+/// <see cref="Presentation"/> (<see cref="ImportPresentationState"/>) so this class remains
+/// focused on data orchestration, command routing, and concurrency boundaries.
+/// </summary>
 public partial class ImportViewModel : ObservableObject
 {
-
     private readonly ImportService _importService;
     private readonly ImportArtworkAssignment _artworkAssignment;
     private readonly ImportReviewEditService _reviewEditService;
@@ -33,55 +40,47 @@ public partial class ImportViewModel : ObservableObject
     // Flat collection used by ImportService (source of truth for all items)
     public ObservableCollection<ImportItem> Items => Board.Items;
 
-    // Tree collections for the matched tab
-
-    // Items whose artwork ID was parsed but API fetch returned null (deleted/private),
-    // grouped by artwork ID so multi-page posts stay together.
-
-    // Grouped collection for the unknown tab (filename didn't match any provider pattern)
-
-    // Flattened, UI-only projection of all workspace items. This deliberately does
-    // not replace the legacy groups used by the manual-assignment workflows.
-
     internal ImportReviewViewModel Review { get; }
     internal ImportExecutionViewModel Execution { get; }
     internal ImportAssignmentViewModel Assignment { get; }
 
-    // Authors available for manual assignment, split for grouped display
     private bool _suspendItemCollectionRefresh;
+    private ImportPresentationState _presentation = ImportPresentationState.Empty;
 
+    /// <summary>
+    /// Immutable presentation snapshot driving workspace visibility, empty/loading states, and command enablement.
+    /// </summary>
+    public ImportPresentationState Presentation
+    {
+        get => _presentation;
+        private set => SetProperty(ref _presentation, value);
+    }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanConfirmImport))]
-    [NotifyPropertyChangedFor(nameof(IsReviewWorkspaceEnabled))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshLibraryIndexCommand), nameof(ConfirmImportCommand))]
     public partial bool IsImporting { get; set; }
-
-
-
-
-
+    partial void OnIsImportingChanged(bool value) => RefreshPresentation();
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
     public partial bool HasItems { get; set; }
+    partial void OnHasItemsChanged(bool value) => RefreshPresentation();
 
-    public bool IsEmpty => !HasItems;
-    public bool IsIdle => !Intake.IsAnalyzing && !IsImporting;
-    public bool IsReviewWorkspaceEnabled => IsIdle && !IsResolvingReview;
+    public bool IsEmpty => Presentation.ShowDropZone;
+    public bool IsIdle => Presentation.IsIdle;
+    public bool IsReviewWorkspaceEnabled => Presentation.IsReviewWorkspaceEnabled;
+
     [ObservableProperty]
     public partial bool IsResolvingReview { get; set; }
     partial void OnIsResolvingReviewChanged(bool value)
     {
+        RefreshPresentation();
         NotifyReviewWorkspaceState();
         // A batch that finished during a review edit left its candidates waiting.
         if (!value)
             AutoImportIdentifiedAsync().Observe(_logger, "Import.AutoImport");
     }
-    public int ImportableCount => Items.Count(item => ImportReviewPolicy.CanExecute(item.Status, item.DestinationPath));
-    public bool CanConfirmImport => IsReviewWorkspaceEnabled && !LinkMatch.IsArtworkLookupPending
-        && (CardsToImportCount > 0 || ModsPane.InstallableCount > 0);
 
+    public int ImportableCount => Items.Count(item => ImportReviewPolicy.CanExecute(item.Status, item.DestinationPath));
+    public bool CanConfirmImport => Presentation.CanStartImport;
 
     /// <summary>
     /// Importable cards with no identified author. They go to the unknown
@@ -90,20 +89,7 @@ public partial class ImportViewModel : ObservableObject
     public int UnidentifiedImportableCount => Items.Count(item =>
         ImportReviewPolicy.CanExecute(item.Status, item.DestinationPath)
         && !ImportReviewPolicy.IsIdentified(item.Status, !string.IsNullOrWhiteSpace(item.AuthorId)));
-    public Visibility AnalysisLoadingVisibility => Intake.IsAnalyzing ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility UnknownEmptyVisibility => !Intake.IsAnalyzing && !HasUnknownItems
-        ? Visibility.Visible
-        : Visibility.Collapsed;
-    public Visibility UnknownLoadingVisibility => Intake.IsAnalyzing && !HasUnknownItems
-        ? Visibility.Visible
-        : Visibility.Collapsed;
 
-    public Visibility EmptyReviewWorkspaceVisibility => !Intake.IsAnalyzing && Review.ReviewStates.Count == 0
-        ? Visibility.Visible
-        : Visibility.Collapsed;
-    public Visibility FilteredReviewEmptyVisibility => !Intake.IsAnalyzing && Review.ReviewStates.Count > 0 && Review.ReviewedItemsView.Count == 0
-        ? Visibility.Visible
-        : Visibility.Collapsed;
     public string ImportActionText => LinkMatch.IsArtworkLookupPending
         ? GetLocalizedString("Import_Action_LookupPending")
         : string.Format(GetLocalizedString("Import_ActionCount"), ImportableCount);
@@ -122,7 +108,8 @@ public partial class ImportViewModel : ObservableObject
     private void ScheduleLinkMatch(string? input) => LinkMatch.Schedule(input);
 
     private void ClearLinkMatch() => LinkMatch.Clear();
-    internal ImportAuthorCheckViewModel AuthorCheck { get; }
+
+    internal ImportAuthorCheckViewModel AuthorCheck { get; }
 
 
 
@@ -146,8 +133,8 @@ public partial class ImportViewModel : ObservableObject
     public partial bool HasFetchFailedItems { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UnknownEmptyVisibility), nameof(UnknownLoadingVisibility))]
     public partial bool HasUnknownItems { get; set; }
+    partial void OnHasUnknownItemsChanged(bool value) => RefreshPresentation();
 
     public int AnalysisPendingCount => Board.AnalyzingItems.Count;
 
@@ -178,13 +165,12 @@ public partial class ImportViewModel : ObservableObject
 
     /// <summary>Whether unidentified cards go to the unknown folder with the rest. Shown, with their count, beside the import button.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ImportPlanText), nameof(CanConfirmImport))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmImportCommand))]
+    [NotifyPropertyChangedFor(nameof(ImportPlanText))]
     public partial bool IncludeUnidentified { get; set; } = true;
+    partial void OnIncludeUnidentifiedChanged(bool value) => RefreshPresentation();
 
-    public int CardsToImportCount => IncludeUnidentified ? ImportableCount : ImportableCount - UnidentifiedImportableCount;
+    public int CardsToImportCount => Presentation.CardsToImportCount;
     public string IncludeUnidentifiedText => string.Format(GetLocalizedString("Import_IncludeUnidentified"), UnidentifiedImportableCount);
-    public Visibility IncludeUnidentifiedVisibility => UnidentifiedImportableCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>What pressing Import will do, in a sentence.</summary>
     public string ImportPlanText
@@ -282,7 +268,11 @@ public partial class ImportViewModel : ObservableObject
         ModsPane = new ImportModsViewModel(settingsService, logger, path => Intake.ArchiveNameOf(path), activityCenter);
         ModsPane.ModsChanged += OnModsChanged;
         ModsPane.SelectionChanged += OnModSelectionChanged;
-        ModsPane.StatusChanged += () => NotifyReviewWorkspaceState();
+        ModsPane.StatusChanged += () =>
+        {
+            RefreshPresentation();
+            NotifyReviewWorkspaceState();
+        };
 
         LinkMatch = new ImportLinkMatchViewModel(
             importService,
@@ -353,6 +343,46 @@ public partial class ImportViewModel : ObservableObject
         Board.FetchFailedChanged += OnBoardFetchFailedChanged;
         Board.UnknownChanged += OnBoardUnknownChanged;
         Intake.PropertyChanged += OnIntakePropertyChanged;
+
+        RefreshPresentation();
+    }
+
+    private void RefreshPresentation()
+    {
+        if (Assignment is null) return;
+
+        var next = ImportPresentationState.From(new ImportPresentationInput(
+            HasItems: HasItems,
+            IsAnalyzing: Intake.IsAnalyzing,
+            IsImporting: IsImporting,
+            IsResolvingReview: IsResolvingReview,
+            IsArtworkLookupPending: LinkMatch.IsArtworkLookupPending,
+            HasUnknownItems: HasUnknownItems,
+            IncludeUnidentified: IncludeUnidentified,
+            ImportableCount: ImportableCount,
+            UnidentifiedImportableCount: UnidentifiedImportableCount,
+            InstallableModsCount: ModsPane.InstallableCount,
+            ReviewItemCount: Review.ReviewStates.Count,
+            FilteredReviewItemCount: Review.ReviewedItemsView.Count,
+            SelectedReviewCount: Review.SelectedReviewCount,
+            HasActiveRatingFilter: Review.SelectedReviewFilter != "All",
+            HasReviewBatchStatus: !string.IsNullOrWhiteSpace(Review.ReviewBatchStatusText),
+            HasLinkMatchText: !string.IsNullOrWhiteSpace(LinkMatch.LinkMatchText),
+            HasLinkMissingText: !string.IsNullOrWhiteSpace(LinkMatch.LinkMissingText),
+            HasLinkUnstartedText: !string.IsNullOrWhiteSpace(LinkMatch.LinkUnstartedText),
+            HasLinkInLibraryText: !string.IsNullOrWhiteSpace(LinkMatch.LinkInLibraryText),
+            CanCheckAuthors: AuthorCheck.CanCheckAuthors));
+
+        if (next == _presentation) return;
+
+        Presentation = next;
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsIdle));
+        OnPropertyChanged(nameof(IsReviewWorkspaceEnabled));
+        OnPropertyChanged(nameof(CanConfirmImport));
+        OnPropertyChanged(nameof(CardsToImportCount));
+        ConfirmImportCommand.NotifyCanExecuteChanged();
+        RefreshLibraryIndexCommand.NotifyCanExecuteChanged();
     }
 
     private void OnBoardAnalyzingChanged()
@@ -391,25 +421,24 @@ public partial class ImportViewModel : ObservableObject
     }
 
     private void OnReviewPropertyChanged(object? sender, PropertyChangedEventArgs e)
-        => OnPropertyChanged(e.PropertyName);
+    {
+        OnPropertyChanged(e.PropertyName);
+        if (e.PropertyName == nameof(ImportReviewViewModel.ReviewBatchStatusText))
+            RefreshPresentation();
+    }
 
     private void OnExecutionPropertyChanged(object? sender, PropertyChangedEventArgs e)
         => OnPropertyChanged(e.PropertyName);
 
     private void RaiseImportStateTexts()
     {
-        OnPropertyChanged(nameof(CanConfirmImport));
-        OnPropertyChanged(nameof(IsReviewWorkspaceEnabled));
+        RefreshPresentation();
         OnPropertyChanged(nameof(ImportableCount));
-        OnPropertyChanged(nameof(EmptyReviewWorkspaceVisibility));
-        ConfirmImportCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ImportActionText));
         OnPropertyChanged(nameof(ImportCompactActionText));
         OnPropertyChanged(nameof(ImportPlanText));
-        OnPropertyChanged(nameof(CardsToImportCount));
         OnPropertyChanged(nameof(ModsPane.InstallableCount));
         OnPropertyChanged(nameof(IncludeUnidentifiedText));
-        OnPropertyChanged(nameof(IncludeUnidentifiedVisibility));
     }
 
     private void OnAuthorCheckPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -418,25 +447,25 @@ public partial class ImportViewModel : ObservableObject
     private void OnLinkMatchPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         OnPropertyChanged(e.PropertyName);
+        if (e.PropertyName is nameof(ImportLinkMatchViewModel.IsArtworkLookupPending)
+            or nameof(ImportLinkMatchViewModel.LinkMatchText)
+            or nameof(ImportLinkMatchViewModel.LinkMissingText)
+            or nameof(ImportLinkMatchViewModel.LinkUnstartedText)
+            or nameof(ImportLinkMatchViewModel.LinkInLibraryText))
+        {
+            RefreshPresentation();
+        }
         if (e.PropertyName is nameof(ImportLinkMatchViewModel.IsArtworkLookupPending))
             NotifyReviewWorkspaceState();
     }
-
-
 
     private void OnIntakePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
             case nameof(ImportIntakeViewModel.IsAnalyzing):
+                RefreshPresentation();
                 OnPropertyChanged("IsAnalyzing");
-                OnPropertyChanged(nameof(IsIdle));
-                OnPropertyChanged(nameof(CanConfirmImport));
-                OnPropertyChanged(nameof(AnalysisLoadingVisibility));
-                OnPropertyChanged(nameof(UnknownEmptyVisibility));
-                OnPropertyChanged(nameof(UnknownLoadingVisibility));
-                RefreshLibraryIndexCommand.NotifyCanExecuteChanged();
-                ConfirmImportCommand.NotifyCanExecuteChanged();
                 OnIntakeIsAnalyzingChanged();
                 break;
             case nameof(ImportIntakeViewModel.AnalysisTotalCount):
@@ -491,10 +520,10 @@ public partial class ImportViewModel : ObservableObject
         QueueItemRefresh();
     }
 
-    // Every property an import step sets on a card lands here. A step touches hundreds of
-    // cards and several properties on each, and each landing used to recount every card and
-    // re-reconcile the whole review list, which is quadratic and froze the page. The counts
-    // and the list are only read once the step is over, so one pass per dispatcher turn serves.
+    // Background Phase 2 analysis publishes metadata onto ImportItems via AwaitedUiPublication,
+    // which triggers PropertyChanged on the UI thread for hundreds of cards in rapid bursts.
+    // Because counts and the review list are only observed once the dispatcher turn settles,
+    // QueueItemRefresh coalesces those bursts into a single recount + review reconcile per turn.
     private bool _itemRefreshQueued;
 
     private void QueueItemRefresh()
@@ -532,10 +561,9 @@ public partial class ImportViewModel : ObservableObject
             return;
         }
 
-        // Phase 2 completes through a dispatcher callback.  The preceding
-        // destination pass can therefore have observed this item while it was
-        // still Analyzing and skipped it.  Coalesce one final pass after Ready
-        // transitions so every accepted card receives a destination.
+        // Phase 2 completes through AwaitedUiPublication on the dispatcher. An earlier
+        // destination pass can therefore have observed this item while it was still Analyzing
+        // and skipped it; coalesce one final resolution pass so every ready card gets a destination.
         if (Board.AnalyzingItems.Contains(item))
         {
             if (item.AuthorId is not null)
@@ -551,12 +579,6 @@ public partial class ImportViewModel : ObservableObject
     private void PlaceItemInTree(ImportItem item) => Board.PlaceItemInTree(item);
 
     private void MoveFetchFailed(ImportItem item) => Board.MoveFetchFailed(item);
-
-
-
-
-
-
 
     public Task<ReverseImageSearchResult?> SearchSauceNaoForFetchFailedGroupAsync(
         ImportArtworkGroup group,
@@ -587,31 +609,15 @@ public partial class ImportViewModel : ObservableObject
 
     private void FlushPendingUnknowns() => Board.FlushPendingUnknowns();
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // Cards from finished batches whose file name gave an artwork id. Checked
     // once nothing else runs, then cleared; whatever does not qualify stays
     // in the review workspace like any other card.
     private readonly HashSet<ImportItem> _autoImportCandidates = [];
 
     /// <summary>
-    /// Everything a finished analysis batch sets off: publish the unknown groups, resolve
-    /// destinations, remember the cards the auto-import may take, and report rejected files.
+    /// Runs after <see cref="ImportService.AnalyzeAsync"/> finishes a batch: because AnalyzeAsync
+    /// already committed items to <see cref="Board"/> via <c>AwaitedUiPublication</c>,
+    /// <see cref="Items"/> is coherent before we publish unknowns, resolve destinations, and queue auto-import.
     /// </summary>
     private async Task OnBatchAnalyzedAsync(IReadOnlyList<ImportItem> newItems, int rejected, CancellationToken ct)
     {
@@ -644,9 +650,9 @@ public partial class ImportViewModel : ObservableObject
     /// user to confirm them.
     /// </summary>
     /// <remarks>
-    /// Waits for every batch to finish, because another batch's destination
-    /// resolution would otherwise run over cards being moved. The last batch
-    /// to finish, or the import that was running, picks up the rest.
+    /// Waits for <see cref="IsReviewWorkspaceEnabled"/> so auto-import never races another
+    /// active analysis batch, an ongoing import transaction, or a review edit that might move
+    /// or modify the same cards.
     /// </remarks>
     private async Task AutoImportIdentifiedAsync()
     {
@@ -729,6 +735,9 @@ public partial class ImportViewModel : ObservableObject
 
 
 
+    // Cancel all three async pipelines (intake analysis/extract, coordinator resolution,
+    // and execution transaction) before clearing workspace state so in-flight AwaitedUiPublication
+    // callbacks cannot re-populate or mutate cleared items.
     [RelayCommand]
     private void Clear()
     {
@@ -788,6 +797,7 @@ public partial class ImportViewModel : ObservableObject
 
     private void RegroupUnknowns() => Board.RegroupUnknowns();
 
+    // Coalesces rapid threshold/similarity/ready-state changes into the single active resolution pass.
     private async Task DebouncedReResolveAsync()
     {
         try
@@ -797,6 +807,9 @@ public partial class ImportViewModel : ObservableObject
         catch (OperationCanceledException ex) { _logger.LogError("Import.DebouncedResolveCanceled", ex); }
     }
 
+    // Delegates to ImportService's ImportResolutionCoordinator<ResolveDiagnosticResult>, which
+    // serializes background library indexing, cancels superseded requests, coalesces bursts, and
+    // publishes back to the UI thread through AwaitedUiPublication so stale runs never overwrite newer edits.
     private async Task ReResolveDestinationsAsync(CancellationToken ct = default, bool debounce = false)
     {
         var diagnostics = await _importService.ReResolveWithDetailedDiagnosticsAsync(
@@ -974,6 +987,12 @@ public partial class ImportViewModel : ObservableObject
         CompletedCount = Items.Count(i => i.Status == ImportItemStatus.Completed);
         ReadyWithoutDestinationCount = Items.Count(i => i.Status == ImportItemStatus.ReadyToImport
                                                         && string.IsNullOrWhiteSpace(i.DestinationPath));
+        RefreshPresentation();
+        OnPropertyChanged(nameof(ImportableCount));
+        OnPropertyChanged(nameof(ImportActionText));
+        OnPropertyChanged(nameof(ImportCompactActionText));
+        OnPropertyChanged(nameof(ImportPlanText));
+        OnPropertyChanged(nameof(IncludeUnidentifiedText));
     }
 
 
