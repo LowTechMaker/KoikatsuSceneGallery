@@ -73,7 +73,8 @@ compare/
 /.agents/
 /.codex/
 /docs/*
-# Versioned plugin engineering contracts; unrelated local work notes remain ignored.
+# Versioned engineering contracts; unrelated local work notes remain ignored.
+!/docs/app-conventions.md
 !/docs/plugin-conventions.md
 !/docs/plugin-architecture.md
 !/docs/plugin-refactor-handoff.md
