@@ -283,6 +283,42 @@ public sealed partial class ArtworkRefetchScanTests : IDisposable
     }
 
     [Fact]
+    public async Task StopAsyncFlushesPendingGoneAndRunStateToDisk()
+    {
+        Card("Gone (5001)", "x.png");
+        Card("Gone (5002)", "x.png");
+        Card("Wait (5003)", "a.png");
+
+        var calls = 0;
+        var enteredWait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _provider.FetchOverride = async (_, ct) =>
+        {
+            if (Interlocked.Increment(ref calls) <= 2)
+                return ArtworkFetchResult.Gone;
+
+            enteredWait.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return ArtworkFetchResult.Failed;
+        };
+
+        using var refetch = Service();
+        await refetch.ScanAsync("pixiv", resume: false);
+        await Until(() => refetch.Phase == ArtworkRefetchPhase.Scanned);
+
+        refetch.Start("pixiv");
+        await enteredWait.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+        await refetch.StopAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        await Until(() => refetch.Phase == ArtworkRefetchPhase.Stopped);
+
+        using var next = Service();
+        Assert.True(next.HasUnfinishedRun("pixiv"));
+        await next.ScanAsync("pixiv", resume: false);
+        await Until(() => next.Phase == ArtworkRefetchPhase.Scanned);
+        Assert.Equal(2, next.KnownGone);
+    }
+
+    [Fact]
     public async Task AMissingOnlyRunFetchesOnlyWhatHasNoDataAndLeavesTheRestByteForByte()
     {
         Card("Title (1001)", "a.png");

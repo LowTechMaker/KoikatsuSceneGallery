@@ -214,9 +214,11 @@ public sealed class UsageRecordService : IDisposable
         if (lines.Length <= UsageLogFormat.MaxEntries) return;
 
         var kept = UsageLogFormat.Trim(UsageLogFormat.Parse(lines));
-        var temp = _logPath + ".tmp";
-        await File.WriteAllLinesAsync(temp, kept.Select(UsageLogFormat.Serialize), Encoding.UTF8).ConfigureAwait(false);
-        File.Move(temp, _logPath, overwrite: true);
+        await AtomicFileReplace.WriteLinesAsync(
+            _logPath,
+            kept.Select(UsageLogFormat.Serialize),
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            CancellationToken.None).ConfigureAwait(false);
     }
 
     public void Dispose()

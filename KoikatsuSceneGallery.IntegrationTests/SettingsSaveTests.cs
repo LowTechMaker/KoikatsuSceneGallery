@@ -131,6 +131,49 @@ public sealed class SettingsSaveTests : IDisposable
         Assert.Equal("Updated", saved.LocalFolderName);
     }
 
+    [Fact]
+    public async Task SettingsViewModelCoalescesBurstPropertyChangesIntoSingleDiskSave()
+    {
+        var settings = new CountingSettingsService(ConfigPath);
+        var logger = new SilentLogger();
+        using var viewModel = new SettingsViewModel(
+            settings,
+            new ThumbnailCacheService(logger, Path.Combine(_root, "thumbs")),
+            () => null,
+            () => null,
+            logger,
+            saveDebounce: TimeSpan.FromMilliseconds(150));
+        viewModel.Load(new SettingsService.ConfigData());
+
+        viewModel.CacheLength = 250;
+        viewModel.LocalFolderName = "BurstLocal";
+        viewModel.ShowFileNames = false;
+        viewModel.ScrollToTopOnSort = false;
+        viewModel.ImportSubfolder = "BurstImport";
+
+        await viewModel.FlushAsync().WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Equal(1, settings.SaveCount);
+        var saved = await settings.LoadConfigAsync();
+        Assert.Equal(250, saved.CacheLength);
+        Assert.Equal("BurstLocal", saved.LocalFolderName);
+        Assert.False(saved.ShowFileNames);
+        Assert.False(saved.ScrollToTopOnSort);
+        Assert.Equal("BurstImport", saved.ImportSubfolder);
+    }
+
+    private sealed class CountingSettingsService(string configPath) : SettingsService(configPath)
+    {
+        private int _saveCount;
+        public int SaveCount => Volatile.Read(ref _saveCount);
+
+        public override Task SaveConfigAsync(ConfigData config)
+        {
+            Interlocked.Increment(ref _saveCount);
+            return base.SaveConfigAsync(config);
+        }
+    }
+
     private sealed class GatedSettingsService(string configPath) : SettingsService(configPath)
     {
         private readonly TaskCompletionSource _firstEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);

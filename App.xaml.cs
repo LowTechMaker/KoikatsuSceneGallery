@@ -325,7 +325,7 @@ public partial class App : Application
             new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose),
             new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); }),
             new(usageRecordService.StopAsync, usageRecordService.Dispose),
-            new(settingsViewModel.FlushAsync, static () => { }),
+            new(settingsViewModel.FlushAsync, settingsViewModel.Dispose),
             new(cardStates.StopAsync, cardStates.Dispose)
         ];
         if (artworkRefetch is not null)

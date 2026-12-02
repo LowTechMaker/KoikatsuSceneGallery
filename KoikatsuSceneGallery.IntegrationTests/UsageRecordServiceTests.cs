@@ -1,3 +1,5 @@
+using KoikatsuSceneGallery.Helpers;
+using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 
 namespace KoikatsuSceneGallery.IntegrationTests;
@@ -182,5 +184,23 @@ public class UsageRecordServiceTests : IDisposable
         var entry = Assert.Single(persisted);
         Assert.Equal(RemotePath, entry.FilePath);
         Assert.Empty(await service.ReadAsync());
+    }
+
+    [Fact]
+    public async Task TrimIfOversizedReplacesLogAtomicallyWithNoLeftoverTempFiles()
+    {
+        var stamp = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.FromHours(8));
+        var seedLines = Enumerable.Range(0, UsageLogFormat.MaxEntries + 5)
+            .Select(i => UsageLogFormat.Serialize(new UsageRecord(stamp.AddSeconds(i), "Seed", $@"C:\lib\seed_{i}.png", null)));
+        await File.WriteAllLinesAsync(LogPath, seedLines);
+
+        using var service = Create(new SilentLogger(), now: () => stamp.AddDays(1));
+        service.Record([RemotePath], "Browser.Drag");
+        await service.DrainAsync();
+
+        var records = await service.ReadAsync();
+        Assert.Equal(UsageLogFormat.MaxEntries, records.Count);
+        Assert.Equal(RemotePath, records[0].FilePath);
+        Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
     }
 }

@@ -8,23 +8,7 @@ namespace KoikatsuSceneGallery.Services;
 internal static class AtomicTextFile
 {
     public static void Write(string path, Action<Stream> write)
-    {
-        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                write(stream);
-                stream.Flush(flushToDisk: true);
-            }
-            File.Move(temporaryPath, path, overwrite: true);
-            temporaryPath = null;
-        }
-        finally
-        {
-            if (temporaryPath is not null) File.Delete(temporaryPath);
-        }
-    }
+        => AtomicFileReplace.Write(path, write);
 
     public static void WriteAllText(string path, string text)
         => Write(path, stream =>

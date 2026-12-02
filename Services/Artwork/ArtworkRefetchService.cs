@@ -49,6 +49,7 @@ public sealed record ArtworkRestoreReport(DateTimeOffset BackupCreatedAt, int Re
 public sealed partial class ArtworkRefetchService : ObservableObject, IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly TimeSpan DefaultSaveDebounce = TimeSpan.FromMilliseconds(250);
 
     private readonly AuthorPostService _posts;
     private readonly SidecarBackupStore _backups;
@@ -57,6 +58,8 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
     private readonly Action _onCompleted;
     private readonly string _statePath;
     private readonly string _gonePath;
+    private readonly AsyncDebouncedSaver _runsSaver;
+    private readonly AsyncDebouncedSaver _goneSaver;
     private readonly object _gate = new();
     private Dictionary<string, RunRecord> _runs;
     // Artworks the platform has said are not there, per platform. Kept across
@@ -89,6 +92,14 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
         _onCompleted = onCompleted;
         _statePath = statePath ?? Path.Combine(AppPaths.LocalFolder, AppFiles.ArtworkRefetchState);
         _gonePath = Path.Combine(Path.GetDirectoryName(_statePath)!, AppFiles.ArtworkRefetchGone);
+        _runsSaver = new AsyncDebouncedSaver(
+            SaveRunsAsync,
+            DefaultSaveDebounce,
+            ex => _logger.LogError("ArtworkRefetch.SaveState", ex, _statePath));
+        _goneSaver = new AsyncDebouncedSaver(
+            SaveGoneAsync,
+            DefaultSaveDebounce,
+            ex => _logger.LogError("ArtworkRefetch.SaveGone", ex, _gonePath));
         _runs = LoadRuns();
         _gone = LoadGone();
     }
@@ -279,7 +290,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
                     _runs[providerId] = new RunRecord(DateTimeOffset.UtcNow, null, BackupId: null, scope);
                 }
             }
-            SaveRuns();
+            _runsSaver.Schedule();
 
             var gone = GoneSnapshot(providerId);
             var pending = scan.Posts
@@ -337,7 +348,8 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
             var result = await Task.Run(() => _backups.RestoreAsync(backup, CancellationToken.None)).ConfigureAwait(false);
             lock (_gate)
                 _runs.Remove(backup.ProviderId);
-            SaveRuns();
+            _runsSaver.Schedule();
+            await _runsSaver.FlushAsync().ConfigureAwait(false);
             _scan = null;
             Publish(() =>
             {
@@ -378,13 +390,22 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
             if (_stopTask is not null) return _stopTask;
             _stopping = true;
             cts = _cts;
-            stopTask = _stopTask = _activeDone?.Task ?? Task.CompletedTask;
+            var active = _activeDone?.Task;
+            _stopTask = StopCoreAsync(active);
+            stopTask = _stopTask;
         }
         if (cts is not null)
         {
             try { cts.Cancel(); } catch (ObjectDisposedException) { }
         }
         return stopTask;
+    }
+
+    private async Task StopCoreAsync(Task? active)
+    {
+        if (active is not null)
+            await active.ConfigureAwait(false);
+        await FlushPersistenceAsync().ConfigureAwait(false);
     }
 
     public void Dispose()
@@ -399,6 +420,8 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
         {
             try { cts.Cancel(); } catch (ObjectDisposedException) { }
         }
+        _runsSaver.Dispose();
+        _goneSaver.Dispose();
     }
 
     private async Task RunAsync(string providerId, IReadOnlyList<AuthorPost> pending, CancellationTokenSource cts)
@@ -447,7 +470,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
                     case ArtworkFetchStatus.Gone:
                         gone++;
                         consecutiveFailures = 0;
-                        MarkGone(providerId, post.ArtworkId.Id, save: gone % 25 == 0);
+                        MarkGone(providerId, post.ArtworkId.Id);
                         break;
                     default:
                         failed++;
@@ -470,7 +493,8 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
                 if (_runs.TryGetValue(providerId, out var run))
                     _runs[providerId] = run with { CompletedAt = DateTimeOffset.UtcNow };
             }
-            SaveRuns();
+            _runsSaver.Schedule();
+            await FlushPersistenceAsync().ConfigureAwait(false);
             _scan = null;
             Publish(() => Phase = ArtworkRefetchPhase.Completed);
         }
@@ -485,7 +509,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
         }
         finally
         {
-            if (gone > 0) SaveGone();
+            await FlushPersistenceAsync().ConfigureAwait(false);
             End(cts);
             // Whatever was written is on disk now, finished or not; the pages
             // that read sidecars are told either way, unless the app is closing.
@@ -524,7 +548,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
                 if (_runs.TryGetValue(providerId, out var run))
                     _runs[providerId] = run with { BackupId = backup.Id };
             }
-            SaveRuns();
+            _runsSaver.Schedule();
             return true;
         }
         catch (OperationCanceledException)
@@ -594,7 +618,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
             return _gone.TryGetValue(providerId, out var ids) ? [.. ids] : [];
     }
 
-    private void MarkGone(string providerId, string artworkId, bool save)
+    private void MarkGone(string providerId, string artworkId)
     {
         lock (_gate)
         {
@@ -602,8 +626,11 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
                 _gone[providerId] = ids = new HashSet<string>(StringComparer.Ordinal);
             ids.Add(artworkId);
         }
-        if (save) SaveGone();
+        _goneSaver.Schedule();
     }
+
+    private Task FlushPersistenceAsync()
+        => Task.WhenAll(_runsSaver.FlushAsync(), _goneSaver.FlushAsync());
 
     private Dictionary<string, HashSet<string>> LoadGone()
     {
@@ -626,15 +653,14 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
         return new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private void SaveGone()
+    private async Task SaveGoneAsync(CancellationToken ct)
     {
         Dictionary<string, string[]> snapshot;
         lock (_gate)
             snapshot = _gone.ToDictionary(pair => pair.Key, pair => pair.Value.Order(StringComparer.Ordinal).ToArray());
         try
         {
-            AtomicJsonFile.WriteAsync(_gonePath, snapshot, JsonOptions, CancellationToken.None)
-                .GetAwaiter().GetResult();
+            await AtomicJsonFile.WriteAsync(_gonePath, snapshot, JsonOptions, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -667,15 +693,14 @@ public sealed partial class ArtworkRefetchService : ObservableObject, IDisposabl
         return new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private void SaveRuns()
+    private async Task SaveRunsAsync(CancellationToken ct)
     {
         Dictionary<string, RunRecord> snapshot;
         lock (_gate)
             snapshot = new(_runs, StringComparer.OrdinalIgnoreCase);
         try
         {
-            AtomicJsonFile.WriteAsync(_statePath, snapshot, JsonOptions, CancellationToken.None)
-                .GetAwaiter().GetResult();
+            await AtomicJsonFile.WriteAsync(_statePath, snapshot, JsonOptions, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

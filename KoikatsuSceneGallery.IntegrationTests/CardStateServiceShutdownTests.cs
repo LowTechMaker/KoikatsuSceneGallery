@@ -99,6 +99,57 @@ public sealed class CardStateServiceShutdownTests : IDisposable
         Assert.True(service.Has(movedFile, CardFlag.Liked));
     }
 
+    [Fact]
+    public async Task MarkUsedCoalescesRapidCallsIntoASingleStoreWrite()
+    {
+        var fileA = Path.Combine(_root, "a.png");
+        var fileB = Path.Combine(_root, "b.png");
+        File.WriteAllBytes(fileA, [0x89, 0x50, 0x4E, 0x47]);
+        File.WriteAllBytes(fileB, [0x89, 0x50, 0x4E, 0x47]);
+
+        var store = new CardStateStore();
+        using var service = new CardStateService(
+            store,
+            () => [_root],
+            new SilentLogger(),
+            (path, _) => path.EndsWith("a.png", StringComparison.OrdinalIgnoreCase) ? "hash-a" : "hash-b",
+            markUsedDebounce: TimeSpan.FromMilliseconds(50));
+
+        service.MarkUsed([fileA]);
+        service.MarkUsed([fileB]);
+        service.MarkUsed([fileA]);
+
+        await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Equal(1, store.WriteCount);
+        Assert.Equal(2, service.Get(fileA)?.UseCount);
+        Assert.Equal(1, service.Get(fileB)?.UseCount);
+    }
+
+    [Fact]
+    public async Task StopAsyncFlushesBufferedMarkUsedBeforeDebounceExpires()
+    {
+        var fileA = Path.Combine(_root, "a.png");
+        var fileB = Path.Combine(_root, "b.png");
+        File.WriteAllBytes(fileA, [0x89, 0x50, 0x4E, 0x47]);
+        File.WriteAllBytes(fileB, [0x89, 0x50, 0x4E, 0x47]);
+
+        var store = new CardStateStore();
+        using var service = new CardStateService(
+            store,
+            () => [_root],
+            new SilentLogger(),
+            (path, _) => path.EndsWith("a.png", StringComparison.OrdinalIgnoreCase) ? "hash-a" : "hash-b",
+            markUsedDebounce: TimeSpan.FromSeconds(30));
+
+        service.MarkUsed([fileA]);
+        await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        service.MarkUsed([fileB]);
+
+        Assert.Equal(1, service.Get(fileA)?.UseCount);
+        Assert.Null(service.Get(fileB));
+    }
+
     private sealed class SilentLogger : IAppLogger
     {
         public void LogError(string operation, Exception exception, string? context = null) { }

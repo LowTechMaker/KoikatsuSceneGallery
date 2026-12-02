@@ -90,17 +90,12 @@ public class SettingsService
         await _gate.WaitAsync();
         try
         {
-            // A fresh name every time: a fixed "config.json.tmp" can be stuck "delete
-            // pending" behind a scanner that still holds the previous one, and Windows
-            // answers "access denied" to anyone creating it again until that handle goes.
-            var tempPath = $"{_configPath}.{Guid.NewGuid():N}.tmp";
             Exception? tempFailure = null;
             try
             {
-                await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    await JsonSerializer.SerializeAsync(stream, config, JsonOptions);
-
-                if (await TryReplaceAsync(tempPath)) return;
+                await AtomicJsonFile.WriteAsync(_configPath, config, JsonOptions, CancellationToken.None)
+                    .ConfigureAwait(false);
+                return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
@@ -112,49 +107,18 @@ public class SettingsService
             // that is still open.
             try
             {
-                await using (var target = new FileStream(_configPath, FileMode.Create, FileAccess.Write, FileShare.Read))
-                    await JsonSerializer.SerializeAsync(target, config, JsonOptions);
+                await using var target = new FileStream(_configPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                await JsonSerializer.SerializeAsync(target, config, JsonOptions);
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 throw SettingsSaveException.Create(_configPath, tempFailure, ex);
-            }
-            finally
-            {
-                TryDelete(tempPath);
             }
         }
         finally
         {
             _gate.Release();
         }
-    }
-
-    /// <summary>
-    /// Puts the new file in place. Windows answers "access denied" when the config is
-    /// open elsewhere (a reader, a syncing or scanning process) — transiently — so it is
-    /// retried briefly before giving up.
-    /// </summary>
-    private async Task<bool> TryReplaceAsync(string tempPath)
-    {
-        for (int attempt = 0; ; attempt++)
-        {
-            try
-            {
-                File.Move(tempPath, _configPath, overwrite: true);
-                return true;
-            }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-            {
-                if (attempt >= 4) return false;
-                await Task.Delay(40 * (attempt + 1));
-            }
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try { File.Delete(path); } catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { }
     }
 
     public async Task<List<string>> LoadFolderPathsAsync()

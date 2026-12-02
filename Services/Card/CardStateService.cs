@@ -10,6 +10,8 @@ namespace KoikatsuSceneGallery.Services;
 /// </summary>
 internal sealed class CardStateService : IDisposable
 {
+    private static readonly TimeSpan DefaultMarkUsedDebounce = TimeSpan.FromMilliseconds(250);
+
     private readonly CardStateStore _store;
     private readonly Func<string[]> _getRoots;
     private readonly IAppLogger _logger;
@@ -21,6 +23,11 @@ internal sealed class CardStateService : IDisposable
     // same cards twice before either remembered them.
     private readonly SemaphoreSlim _reconcileGate = new(1, 1);
     private readonly AsyncOperationDrain _operations = new();
+    private readonly Lock _pendingUsedLock = new();
+    private readonly List<string> _pendingUsed = [];
+    private readonly AsyncDebouncedSaver _usedSaver;
+    private string[] _pendingRoots = [];
+    private int _stopping;
     private int _disposed;
 
     public CardStateService(CardStateStore store, SettingsViewModel settings, IAppLogger logger)
@@ -35,13 +42,18 @@ internal sealed class CardStateService : IDisposable
         CardStateStore store,
         Func<string[]> getRoots,
         IAppLogger logger,
-        Func<string, CancellationToken, string?>? computeHash = null)
+        Func<string, CancellationToken, string?>? computeHash = null,
+        TimeSpan? markUsedDebounce = null)
     {
         _store = store;
         _getRoots = getRoots;
         _logger = logger;
         _computeHash = computeHash ?? CardPayloadHash.TryCompute;
         _reconciler = new CardStateReconciler(store, _computeHash);
+        _usedSaver = new AsyncDebouncedSaver(
+            FlushPendingUsedAsync,
+            markUsedDebounce ?? DefaultMarkUsedDebounce,
+            ex => _logger.LogError("CardState.MarkUsed", ex));
     }
 
     /// <summary>Raised with the card's full path, on a background thread.</summary>
@@ -258,37 +270,63 @@ internal sealed class CardStateService : IDisposable
 
     /// <summary>
     /// Records the cards as used. Called from drag and copy handlers, which
-    /// run on the UI thread and must not wait for disk: this returns at once.
+    /// run on the UI thread and must not wait for disk: this returns at once
+    /// and coalesces bursts onto a single background store write.
     /// </summary>
     public void MarkUsed(IReadOnlyList<string> filePaths)
     {
-        var roots = Roots();
-        var lease = _operations.TryEnter();
-        if (lease is null) return;
+        if (filePaths.Count == 0) return;
 
-        Task.Run(async () =>
+        var roots = Roots();
+        lock (_pendingUsedLock)
         {
-            try
-            {
-                _store.EnsureLoaded(roots);
-                foreach (var path in filePaths)
-                {
-                    if (_computeHash(path, CancellationToken.None) is { } hash)
-                        await _store.MarkUsedAsync(path, hash).ConfigureAwait(false);
-                }
-            }
-            finally
-            {
-                lease.Dispose();
-            }
-        }).Observe(_logger, "CardState.MarkUsed");
+            if (Volatile.Read(ref _stopping) != 0) return;
+            _pendingRoots = roots;
+            _pendingUsed.AddRange(filePaths);
+        }
+
+        _usedSaver.Schedule();
     }
 
-    public Task StopAsync() => _operations.StopAsync();
+    private async Task FlushPendingUsedAsync(CancellationToken _)
+    {
+        List<string> batch;
+        string[] roots;
+        lock (_pendingUsedLock)
+        {
+            if (_pendingUsed.Count == 0) return;
+            batch = [.. _pendingUsed];
+            _pendingUsed.Clear();
+            roots = _pendingRoots;
+        }
+
+        _store.EnsureLoaded(roots);
+        var hashed = new List<(string FullPath, string Hash)>(batch.Count);
+        foreach (var path in batch)
+        {
+            if (_computeHash(path, CancellationToken.None) is { } hash)
+                hashed.Add((path, hash));
+        }
+
+        if (hashed.Count > 0)
+            await _store.MarkUsedBatchAsync(hashed).ConfigureAwait(false);
+    }
+
+    public Task StopAsync()
+    {
+        lock (_pendingUsedLock)
+            Volatile.Write(ref _stopping, 1);
+
+        var opsStop = _operations.StopAsync();
+        var usedFlush = _usedSaver.FlushAsync();
+        return Task.WhenAll(opsStop, usedFlush);
+    }
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        Volatile.Write(ref _stopping, 1);
+        _usedSaver.Dispose();
         _reconcileGate.Dispose();
     }
 }
