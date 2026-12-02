@@ -140,4 +140,21 @@ public sealed class CardScanServiceTests
         Assert.All(error.Flatten().InnerExceptions, exception => Assert.Same(failure, exception));
         Assert.Equal(5, (await Scan(scanner, [files.Root], true)).Count);
     }
+
+    [Fact]
+    public async Task DisposeIsIdempotentAndSuppressesLateWatcherCallbacks()
+    {
+        using var files = new Files();
+        var scanner = new Scanner();
+        var added = 0;
+        scanner.CardAdded += _ => Interlocked.Increment(ref added);
+
+        scanner.StartWatching([files.Root]);
+        File.WriteAllText(Path.Combine(files.Root, "late.card"), "fixture");
+        scanner.Dispose();
+        scanner.Dispose();
+
+        await Task.Delay(Helpers.AppTiming.FileWatchSettle + TimeSpan.FromMilliseconds(200));
+        Assert.Equal(0, Volatile.Read(ref added));
+    }
 }

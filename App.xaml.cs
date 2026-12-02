@@ -28,8 +28,11 @@ public partial class App : Application
     private readonly PluginService _pluginService;
     private readonly LocalSourceRegistry _localSourceRegistry;
     private readonly DialogService _dialogService;
+    private readonly AppLifetime _appLifetime = new();
     private ThumbnailCacheService _thumbnailCacheService = null!;
     private MainWindow? _mainWindow;
+
+    public CancellationToken AppShutdownToken => _appLifetime.ShutdownToken;
 
     public App()
     {
@@ -107,22 +110,26 @@ public partial class App : Application
         }
 
         var thumbnailCacheService = _thumbnailCacheService;
+        var shutdownToken = AppShutdownToken;
         Task.Run(() =>
         {
             var minAge = ThumbnailCacheService.DefaultOrphanTempMinAge;
             ThumbnailCacheMaintenance.SweepOrphanTempFiles(
                 thumbnailCacheService.CacheFolder,
                 minAge,
-                (ex, file) => _logger.LogError("Startup.SweepCacheTemp", ex, file));
+                (ex, file) => _logger.LogError("Startup.SweepCacheTemp", ex, file),
+                shutdownToken);
             ThumbnailCacheMaintenance.SweepOrphanTempFiles(
                 AppPaths.LocalFolder,
                 minAge,
-                (ex, file) => _logger.LogError("Startup.SweepLocalTemp", ex, file));
+                (ex, file) => _logger.LogError("Startup.SweepLocalTemp", ex, file),
+                shutdownToken);
             ThumbnailCacheMaintenance.EnforceSizeLimit(
                 thumbnailCacheService.CacheFolder,
                 ThumbnailCacheService.DefaultMaxCacheBytes,
-                (ex, file) => _logger.LogError("Startup.EvictThumbnailCache", ex, file));
-        }).Observe(_logger, "Startup.CacheMaintenance");
+                (ex, file) => _logger.LogError("Startup.EvictThumbnailCache", ex, file),
+                shutdownToken);
+        }, shutdownToken).Observe(_logger, "Startup.CacheMaintenance");
 
         try
         {
@@ -153,15 +160,18 @@ public partial class App : Application
                     .CheckUpdatesAsync(
                         _pluginService.Plugins,
                         capabilities.All<IUpdateSource>(),
-                        CancellationToken.None);
-                if (updates.Count > 0)
+                        shutdownToken);
+                if (!shutdownToken.IsCancellationRequested && updates.Count > 0)
                     _pluginService.ApplyUpdateInfo(updates);
+            }
+            catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
+            {
             }
             catch (Exception ex)
             {
                 _logger.LogError("PluginUpdateCheck", ex);
             }
-        }).Observe(_logger, "PluginUpdate.BackgroundCheck");
+        }, shutdownToken).Observe(_logger, "PluginUpdate.BackgroundCheck");
 
         var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
@@ -301,7 +311,10 @@ public partial class App : Application
         _mainWindow = new MainWindow();
         var launcher = Services.GetRequiredService<LauncherService>();
         var launcherViewModel = Services.GetRequiredService<LauncherViewModel>();
-        var metadataShutdown = new ShutdownCoordinator(
+        var usageRecordService = Services.GetRequiredService<UsageRecordService>();
+        var cardStates = Services.GetRequiredService<CardStateService>();
+        var artworkRefetch = Services.GetService<ArtworkRefetchService>();
+        List<ShutdownParticipant> shutdownParticipants =
         [
             new(() => Task.WhenAll(characterGalleryViewModel.StopMetadataAsync(), _characterMetadataService.StopAsync()),
                 _characterMetadataService.DisposePersistence),
@@ -310,8 +323,15 @@ public partial class App : Application
             new(() => Task.WhenAll(galleryViewModel.StopMetadataAsync(), _sceneMetadataService.StopAsync()),
                 _sceneMetadataService.DisposePersistence),
             new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose),
-            new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); })
-        ], ex => _logger.LogError("App.MetadataShutdown", ex));
+            new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); }),
+            new(usageRecordService.StopAsync, usageRecordService.Dispose),
+            new(settingsViewModel.FlushAsync, static () => { }),
+            new(cardStates.StopAsync, cardStates.Dispose)
+        ];
+        if (artworkRefetch is not null)
+            shutdownParticipants.Add(new(artworkRefetch.StopAsync, artworkRefetch.Dispose));
+        var metadataShutdown = new ShutdownCoordinator(
+            shutdownParticipants, ex => _logger.LogError("App.MetadataShutdown", ex));
         var closing = false;
         var closeAllowed = false;
         _mainWindow.AppWindow.Closing += async (_, args) =>
@@ -320,6 +340,7 @@ public partial class App : Application
             args.Cancel = true;
             if (closing) return;
             closing = true;
+            _appLifetime.SignalShutdown();
             try
             {
                 if (!await metadataShutdown.WaitAsync(AppTiming.ShutdownWait))
@@ -341,9 +362,16 @@ public partial class App : Application
         };
         _mainWindow.Closed += (_, _) =>
         {
+            // Cancel AppShutdownToken without disposing AppLifetime's CTS so detached
+            // startup tasks checking or linking the token never observe ObjectDisposedException.
+            _appLifetime.SignalShutdown();
             // Programmatic destruction can bypass AppWindow.Closing. Start the same
             // cleanup without claiming that an exiting process will await it.
             metadataShutdown.Start().Observe(_logger, "App.MetadataShutdown");
+            _sceneCardService.Dispose();
+            _characterCardService.Dispose();
+            _coordinateCardService.Dispose();
+            authorInfoService.Dispose();
             _thumbnailScheduler.Dispose();
             _dialogService.Dispose();
             // Normally already done in Closing; same task when it was.
@@ -355,18 +383,19 @@ public partial class App : Application
             ShowInputDialogAsync(dispatcherQueue, title, message, placeholder, ct));
 
         authorSourceCoordinator.EnsureLoadedAsync().Observe(_logger, "AuthorSource.InitialLoad");
-        WarmUpInstalledModsAsync().Observe(_logger, "Mods.WarmUp");
+        WarmUpInstalledModsAsync(shutdownToken).Observe(_logger, "Mods.WarmUp");
     }
 
     /// <summary>
     /// Reads the mods folders once the start-up work has had its turn, so the first card shown
     /// already has an answer instead of "checking". Does nothing with the check turned off.
     /// </summary>
-    private async Task WarmUpInstalledModsAsync()
+    private async Task WarmUpInstalledModsAsync(CancellationToken ct)
     {
-        await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+        await Task.Delay(TimeSpan.FromSeconds(15), ct).ConfigureAwait(false);
+        if (ct.IsCancellationRequested) return;
         if (Services.GetService<InstalledModService>() is { IsEnabled: true } installed)
-            await installed.EnsureScannedAsync().ConfigureAwait(false);
+            await installed.EnsureScannedAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -404,6 +433,7 @@ public partial class App : Application
         AuthorPostService? authorPostService)
     {
         Services.Add(_logger);
+        Services.Add(_appLifetime);
         Services.Add<IDialogService>(_dialogService);
         Services.Add(_settingsService);
         Services.Add(_sceneCardService);
@@ -444,8 +474,8 @@ public partial class App : Application
             () => LauncherPlatform.RunsAtLowIntegrity);
         Services.Add(launcher);
         Services.Add(new LauncherViewModel(launcher, _logger));
-        _ = launcher.LoadAsync(settingsViewModel.KoikatsuGameFolder, settingsViewModel.KoikatsuSunshineGameFolder)
-            .ContinueWith(task => _logger.LogError("Launcher.Load", task.Exception!), TaskContinuationOptions.OnlyOnFaulted);
+        launcher.LoadAsync(settingsViewModel.KoikatsuGameFolder, settingsViewModel.KoikatsuSunshineGameFolder, AppShutdownToken)
+            .Observe(_logger, "Launcher.Load");
         LauncherJumpList.Attach(launcher, _logger);
         var cardStates = new CardStateService(new CardStateStore(), settingsViewModel, _logger);
         Services.Add(cardStates);
@@ -474,12 +504,8 @@ public partial class App : Application
         localImportViewModel.FileCommittedRatings = FileCommittedRatings;
         if (importViewModel is not null) importViewModel.Execution.FileCommittedRatings = FileCommittedRatings;
         cardStates.StateChanged += galleryViewModel.RefreshFiledRatings;
-        _ = cardStates.EnsureLoadedAsync().ContinueWith(_ =>
-        {
-            foreach (var library in Services.GetRequiredService<LibraryRegistry>().All)
-                library.ViewModel.RefreshHiddenCards();
-            galleryViewModel.RefreshFiledRatings();
-        }, TaskScheduler.Default);
+        LoadInitialCardStatesAsync(cardStates, galleryViewModel, AppShutdownToken)
+            .Observe(_logger, "CardState.InitialLoad");
         var usageRecordService = new UsageRecordService(settingsViewModel, _logger);
         Services.Add(usageRecordService);
         // Titles and tags come from the sidecars the scene ratings already read;
@@ -518,6 +544,19 @@ public partial class App : Application
                 () => Services.GetRequiredService<TagCloudService>().BuildAsync()
                     .Observe(_logger, "ArtworkRefetch.RebuildTagCloud")));
         }
+    }
+
+    private async Task LoadInitialCardStatesAsync(
+        CardStateService cardStates,
+        GalleryViewModel galleryViewModel,
+        CancellationToken ct)
+    {
+        await cardStates.EnsureLoadedAsync();
+        if (ct.IsCancellationRequested) return;
+
+        foreach (var library in Services.GetRequiredService<LibraryRegistry>().All)
+            library.ViewModel.RefreshHiddenCards();
+        galleryViewModel.RefreshFiledRatings();
     }
 
     private Task<string?> ShowInputDialogAsync(

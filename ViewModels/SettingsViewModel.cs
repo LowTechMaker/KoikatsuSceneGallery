@@ -17,6 +17,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly Func<MainWindow?> _getMainWindow;
     private readonly Func<GalleryViewModel?> _getGalleryViewModel;
     private readonly SemaphoreSlim _saveLock = new(1, 1);
+    private readonly Lock _pendingSavesLock = new();
+    private readonly HashSet<Task> _pendingSaves = [];
 
     [ObservableProperty]
     public partial bool HasSaveError { get; set; }
@@ -1043,7 +1045,38 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task SaveConfigAsync()
+    private Task SaveConfigAsync()
+    {
+        var task = SaveConfigCoreAsync();
+        if (task.IsCompleted) return task;
+        lock (_pendingSavesLock) _pendingSaves.Add(task);
+        _ = task.ContinueWith(
+            completed => { lock (_pendingSavesLock) _pendingSaves.Remove(completed); },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return task;
+    }
+
+    /// <summary>
+    /// Waits for every in-flight configuration save (including saves queued behind
+    /// the save lock) to finish reaching disk. Safe to call repeatedly.
+    /// </summary>
+    public async Task FlushAsync()
+    {
+        while (true)
+        {
+            Task[] pending;
+            lock (_pendingSavesLock)
+            {
+                if (_pendingSaves.Count == 0) return;
+                pending = [.. _pendingSaves];
+            }
+            await Task.WhenAll(pending).ConfigureAwait(false);
+        }
+    }
+
+    private async Task SaveConfigCoreAsync()
     {
         await _saveLock.WaitAsync();
         try

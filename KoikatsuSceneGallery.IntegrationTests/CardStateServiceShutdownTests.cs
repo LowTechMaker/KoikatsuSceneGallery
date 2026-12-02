@@ -1,0 +1,106 @@
+using KoikatsuSceneGallery.Services;
+
+namespace KoikatsuSceneGallery.IntegrationTests;
+
+public sealed class CardStateServiceShutdownTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("ksg-cardstate-shutdown").FullName;
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public async Task StopAsyncWaitsForInFlightMarkUsedAndRejectsSubsequentWork()
+    {
+        var fileA = Path.Combine(_root, "a.png");
+        var fileB = Path.Combine(_root, "b.png");
+        File.WriteAllBytes(fileA, [0x89, 0x50, 0x4E, 0x47]);
+        File.WriteAllBytes(fileB, [0x89, 0x50, 0x4E, 0x47]);
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        using var service = new CardStateService(
+            new CardStateStore(),
+            () => [_root],
+            new SilentLogger(),
+            (path, _) =>
+            {
+                if (string.Equals(path, fileA, StringComparison.OrdinalIgnoreCase))
+                {
+                    entered.TrySetResult();
+                    if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                    return "hash-a";
+                }
+                return "hash-b";
+            });
+
+        service.MarkUsed([fileA]);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+        var stopTask = service.StopAsync();
+        Assert.False(stopTask.IsCompleted);
+
+        service.MarkUsed([fileB]);
+        Assert.Equal(1, await service.SetAsync([fileB], CardFlag.Liked, true));
+
+        release.Set();
+        await stopTask.WaitAsync(TimeSpan.FromSeconds(15));
+        service.Dispose();
+        service.Dispose();
+
+        Assert.Equal(1, service.Get(fileA)?.UseCount);
+        Assert.Null(service.Get(fileB));
+    }
+
+    [Fact]
+    public async Task StopAsyncWaitsForInFlightReconcileAndAllowsSafeDispose()
+    {
+        var oldFile = Path.Combine(_root, "old.png");
+        var movedFile = Path.Combine(_root, "moved.png");
+        File.WriteAllBytes(oldFile, [0x89, 0x50, 0x4E, 0x47]);
+
+        var gateMoved = false;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        using var service = new CardStateService(
+            new CardStateStore(),
+            () => [_root],
+            new SilentLogger(),
+            (path, _) =>
+            {
+                if (gateMoved && string.Equals(path, movedFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    entered.TrySetResult();
+                    if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                }
+                return "hash-moved";
+            });
+
+        Assert.Equal(0, await service.SetAsync([oldFile], CardFlag.Liked, true));
+        File.Delete(oldFile);
+        File.WriteAllBytes(movedFile, [0x89, 0x50, 0x4E, 0x47]);
+
+        gateMoved = true;
+        var reconcileTask = service.ReconcileAsync([movedFile]);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+        var stopTask = service.StopAsync();
+        Assert.False(stopTask.IsCompleted);
+        Assert.Equal(0, await service.ReconcileAsync([movedFile]));
+
+        release.Set();
+        await stopTask.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(1, await reconcileTask.WaitAsync(TimeSpan.FromSeconds(15)));
+
+        service.Dispose();
+        service.Dispose();
+        Assert.True(service.Has(movedFile, CardFlag.Liked));
+    }
+
+    private sealed class SilentLogger : IAppLogger
+    {
+        public void LogError(string operation, Exception exception, string? context = null) { }
+    }
+}

@@ -85,7 +85,7 @@ public class SettingsService
         }
     }
 
-    public async Task SaveConfigAsync(ConfigData config)
+    public virtual async Task SaveConfigAsync(ConfigData config)
     {
         await _gate.WaitAsync();
         try

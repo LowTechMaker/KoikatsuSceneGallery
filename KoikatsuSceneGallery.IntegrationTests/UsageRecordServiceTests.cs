@@ -164,4 +164,23 @@ public class UsageRecordServiceTests : IDisposable
         Assert.Empty(await service.ReadAsync());
         Assert.Empty(logger.Errors);
     }
+
+    [Fact]
+    public async Task StopAsyncDrainsPendingRecordsRejectsNewOnesAndAllowsSafeDispose()
+    {
+        var service = Create(new SilentLogger());
+        service.Record([RemotePath], "Browser.Drag");
+
+        var stopTask = service.StopAsync();
+        service.Record([LocalPath], "Browser.Drag");
+
+        await stopTask.WaitAsync(TimeSpan.FromSeconds(15));
+        service.Dispose();
+        service.Dispose();
+
+        var persisted = await Create(new SilentLogger()).ReadAsync();
+        var entry = Assert.Single(persisted);
+        Assert.Equal(RemotePath, entry.FilePath);
+        Assert.Empty(await service.ReadAsync());
+    }
 }

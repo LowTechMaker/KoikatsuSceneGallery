@@ -46,7 +46,7 @@ public sealed record ArtworkRestoreReport(DateTimeOffset BackupCreatedAt, int Re
 /// the author pages, so the run touches exactly the artworks those pages show
 /// and names the same files in each sidecar.
 /// </remarks>
-public sealed partial class ArtworkRefetchService : ObservableObject
+public sealed partial class ArtworkRefetchService : ObservableObject, IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -65,6 +65,9 @@ public sealed partial class ArtworkRefetchService : ObservableObject
     // and the first real run stopped itself on a streak of them.
     private Dictionary<string, HashSet<string>> _gone;
     private CancellationTokenSource? _cts;
+    private TaskCompletionSource? _activeDone;
+    private Task? _stopTask;
+    private bool _stopping;
     private AuthorPostScanResult? _scan;
     // Which kind of run the scan was counted for. Kept here, not in the
     // dialog: a scan made in one opening of it is started from the next,
@@ -258,41 +261,49 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         if (scan is null || !string.Equals(ProviderId, providerId, StringComparison.OrdinalIgnoreCase)) return;
         if (!TryBegin(providerId, ArtworkRefetchPhase.BackingUp, out var cts)) return;
 
-        DateTimeOffset? resumeFrom;
-        lock (_gate)
+        try
         {
-            if (resume && _runs.TryGetValue(providerId, out var run) && run.CompletedAt is null)
+            DateTimeOffset? resumeFrom;
+            lock (_gate)
             {
-                resumeFrom = run.StartedAt;
-                scope = run.Scope;
+                if (resume && _runs.TryGetValue(providerId, out var run) && run.CompletedAt is null)
+                {
+                    resumeFrom = run.StartedAt;
+                    scope = run.Scope;
+                }
+                else
+                {
+                    resumeFrom = null;
+                    // Recorded before the first request, so a run cut off by closing
+                    // the app can still be resumed from the next launch.
+                    _runs[providerId] = new RunRecord(DateTimeOffset.UtcNow, null, BackupId: null, scope);
+                }
             }
-            else
+            SaveRuns();
+
+            var gone = GoneSnapshot(providerId);
+            var pending = scan.Posts
+                .Where(post => !gone.Contains(post.ArtworkId.Id)
+                    && ArtworkRefetchPolicy.NeedsFetch(post.MetadataFetchedAt, resumeFrom, scope))
+                .ToList();
+            var skipped = scan.Posts.Count - pending.Count;
+            Publish(() =>
             {
-                resumeFrom = null;
-                // Recorded before the first request, so a run cut off by closing
-                // the app can still be resumed from the next launch.
-                _runs[providerId] = new RunRecord(DateTimeOffset.UtcNow, null, BackupId: null, scope);
-            }
+                Total = scan.Posts.Count;
+                Skipped = skipped;
+                Processed = skipped;
+                Updated = 0;
+                Gone = 0;
+                Failed = 0;
+            });
+
+            Task.Run(() => RunAsync(providerId, pending, cts)).Observe(_logger, "ArtworkRefetch.Run");
         }
-        SaveRuns();
-
-        var gone = GoneSnapshot(providerId);
-        var pending = scan.Posts
-            .Where(post => !gone.Contains(post.ArtworkId.Id)
-                && ArtworkRefetchPolicy.NeedsFetch(post.MetadataFetchedAt, resumeFrom, scope))
-            .ToList();
-        var skipped = scan.Posts.Count - pending.Count;
-        Publish(() =>
+        catch
         {
-            Total = scan.Posts.Count;
-            Skipped = skipped;
-            Processed = skipped;
-            Updated = 0;
-            Gone = 0;
-            Failed = 0;
-        });
-
-        _ = Task.Run(() => RunAsync(providerId, pending, cts));
+            End(cts);
+            throw;
+        }
     }
 
     /// <summary>The platform's backups taken before earlier runs, newest first.</summary>
@@ -333,7 +344,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                 LastRestore = new ArtworkRestoreReport(backup.CreatedAt, result.Restored, result.Removed, result.Failed);
                 Phase = ArtworkRefetchPhase.Idle;
             });
-            Publish(_onCompleted);
+            if (!IsStopping()) Publish(_onCompleted);
         }
         catch (Exception ex)
         {
@@ -349,8 +360,45 @@ public sealed partial class ArtworkRefetchService : ObservableObject
     /// <summary>Stops the scan or run in progress; a stopped run can be resumed.</summary>
     public void Stop()
     {
+        CancellationTokenSource? cts;
         lock (_gate)
-            _cts?.Cancel();
+            cts = _cts;
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
+    }
+
+    public Task StopAsync()
+    {
+        CancellationTokenSource? cts;
+        Task stopTask;
+        lock (_gate)
+        {
+            if (_stopTask is not null) return _stopTask;
+            _stopping = true;
+            cts = _cts;
+            stopTask = _stopTask = _activeDone?.Task ?? Task.CompletedTask;
+        }
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
+        return stopTask;
+    }
+
+    public void Dispose()
+    {
+        CancellationTokenSource? cts;
+        lock (_gate)
+        {
+            _stopping = true;
+            cts = _cts;
+        }
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
     }
 
     private async Task RunAsync(string providerId, IReadOnlyList<AuthorPost> pending, CancellationTokenSource cts)
@@ -393,7 +441,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                         consecutiveFailures = 0;
                         // A run lasts hours; what it has written so far should
                         // not wait for the end to reach the tag cloud.
-                        if (updated % ArtworkRefetchPolicy.TagCloudRefreshEvery == 0)
+                        if (updated % ArtworkRefetchPolicy.TagCloudRefreshEvery == 0 && !IsStopping())
                             Publish(_onCompleted);
                         break;
                     case ArtworkFetchStatus.Gone:
@@ -440,8 +488,8 @@ public sealed partial class ArtworkRefetchService : ObservableObject
             if (gone > 0) SaveGone();
             End(cts);
             // Whatever was written is on disk now, finished or not; the pages
-            // that read sidecars are told either way.
-            if (updated > 0)
+            // that read sidecars are told either way, unless the app is closing.
+            if (updated > 0 && !IsStopping())
                 Publish(_onCompleted);
         }
     }
@@ -491,16 +539,22 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         }
     }
 
+    private bool IsStopping()
+    {
+        lock (_gate) return _stopping;
+    }
+
     private bool TryBegin(string providerId, ArtworkRefetchPhase phase, out CancellationTokenSource cts)
     {
         lock (_gate)
         {
-            if (_cts is not null)
+            if (_stopping || _cts is not null)
             {
                 cts = null!;
                 return false;
             }
             cts = _cts = new CancellationTokenSource();
+            _activeDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
         Publish(() =>
         {
@@ -514,11 +568,18 @@ public sealed partial class ArtworkRefetchService : ObservableObject
 
     private void End(CancellationTokenSource cts)
     {
+        TaskCompletionSource? done = null;
         lock (_gate)
         {
-            if (ReferenceEquals(_cts, cts)) _cts = null;
+            if (ReferenceEquals(_cts, cts))
+            {
+                _cts = null;
+                done = _activeDone;
+                _activeDone = null;
+            }
         }
         cts.Dispose();
+        done?.TrySetResult();
     }
 
     private DateTimeOffset? RunStartedAt(string providerId)
