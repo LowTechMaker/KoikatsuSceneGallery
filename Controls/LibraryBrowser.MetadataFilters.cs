@@ -32,18 +32,20 @@ public sealed partial class LibraryBrowser
         if (active)
         {
             VM.PropertyChanged += OnScopedMetadataChanged;
-            VM.ViewRefreshed += QueueRefresh;
+            VM.ViewRefreshed += OnScopedViewRefreshed;
             VM.CardsReloaded += OnScopedMetadataReloaded;
         }
         else
         {
             VM.PropertyChanged -= OnScopedMetadataChanged;
-            VM.ViewRefreshed -= QueueRefresh;
+            VM.ViewRefreshed -= OnScopedViewRefreshed;
             VM.CardsReloaded -= OnScopedMetadataReloaded;
         }
     }
-    private void OnScopedMetadataChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => QueueRefresh();
-    private void OnScopedMetadataReloaded() { _keys.Clear(); QueueRefresh(); }
+    private void OnScopedMetadataChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        => OnViewModelPropertyChanged(args.PropertyName);
+    private void OnScopedViewRefreshed() { MarkItemsDirty(); QueueRefresh(); }
+    private void OnScopedMetadataReloaded() { MarkItemsDirty(clearKeys: true); QueueRefresh(); }
     private void BuildMetadataFilters()
     {
         var filters = GetMetadataFilters();

@@ -64,8 +64,12 @@ public sealed class AuthorInfoService : IDisposable
     };
     private List<string> _roots = [];
     private readonly NotificationBatcher _authorsChangedBatcher;
+    private long _authorsVersion;
     private bool _isRebuilding;
     private bool _disposed;
+
+    /// <summary>Monotonically increments whenever author assignments or counts change.</summary>
+    public long AuthorsVersion => Volatile.Read(ref _authorsVersion);
 
     /// <summary>Fired (on the UI thread) whenever author assignments or counts change.</summary>
     public event Action? AuthorsChanged;
@@ -91,7 +95,11 @@ public sealed class AuthorInfoService : IDisposable
     {
         _dispatcher = dispatcher;
         _logger = logger;
-        _authorsChangedBatcher = new(() => AuthorsChanged?.Invoke());
+        _authorsChangedBatcher = new(() =>
+        {
+            Interlocked.Increment(ref _authorsVersion);
+            AuthorsChanged?.Invoke();
+        });
         ApplyProviderSnapshot(providers, destinationFolders);
     }
 

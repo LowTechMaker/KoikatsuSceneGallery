@@ -3,14 +3,18 @@ namespace KoikatsuSceneGallery.Helpers;
 public readonly record struct ScrollObservation(
     bool IsScrolling,
     bool IsLargeJump,
-    bool ShouldArmSettleTimer);
+    bool ShouldArmSettleTimer,
+    bool ShouldRequestVisibleImmediately = false);
 
 /// <summary>
 /// Tracks ScrollViewer viewport changes to suppress disk-backed thumbnail work
-/// during fast scrolling or large scrollbar jumps until the viewport settles.
+/// during fast scrolling or large scrollbar jumps until the viewport settles,
+/// while allowing programmatic scroll restores to trigger immediate visible loading.
 /// </summary>
 public sealed class ViewportScrollGate
 {
+    public const long DefaultProgrammaticWindowMs = 400;
+
     private readonly double _largeJumpViewportFactor;
     private readonly double _fallbackLargeJumpPixels;
     private readonly double _fastScrollVelocityPxPerMs;
@@ -21,6 +25,10 @@ public sealed class ViewportScrollGate
     private long _lastTimestampMs;
     private bool _isScrolling;
     private bool _pendingSettle;
+    private bool _programmaticActive;
+    private double? _programmaticTargetOffset;
+    private long _programmaticStartedMs;
+    private long _programmaticWindowMs = DefaultProgrammaticWindowMs;
 
     public ViewportScrollGate(
         double largeJumpViewportFactor = 1.5,
@@ -40,6 +48,22 @@ public sealed class ViewportScrollGate
     }
 
     public bool IsScrolling => _isScrolling;
+    public bool IsProgrammaticRestoreActive => _programmaticActive;
+
+    public void BeginProgrammaticScroll(
+        double? targetOffset,
+        long nowMs,
+        long windowMs = DefaultProgrammaticWindowMs)
+    {
+        _isScrolling = false;
+        _pendingSettle = false;
+        _programmaticActive = true;
+        _programmaticTargetOffset = targetOffset is { } v && double.IsFinite(v)
+            ? Math.Max(0, v)
+            : null;
+        _programmaticStartedMs = nowMs;
+        _programmaticWindowMs = Math.Max(1, windowMs);
+    }
 
     public ScrollObservation OnViewChanged(
         double verticalOffset,
@@ -49,6 +73,40 @@ public sealed class ViewportScrollGate
     {
         if (!double.IsFinite(verticalOffset))
             return new ScrollObservation(_isScrolling, false, false);
+
+        if (_programmaticActive)
+        {
+            var withinWindow = nowMs >= _programmaticStartedMs
+                && (nowMs - _programmaticStartedMs) <= _programmaticWindowMs;
+            if (!withinWindow || isIntermediate)
+            {
+                _programmaticActive = false;
+                _programmaticTargetOffset = null;
+            }
+            else
+            {
+                _hasSample = true;
+                _lastOffset = verticalOffset;
+                _lastTimestampMs = nowMs;
+                _isScrolling = false;
+                _pendingSettle = false;
+
+                var reachedTarget = _programmaticTargetOffset is null
+                    || Math.Abs(verticalOffset - _programmaticTargetOffset.Value) <= 2.0
+                    || (_programmaticTargetOffset.Value > 2.0 && verticalOffset > 2.0);
+                if (reachedTarget)
+                {
+                    _programmaticActive = false;
+                    _programmaticTargetOffset = null;
+                }
+
+                return new ScrollObservation(
+                    IsScrolling: false,
+                    IsLargeJump: false,
+                    ShouldArmSettleTimer: false,
+                    ShouldRequestVisibleImmediately: reachedTarget);
+            }
+        }
 
         var delta = _hasSample ? Math.Abs(verticalOffset - _lastOffset) : 0.0;
         var dtMs = _hasSample ? Math.Max(1L, nowMs - _lastTimestampMs) : long.MaxValue;
@@ -99,6 +157,8 @@ public sealed class ViewportScrollGate
     {
         _isScrolling = false;
         _pendingSettle = false;
+        _programmaticActive = false;
+        _programmaticTargetOffset = null;
         if (double.IsFinite(initialOffset))
         {
             _hasSample = true;

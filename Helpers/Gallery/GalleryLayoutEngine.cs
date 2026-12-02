@@ -103,7 +103,11 @@ internal sealed class GalleryLayoutEngine
     public void ApplyCacheLength()
     {
         if (_grid.ItemsPanelRoot is ItemsWrapGrid panel)
-            panel.CacheLength = Math.Clamp(_settingsViewModel.CacheLength, 0.5, 40.0);
+        {
+            var target = Math.Clamp(_settingsViewModel.CacheLength, 0.5, 40.0);
+            if (Math.Abs(panel.CacheLength - target) > 0.001)
+                panel.CacheLength = target;
+        }
     }
 
     public void SetMetadataReserve(double height)
@@ -135,6 +139,17 @@ internal sealed class GalleryLayoutEngine
         // until a real width comes (the size-changed hooks call back here).
         if (available < MinRealWidth)
         {
+            // Keep an already-applied layout on this same panel during transient zero/narrow
+            // measures (e.g. switching back to a cached tab) so ItemsWrapGrid does not re-virtualize
+            // a mid-scrolled viewport at provisional sizes.
+            if (ReferenceEquals(panel, _appliedPanel)
+                && _appliedColumns > 0
+                && !double.IsNaN(panel.ItemWidth)
+                && !double.IsNaN(panel.ItemHeight))
+            {
+                return;
+            }
+
             ApplyProvisional(panel, force: true);
             _appliedColumns = -1;
             return;
@@ -188,6 +203,16 @@ internal sealed class GalleryLayoutEngine
         _appliedColumns = -1;
         ApplyLayout();
     }
+
+    internal double EstimatedTileWidth =>
+        _appliedPanel is { ItemWidth: > 0 } p && !double.IsNaN(p.ItemWidth)
+            ? p.ItemWidth
+            : Math.Max(1, _baseItemWidth + CellOverheadW);
+
+    internal double EstimatedTileHeight =>
+        _appliedPanel is { ItemHeight: > 0 } p && !double.IsNaN(p.ItemHeight)
+            ? p.ItemHeight
+            : Math.Max(1, CellHeight(EstimatedTileWidth));
 
     public void EnsureLayoutOnFirstContent()
     {

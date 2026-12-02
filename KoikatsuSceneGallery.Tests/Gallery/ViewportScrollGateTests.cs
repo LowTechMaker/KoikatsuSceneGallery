@@ -97,4 +97,89 @@ public sealed class ViewportScrollGateTests
         Assert.False(obs.IsLargeJump);
         Assert.False(obs.ShouldArmSettleTimer);
     }
+
+    [Fact]
+    public void ProgrammaticScrollSkipsLargeJumpAndRequestsVisibleImmediately()
+    {
+        var gate = new ViewportScrollGate();
+        gate.OnViewChanged(verticalOffset: 0, viewportHeight: 800, isIntermediate: false, nowMs: 100);
+
+        gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200);
+        Assert.True(gate.IsProgrammaticRestoreActive);
+
+        var restored = gate.OnViewChanged(verticalOffset: 5000, viewportHeight: 800, isIntermediate: false, nowMs: 250);
+        Assert.False(restored.IsScrolling);
+        Assert.False(restored.IsLargeJump);
+        Assert.False(restored.ShouldArmSettleTimer);
+        Assert.True(restored.ShouldRequestVisibleImmediately);
+        Assert.False(gate.IsProgrammaticRestoreActive);
+
+        // A later user scrollbar jump behaves normally.
+        var userJump = gate.OnViewChanged(verticalOffset: 500, viewportHeight: 800, isIntermediate: false, nowMs: 1000);
+        Assert.True(userJump.IsScrolling);
+        Assert.True(userJump.IsLargeJump);
+        Assert.True(userJump.ShouldArmSettleTimer);
+        Assert.False(userJump.ShouldRequestVisibleImmediately);
+    }
+
+    [Fact]
+    public void ProgrammaticScrollIgnoresTransientZeroResetBeforeTargetRestore()
+    {
+        var gate = new ViewportScrollGate();
+        gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200);
+
+        var transientZero = gate.OnViewChanged(verticalOffset: 0, viewportHeight: 800, isIntermediate: false, nowMs: 220);
+        Assert.False(transientZero.IsScrolling);
+        Assert.False(transientZero.IsLargeJump);
+        Assert.False(transientZero.ShouldArmSettleTimer);
+        Assert.False(transientZero.ShouldRequestVisibleImmediately);
+        Assert.True(gate.IsProgrammaticRestoreActive);
+
+        var restored = gate.OnViewChanged(verticalOffset: 5000, viewportHeight: 800, isIntermediate: false, nowMs: 240);
+        Assert.True(restored.ShouldRequestVisibleImmediately);
+        Assert.False(gate.IsProgrammaticRestoreActive);
+    }
+
+    [Fact]
+    public void ProgrammaticScrollAcceptsClampedNonZeroLanding()
+    {
+        var gate = new ViewportScrollGate();
+        gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200);
+
+        // E.g. window resized narrower/wider while on another tab, so max offset clamped to 4200.
+        var clamped = gate.OnViewChanged(verticalOffset: 4200, viewportHeight: 800, isIntermediate: false, nowMs: 250);
+        Assert.False(clamped.IsScrolling);
+        Assert.False(clamped.IsLargeJump);
+        Assert.False(clamped.ShouldArmSettleTimer);
+        Assert.True(clamped.ShouldRequestVisibleImmediately);
+        Assert.False(gate.IsProgrammaticRestoreActive);
+    }
+
+    [Fact]
+    public void ProgrammaticScrollExpiresAfterWindowAndFallsBackToLargeJump()
+    {
+        var gate = new ViewportScrollGate();
+        gate.OnViewChanged(verticalOffset: 0, viewportHeight: 800, isIntermediate: false, nowMs: 100);
+        gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200, windowMs: 400);
+
+        var expired = gate.OnViewChanged(verticalOffset: 5000, viewportHeight: 800, isIntermediate: false, nowMs: 700);
+        Assert.False(gate.IsProgrammaticRestoreActive);
+        Assert.True(expired.IsScrolling);
+        Assert.True(expired.IsLargeJump);
+        Assert.True(expired.ShouldArmSettleTimer);
+        Assert.False(expired.ShouldRequestVisibleImmediately);
+    }
+
+    [Fact]
+    public void ProgrammaticScrollCancelledByIntermediateUserDrag()
+    {
+        var gate = new ViewportScrollGate();
+        gate.BeginProgrammaticScroll(targetOffset: 5000, nowMs: 200);
+
+        var drag = gate.OnViewChanged(verticalOffset: 300, viewportHeight: 800, isIntermediate: true, nowMs: 230);
+        Assert.False(gate.IsProgrammaticRestoreActive);
+        Assert.True(drag.IsScrolling);
+        Assert.True(drag.ShouldArmSettleTimer);
+        Assert.False(drag.ShouldRequestVisibleImmediately);
+    }
 }

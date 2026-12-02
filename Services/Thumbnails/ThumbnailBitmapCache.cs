@@ -31,6 +31,8 @@ public sealed class ThumbnailBitmapCache : IDisposable
                 (int)obj.DecodePixelType);
     }
 
+    private const int MaxPrewarmBatch = 64;
+
     private readonly ThumbnailCacheService _diskCache;
     private readonly IAppLogger _logger;
     private readonly DispatcherQueue? _dispatcherQueue;
@@ -53,6 +55,165 @@ public sealed class ThumbnailBitmapCache : IDisposable
     }
 
     public int Count => _cache.Count;
+
+    public bool Contains(
+        Uri? uri,
+        int decodePixelWidth,
+        DecodePixelType decodePixelType = DecodePixelType.Physical)
+    {
+        if (uri is null || Volatile.Read(ref _disposed) != 0)
+            return false;
+
+        SyncInvalidation();
+        var uriKey = uri.IsFile ? uri.LocalPath : uri.AbsoluteUri;
+        return _cache.TryPeek(new CacheKey(uriKey, decodePixelWidth, decodePixelType), out _);
+    }
+
+    public void PrewarmDiskCached(
+        IReadOnlyList<(Uri Uri, int DecodePixelWidth)> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0
+            || Volatile.Read(ref _disposed) != 0
+            || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        SyncInvalidation();
+
+        List<(CacheKey Key, Uri Uri)>? candidates = null;
+        HashSet<CacheKey>? seen = null;
+        foreach (var (uri, decodePixelWidth) in items)
+        {
+            if (!uri.IsFile)
+                continue;
+
+            var key = new CacheKey(uri.LocalPath, decodePixelWidth, DecodePixelType.Physical);
+            if (_cache.TryGet(key, out _))
+                continue;
+
+            seen ??= new HashSet<CacheKey>(CacheKeyComparer.Instance);
+            if (!seen.Add(key))
+                continue;
+
+            candidates ??= [];
+            candidates.Add((key, uri));
+            if (candidates.Count >= MaxPrewarmBatch)
+                break;
+        }
+
+        if (candidates is null || candidates.Count == 0)
+            return;
+
+        var ordered = ThumbnailDiskOrder.OrderByFilePath(candidates, static item => item.Uri.LocalPath);
+        var expectedGeneration = _observedGeneration;
+        PrewarmBatchAsync(ordered, expectedGeneration, cancellationToken).Observe(_logger, "Thumbnail.Prewarm");
+    }
+
+    private async Task PrewarmBatchAsync(
+        IReadOnlyList<(CacheKey Key, Uri Uri)> candidates,
+        long expectedGeneration,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach (var (key, uri) in candidates)
+                {
+                    if (cancellationToken.IsCancellationRequested
+                        || Volatile.Read(ref _disposed) != 0
+                        || Volatile.Read(ref _targetGeneration) != expectedGeneration)
+                    {
+                        return;
+                    }
+
+                    var path = uri.LocalPath;
+                    byte[] bytes;
+                    try
+                    {
+                        bytes = File.ReadAllBytes(path);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _diskCache.InvalidateVerifiedPath(path);
+                        continue;
+                    }
+
+                    if (!JpegCacheFile.IsComplete(bytes))
+                    {
+                        _diskCache.InvalidateVerifiedPath(path);
+                        continue;
+                    }
+
+                    if (cancellationToken.IsCancellationRequested
+                        || Volatile.Read(ref _disposed) != 0
+                        || Volatile.Read(ref _targetGeneration) != expectedGeneration)
+                    {
+                        return;
+                    }
+
+                    if (_dispatcherQueue is { } dispatcher)
+                    {
+                        dispatcher.TryEnqueue(() =>
+                            InstallPrewarmedBitmap(key, uri, bytes, expectedGeneration, cancellationToken));
+                    }
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void InstallPrewarmedBitmap(
+        CacheKey key,
+        Uri uri,
+        byte[] bytes,
+        long expectedGeneration,
+        CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _disposed) != 0 || cancellationToken.IsCancellationRequested)
+            return;
+
+        SyncInvalidation();
+        if (_observedGeneration != expectedGeneration)
+            return;
+
+        if (_cache.TryGet(key, out _))
+            return;
+
+        var image = new BitmapImage();
+        if (key.DecodePixelWidth > 0)
+        {
+            image.DecodePixelWidth = key.DecodePixelWidth;
+            image.DecodePixelType = key.DecodePixelType;
+        }
+
+        _cache.Set(key, image);
+        DecodeIntoBitmapAsync(image, key, uri, bytes).Observe(_logger, "Thumbnail.PrewarmDecode");
+    }
+
+    private async Task DecodeIntoBitmapAsync(BitmapImage image, CacheKey key, Uri uri, byte[] bytes)
+    {
+        try
+        {
+            using var memory = new MemoryStream(bytes, writable: false);
+            using var stream = memory.AsRandomAccessStream();
+            await image.SetSourceAsync(stream);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Thumbnail.PrewarmDecode", ex, uri.LocalPath);
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                _cache.RemoveIf(key, current => ReferenceEquals(current, image));
+                if (uri.IsFile)
+                    _diskCache.InvalidateVerifiedPath(uri.LocalPath);
+            }
+        }
+    }
 
     public BitmapImage? GetOrCreate(
         string? filePath,
