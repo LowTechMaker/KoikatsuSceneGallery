@@ -28,6 +28,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private readonly Func<string> _healthCheckTitle;
 
     private string? _shownBackgroundKey;
+    private LauncherVisualPaths? _visuals;
     private string? _healthKey;
     private string? _dismissedFindingsSignature;
     private CancellationTokenSource? _activeRefreshCts;
@@ -64,6 +65,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool UseBackgroundVeil { get; set; }
+
+    /// <summary>The scene cards on the wall, in the order they are laid out; empty when the wall is off.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> SceneWallPaths { get; set; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasVisibleHealthFindings))]
@@ -121,8 +126,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             ActiveFolders = [];
             CharaImagePath = null;
             BackgroundImagePath = null;
+            SceneWallPaths = [];
             UseBackgroundVeil = false;
             _shownBackgroundKey = null;
+            _visuals = null;
             return;
         }
 
@@ -134,40 +141,85 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             if (token.IsCancellationRequested || _disposed) return;
 
             ActiveFolders = foldersTask.Result;
-            var visuals = visualsTask.Result;
-            CharaImagePath = visuals.CharaImagePath;
-
-            if (install.BackgroundMode == LauncherBackgroundMode.RandomScene)
-            {
-                var key = $"random:{install.Id}";
-                if (_shownBackgroundKey == key && BackgroundImagePath is not null) return;
-                if (sceneCardPaths.Count > 0)
-                {
-                    BackgroundImagePath = sceneCardPaths[_nextRandom(sceneCardPaths.Count)];
-                    UseBackgroundVeil = true;
-                    _shownBackgroundKey = key;
-                    return;
-                }
-            }
-
-            BackgroundImagePath = visuals.CustomBackgroundPath;
-            UseBackgroundVeil = false;
-            _shownBackgroundKey = visuals.CustomBackgroundPath;
+            _visuals = visualsTask.Result;
+            CharaImagePath = _visuals.CharaImagePath;
+            ChooseBackground(install, sceneCardPaths);
         }
         catch (OperationCanceledException)
         {
         }
     }
 
-    /// <summary>Deals a random scene background once cards arrive, when none has been shown yet.</summary>
+    /// <summary>
+    /// Fills the scene wall once the cards arrive, when the page is still showing
+    /// the fallback picture for want of them.
+    /// </summary>
     public bool TryResolveRandomBackground(IReadOnlyList<string> sceneCardPaths)
     {
-        if (_launcher.Active is not { BackgroundMode: LauncherBackgroundMode.RandomScene } install) return false;
-        if (BackgroundImagePath is not null || sceneCardPaths.Count == 0) return false;
-        BackgroundImagePath = sceneCardPaths[_nextRandom(sceneCardPaths.Count)];
-        UseBackgroundVeil = true;
-        _shownBackgroundKey = $"random:{install.Id}";
+        if (_launcher.Active is not { } install || sceneCardPaths.Count == 0) return false;
+        if (!LauncherCustomization.UsesSceneWall(install) || SceneWallPaths.Count > 0) return false;
+        ChooseBackground(install, sceneCardPaths);
         return true;
+    }
+
+    /// <summary>
+    /// Picks what is behind the launcher. In order: the scene wall when its switch
+    /// is on (scene cards only ever show as the wall: user decision, no single
+    /// random card); a random screenshot in that mode; else the user's
+    /// picture or the game's <c>LauncherBG.png</c>. A random pick is kept for the
+    /// rest of the visit (<see cref="ResetVisitCache"/> deals again) unless the
+    /// install's background settings change.
+    /// </summary>
+    private void ChooseBackground(GameInstallation install, IReadOnlyList<string> sceneCardPaths)
+    {
+        var key = $"{install.Id}|{install.BackgroundMode}|{install.SceneWall}|{install.BackgroundImage}";
+        if (_shownBackgroundKey == key) return;
+
+        var wall = LauncherCustomization.UsesSceneWall(install);
+        if (wall && sceneCardPaths.Count > 0)
+        {
+            // No frosted veil: the wall has its own dim, and blurred cards would be mush.
+            Show(null, Deal(sceneCardPaths, SceneWallSize), veil: false);
+            return;
+        }
+
+        if (!wall
+            && install.BackgroundMode == LauncherBackgroundMode.RandomScreenshot
+            && _visuals is { Screenshots.Count: > 0 } visuals)
+        {
+            Show(visuals.Screenshots[_nextRandom(visuals.Screenshots.Count)], [], veil: false);
+            return;
+        }
+
+        // The fallback; not remembered as dealt, so cards arriving later still deal.
+        BackgroundImagePath = _visuals?.CustomBackgroundPath;
+        SceneWallPaths = [];
+        UseBackgroundVeil = false;
+        _shownBackgroundKey = null;
+
+        void Show(string? path, IReadOnlyList<string> wall, bool veil)
+        {
+            BackgroundImagePath = path;
+            SceneWallPaths = wall;
+            UseBackgroundVeil = veil;
+            _shownBackgroundKey = key;
+        }
+    }
+
+    /// <summary>How many cards the scene wall holds at most (enough for a 4K window).</summary>
+    public const int SceneWallSize = 80;
+
+    /// <summary>Up to <paramref name="count"/> different paths in random order (a partial shuffle).</summary>
+    private IReadOnlyList<string> Deal(IReadOnlyList<string> paths, int count)
+    {
+        var deck = paths.ToArray();
+        var take = Math.Min(count, deck.Length);
+        for (var i = 0; i < take; i++)
+        {
+            var j = i + _nextRandom(deck.Length - i);
+            (deck[i], deck[j]) = (deck[j], deck[i]);
+        }
+        return deck[..take];
     }
 
     public async Task RefreshQuickHealthAsync(CancellationToken ct = default)

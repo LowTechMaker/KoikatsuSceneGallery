@@ -5,8 +5,14 @@ public enum LauncherBackgroundMode
 {
     /// <summary>The install's own picture, else the game's <c>LauncherBG.png</c>, else a plain gradient.</summary>
     Custom,
-    /// <summary>A scene card from the library, dealt anew on each visit.</summary>
+    /// <summary>
+    /// Older <c>launcher.json</c> only: one random scene card. The user wanted the
+    /// scene wall rather than a single card (2026-12-02), so this now shows the wall;
+    /// kept so files that hold it still load.
+    /// </summary>
     RandomScene,
+    /// <summary>A screenshot from the install's <c>UserData/cap</c>, dealt anew on each visit.</summary>
+    RandomScreenshot,
 }
 
 /// <summary>
@@ -28,6 +34,15 @@ public sealed record GameInstallation
     /// <summary>A picture the user chose for this install; null for the default.</summary>
     public string? BackgroundImage { get; init; }
     public LauncherBackgroundMode BackgroundMode { get; init; } = LauncherBackgroundMode.Custom;
+    /// <summary>
+    /// A wall of the library's scene cards in place of the background picture
+    /// (user request: its own switch, over whichever background is chosen).
+    /// </summary>
+    public bool SceneWall { get; init; }
+    /// <summary>A character picture the user chose in place of the game's <c>Chara.png</c>; null for the game's.</summary>
+    public string? CharaImage { get; init; }
+    /// <summary>No character at all, not even the game's <c>Chara.png</c>.</summary>
+    public bool HideChara { get; init; }
     /// <summary>
     /// The game's resolution follows its monitor's (user request): set again from
     /// the monitor before every start, so a new monitor or a changed desktop

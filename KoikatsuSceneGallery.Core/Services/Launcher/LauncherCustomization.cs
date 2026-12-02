@@ -6,7 +6,8 @@ namespace KoikatsuSceneGallery.Services;
 /// What a repack puts in <c>BepInEx/LauncherEN</c> for IllusionLaunchers, read the same
 /// way (IllusionLaunchers src/Shared/EnvironmentHelper.cs): <c>warning.txt</c> is the
 /// launcher's notice (not shown here: user decision), <c>kkman.txt</c> says where KKManager lives.
-/// <c>Chara.png</c> and <c>LauncherBG.png</c> are read by the launcher page itself.
+/// <c>Chara.png</c> and <c>LauncherBG.png</c> are the default character and background;
+/// the user can choose other pictures for both (stored per install, the files are not replaced).
 /// </summary>
 public static class LauncherCustomization
 {
@@ -34,6 +35,59 @@ public static class LauncherCustomization
         if (!string.IsNullOrEmpty(install.BackgroundImage) && File.Exists(install.BackgroundImage))
             return install.BackgroundImage;
         return FindDefaultBackgroundImage(install.Folder);
+    }
+
+    /// <summary>
+    /// The character to show: none when hidden, else the user's picture when it is
+    /// still on disk, else the game's <c>Chara.png</c>.
+    /// </summary>
+    public static string? ResolveCharaImage(GameInstallation install)
+    {
+        if (install.HideChara) return null;
+        if (!string.IsNullOrEmpty(install.CharaImage) && File.Exists(install.CharaImage))
+            return install.CharaImage;
+        return FindCharaImage(install.Folder);
+    }
+
+    /// <summary>
+    /// Whether the launcher shows the scene wall for <paramref name="install"/>: its
+    /// switch, or the old single random scene card mode, which became the wall.
+    /// </summary>
+    public static bool UsesSceneWall(GameInstallation install)
+        => install.SceneWall || install.BackgroundMode == LauncherBackgroundMode.RandomScene;
+
+    private static readonly string[] PictureExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".webp"];
+
+    /// <summary>At most this many screenshots are listed, so a huge <c>cap</c> folder stays quick.</summary>
+    public const int ScreenshotLimit = 5000;
+
+    /// <summary>
+    /// The pictures in the install's <c>UserData/cap</c> (the game's screenshots,
+    /// subfolders included), for a random background; empty when there are none.
+    /// </summary>
+    public static IReadOnlyList<string> ListScreenshots(string gameFolder, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(gameFolder)) return [];
+        var cap = Path.Combine(gameFolder, "UserData", "cap");
+        if (!Directory.Exists(cap)) return [];
+        var found = new List<string>();
+        try
+        {
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+            foreach (var file in Directory.EnumerateFiles(cap, "*", options))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!PictureExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)) continue;
+                found.Add(file);
+                if (found.Count >= ScreenshotLimit) break;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        // Enumeration order is up to the file system; sorted, a seeded pick is repeatable.
+        found.Sort(StringComparer.OrdinalIgnoreCase);
+        return found;
     }
 
     /// <summary>

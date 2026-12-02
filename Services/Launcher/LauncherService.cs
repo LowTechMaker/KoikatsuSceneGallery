@@ -2,7 +2,10 @@ using System.Diagnostics;
 
 namespace KoikatsuSceneGallery.Services;
 
-public sealed record LauncherVisualPaths(string? CharaImagePath, string? CustomBackgroundPath);
+public sealed record LauncherVisualPaths(
+    string? CharaImagePath,
+    string? CustomBackgroundPath,
+    IReadOnlyList<string> Screenshots);
 
 public sealed record GameSettingsSnapshot(
     GameSetupRead SetupRead,
@@ -256,9 +259,19 @@ public sealed class LauncherService(
         {
             ct.ThrowIfCancellationRequested();
             return new LauncherVisualPaths(
-                LauncherCustomization.FindCharaImage(install.Folder),
-                LauncherCustomization.ResolveCustomBackgroundImage(install));
+                LauncherCustomization.ResolveCharaImage(install),
+                LauncherCustomization.ResolveCustomBackgroundImage(install),
+                install.BackgroundMode == LauncherBackgroundMode.RandomScreenshot && !LauncherCustomization.UsesSceneWall(install)
+                    ? LauncherCustomization.ListScreenshots(install.Folder, ct)
+                    : []);
         }, ct);
+
+    /// <summary>Changes one install in place (the settings page's appearance cards).</summary>
+    public Task UpdateInstallAsync(string id, Func<GameInstallation, GameInstallation> change)
+        => MutateStateAsync(state => state with
+        {
+            Installs = [.. state.Installs.Select(install => install.Id == id ? change(install) : install)],
+        });
 
     public Task<IReadOnlyList<HealthFinding>> RunQuickHealthCheckAsync(
         GameInstallation install,

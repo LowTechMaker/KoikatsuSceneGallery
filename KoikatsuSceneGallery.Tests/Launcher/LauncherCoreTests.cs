@@ -206,7 +206,7 @@ public sealed class LauncherCoreTests : IDisposable
         Assert.Single(seeded.Installs);
         Assert.Equal(ModGame.Koikatsu, seeded.Active!.Game);
 
-        var branch = new GameInstallation { Name = "KK branch B", Game = ModGame.Koikatsu, Folder = @"D:\KK-B", BackgroundMode = LauncherBackgroundMode.RandomScene, MatchDisplayResolution = true };
+        var branch = new GameInstallation { Name = "KK branch B", Game = ModGame.Koikatsu, Folder = @"D:\KK-B", BackgroundMode = LauncherBackgroundMode.RandomScreenshot, MatchDisplayResolution = true, SceneWall = true, CharaImage = @"D:\chara.png", HideChara = true };
         await store.SaveAsync(seeded with { Installs = [.. seeded.Installs, branch], ActiveId = branch.Id, HideVr = true });
 
         var loaded = await store.LoadAsync(@"ignored", @"ignored");

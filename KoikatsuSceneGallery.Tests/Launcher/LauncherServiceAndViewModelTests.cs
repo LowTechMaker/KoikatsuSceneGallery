@@ -232,7 +232,7 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
     // ------------------------------------------------------------ LauncherViewModel
 
     [Fact]
-    public async Task ViewModelRefreshActiveResolvesFoldersCharaAndRandomScenePerVisit()
+    public async Task ViewModelRefreshActiveResolvesFoldersCharaAndAnOldRandomSceneSettingShowsTheWall()
     {
         var kk = CreateInstallFolder("KK");
         var chara = Touch(@"KK\BepInEx\LauncherEN\Chara.png");
@@ -242,45 +242,26 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
 
         using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
         await service.LoadAsync(kk, null);
-
-        var pickIndex = 0;
-        using var vm = new LauncherViewModel(service, new NullLogger(), _ => pickIndex);
+        using var vm = new LauncherViewModel(service, new NullLogger(), _ => 0);
 
         await vm.RefreshActiveAsync([scene1, scene2]);
         Assert.Contains(vm.ActiveFolders, f => f.Kind == GameFolderKind.BepInEx);
         Assert.Equal(chara, vm.CharaImagePath);
         Assert.Equal(defaultBg, vm.BackgroundImagePath);
+        Assert.Empty(vm.SceneWallPaths);
         Assert.False(vm.UseBackgroundVeil);
 
+        // The single random card is gone (user decision): a launcher.json that still
+        // says RandomScene gets the wall, never one card as the background.
         await service.UpdateAsync(service.State with
         {
             Installs = [service.Active! with { BackgroundMode = LauncherBackgroundMode.RandomScene }],
         });
+        Assert.True(LauncherCustomization.UsesSceneWall(service.Active!));
         vm.ResetVisitCache();
-
-        // No scenes yet -> stays null (no default bg when scenes arrive later).
-        await vm.RefreshActiveAsync([]);
-        Assert.Equal(defaultBg, vm.BackgroundImagePath);
-
-        // Reset and simulate arrival after initial empty scene list.
-        File.Delete(defaultBg);
-        vm.ResetVisitCache();
-        await vm.RefreshActiveAsync([]);
+        await vm.RefreshActiveAsync([scene1, scene2]);
         Assert.Null(vm.BackgroundImagePath);
-
-        Assert.True(vm.TryResolveRandomBackground([scene1, scene2]));
-        Assert.Equal(scene1, vm.BackgroundImagePath);
-        Assert.True(vm.UseBackgroundVeil);
-
-        // Subsequent refresh within the same visit keeps the already-dealt scene.
-        pickIndex = 1;
-        await vm.RefreshActiveAsync([scene1, scene2]);
-        Assert.Equal(scene1, vm.BackgroundImagePath);
-
-        // ResetVisitCache deals a fresh one.
-        vm.ResetVisitCache();
-        await vm.RefreshActiveAsync([scene1, scene2]);
-        Assert.Equal(scene2, vm.BackgroundImagePath);
+        Assert.Equal(2, vm.SceneWallPaths.Count);
     }
 
     [Fact]
@@ -433,6 +414,106 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
 
         Assert.True(seenGameActivity);
         Assert.Empty(activities.Snapshot());
+    }
+
+    // ------------------------------------------------------------ appearance (settings' launcher category)
+
+    [Fact]
+    public void TheCharacterIsTheChosenPictureElseCharaPngAndNoneWhenHidden()
+    {
+        var folder = CreateInstallFolder();
+        var gameChara = Touch(@"KK\BepInEx\LauncherEN\Chara.png");
+        var chosen = Touch("mine.png");
+
+        Assert.Equal(gameChara, LauncherCustomization.ResolveCharaImage(new GameInstallation { Folder = folder }));
+        Assert.Equal(chosen, LauncherCustomization.ResolveCharaImage(new GameInstallation { Folder = folder, CharaImage = chosen }));
+        // A chosen picture that was moved away falls back to the game's.
+        Assert.Equal(gameChara, LauncherCustomization.ResolveCharaImage(new GameInstallation { Folder = folder, CharaImage = Path.Combine(_root, "gone.png") }));
+        Assert.Null(LauncherCustomization.ResolveCharaImage(new GameInstallation { Folder = folder, CharaImage = chosen, HideChara = true }));
+    }
+
+    [Fact]
+    public void ScreenshotsArePicturesUnderCapIncludingSubfolders()
+    {
+        var folder = CreateInstallFolder();
+        Assert.Empty(LauncherCustomization.ListScreenshots(folder));
+
+        var a = Touch(@"KK\UserData\cap\a.png");
+        var b = Touch(@"KK\UserData\cap\2026\b.JPG");
+        Touch(@"KK\UserData\cap\notes.txt");
+        Touch(@"KK\UserData\Studio\scene\not-a-screenshot.png");
+
+        Assert.Equal(new[] { b, a }.Order(StringComparer.OrdinalIgnoreCase), LauncherCustomization.ListScreenshots(folder));
+    }
+
+    [Fact]
+    public async Task ViewModelDealsARandomScreenshotInScreenshotMode()
+    {
+        var kk = CreateInstallFolder("KK");
+        var defaultBg = Touch(@"KK\BepInEx\LauncherEN\LauncherBG.png");
+        using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
+        await service.LoadAsync(kk, null);
+        using var vm = new LauncherViewModel(service, new NullLogger(), _ => 0);
+
+        // No screenshots yet: the picture stays.
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { BackgroundMode = LauncherBackgroundMode.RandomScreenshot });
+        await vm.RefreshActiveAsync([]);
+        Assert.Equal(defaultBg, vm.BackgroundImagePath);
+
+        var shot = Touch(@"KK\UserData\cap\shot.png");
+        vm.ResetVisitCache();
+        await vm.RefreshActiveAsync([]);
+        Assert.Equal(shot, vm.BackgroundImagePath);
+        Assert.False(vm.UseBackgroundVeil);
+        Assert.Empty(vm.SceneWallPaths);
+    }
+
+    [Fact]
+    public async Task TheSceneWallTakesDifferentCardsAndWaitsForThemToArrive()
+    {
+        var kk = CreateInstallFolder("KK");
+        var defaultBg = Touch(@"KK\BepInEx\LauncherEN\LauncherBG.png");
+        string[] scenes = [.. Enumerable.Range(0, 5).Select(i => Touch($"scene{i}.png"))];
+        using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
+        await service.LoadAsync(kk, null);
+        using var vm = new LauncherViewModel(service, new NullLogger(), max => max - 1);
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { SceneWall = true });
+
+        // Before the library is in: the picture, and the wall fills once the cards come.
+        await vm.RefreshActiveAsync([]);
+        Assert.Equal(defaultBg, vm.BackgroundImagePath);
+        Assert.Empty(vm.SceneWallPaths);
+        Assert.True(vm.TryResolveRandomBackground(scenes));
+        Assert.Null(vm.BackgroundImagePath);
+        Assert.Equal(scenes.Order(), vm.SceneWallPaths.Order());
+        Assert.Equal(scenes.Length, vm.SceneWallPaths.Distinct().Count());
+
+        // Kept for the visit; switching the wall off goes back to the picture at once.
+        var wall = vm.SceneWallPaths;
+        await vm.RefreshActiveAsync(scenes);
+        Assert.Same(wall, vm.SceneWallPaths);
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { SceneWall = false });
+        await vm.RefreshActiveAsync(scenes);
+        Assert.Empty(vm.SceneWallPaths);
+        Assert.Equal(defaultBg, vm.BackgroundImagePath);
+    }
+
+    [Fact]
+    public async Task UpdateInstallChangesOnlyThatInstallAndIsSaved()
+    {
+        var kk = CreateInstallFolder("KK");
+        var statePath = Path.Combine(_root, "launcher.json");
+        using var service = new LauncherService(new LauncherStateStore(statePath), new NullLogger());
+        await service.LoadAsync(kk, null);
+        var other = new GameInstallation { Name = "other", Folder = kk };
+        await service.UpdateAsync(service.State with { Installs = [.. service.State.Installs, other] });
+
+        await service.UpdateInstallAsync(other.Id, install => install with { HideChara = true });
+
+        Assert.False(service.State.Installs[0].HideChara);
+        Assert.True(service.State.Installs[1].HideChara);
+        var reloaded = await new LauncherStateStore(statePath).LoadAsync(null, null);
+        Assert.True(reloaded.Installs.Single(install => install.Id == other.Id).HideChara);
     }
 
     private sealed class FakeRegistry : ICurrentUserRegistry

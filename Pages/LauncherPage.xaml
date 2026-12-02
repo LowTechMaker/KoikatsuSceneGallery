@@ -29,6 +29,13 @@
                 </Border.Background>
             </Border>
             <Image x:Name="BackgroundImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <!--  The scene wall (its own switch in the settings): the library's scene
+                  cards side by side, tilted, in place of the picture. Laid out in code
+                  (LauncherPage.Wall.cs), dimmed so the logo and buttons stay readable.  -->
+            <Grid x:Name="SceneWallHost" Visibility="Collapsed">
+                <Canvas x:Name="SceneWall" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                <Border Background="#73000000" />
+            </Grid>
             <Border x:Name="BackgroundVeil" Visibility="Collapsed">
                 <Border.Background>
                     <AcrylicBrush TintColor="#FF101018" TintOpacity="0.25" TintLuminosityOpacity="0.2" FallbackColor="#CC101018" />
