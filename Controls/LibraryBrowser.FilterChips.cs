@@ -25,6 +25,7 @@ namespace KoikatsuSceneGallery.Controls;
 public sealed partial class LibraryBrowser
 {
     private sealed record ActiveFilter(string Label, Action Clear);
+    private List<string>? _lastFilterChipLabels;
 
     private List<ActiveFilter> ActiveFilters()
     {
@@ -87,6 +88,7 @@ public sealed partial class LibraryBrowser
             case CoordinateGalleryViewModel: _settings.CoordinateResolutionFilterEnabled = enabled; break;
         }
 
+        MarkItemsDirty();
         QueueRefresh();
     }
 
@@ -94,50 +96,58 @@ public sealed partial class LibraryBrowser
     private void UpdateFilterChips()
     {
         var filters = ActiveFilters();
-        FilterChips.Children.Clear();
-        foreach (var filter in filters)
+        var sameChips = _lastFilterChipLabels is not null
+            && filters.Count == _lastFilterChipLabels.Count
+            && filters.Select(f => f.Label).SequenceEqual(_lastFilterChipLabels, StringComparer.Ordinal);
+        if (!sameChips)
         {
-            var chip = new Button
+            _lastFilterChipLabels = filters.Select(f => f.Label).ToList();
+            FilterChips.Children.Clear();
+            foreach (var filter in filters)
             {
-                Padding = new Thickness(10, 3, 8, 3),
-                CornerRadius = (CornerRadius)Application.Current.Resources["LargeCornerRadius"],
-                Content = new StackPanel
+                var chip = new Button
                 {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 6,
-                    Children =
+                    Padding = new Thickness(10, 3, 8, 3),
+                    CornerRadius = (CornerRadius)Application.Current.Resources["LargeCornerRadius"],
+                    Content = new StackPanel
                     {
-                        new TextBlock
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 6,
+                        Children =
                         {
-                            Text = filter.Label,
-                            MaxWidth = 280,
-                            TextTrimming = TextTrimming.CharacterEllipsis,
-                            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                            VerticalAlignment = VerticalAlignment.Center,
+                            new TextBlock
+                            {
+                                Text = filter.Label,
+                                MaxWidth = 280,
+                                TextTrimming = TextTrimming.CharacterEllipsis,
+                                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                                VerticalAlignment = VerticalAlignment.Center,
+                            },
+                            new FontIcon { Glyph = Glyphs.Remove, FontSize = 10, VerticalAlignment = VerticalAlignment.Center },
                         },
-                        new FontIcon { Glyph = Glyphs.Remove, FontSize = 10, VerticalAlignment = VerticalAlignment.Center },
                     },
-                },
-            };
-            AutomationProperties.SetName(chip, UiText.Format("Chip_RemoveName", filter.Label));
-            ToolTipService.SetToolTip(chip, UiText.Format("Chip_RemoveName", filter.Label));
-            var clear = filter.Clear;
-            chip.Click += (_, _) => { clear(); QueueRefresh(); SearchBox.Focus(FocusState.Programmatic); };
-            FilterChips.Children.Add(chip);
-        }
+                };
+                AutomationProperties.SetName(chip, UiText.Format("Chip_RemoveName", filter.Label));
+                ToolTipService.SetToolTip(chip, UiText.Format("Chip_RemoveName", filter.Label));
+                var clear = filter.Clear;
+                chip.Click += (_, _) => { clear(); MarkItemsDirty(); QueueRefresh(); SearchBox.Focus(FocusState.Programmatic); };
+                FilterChips.Children.Add(chip);
+            }
 
-        if (filters.Count > 1)
-        {
-            var all = new HyperlinkButton { Content = UiText.Get("Chips_ClearAll"), Padding = new Thickness(6, 3, 6, 3) };
-            all.Click += (_, _) =>
+            if (filters.Count > 1)
             {
-                foreach (var filter in ActiveFilters()) filter.Clear();
-                QueueRefresh();
-            };
-            FilterChips.Children.Add(all);
-        }
+                var all = new HyperlinkButton { Content = UiText.Get("Chips_ClearAll"), Padding = new Thickness(6, 3, 6, 3) };
+                all.Click += (_, _) =>
+                {
+                    foreach (var filter in ActiveFilters()) filter.Clear();
+                    MarkItemsDirty();
+                    QueueRefresh();
+                };
+                FilterChips.Children.Add(all);
+            }
 
-        FilterChips.Visibility = filters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            FilterChips.Visibility = filters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         if (ResolutionFilter() is { } resolution && _scope is null && _groupKey is null)
         {

@@ -360,7 +360,7 @@ internal static class ReidentifyDialog
             }
         };
 
-        await dialog.ShowAsync();
+        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Card.Reidentify");
         planning?.Cancel();
         return moved;
     }

@@ -32,8 +32,10 @@ internal sealed class LibraryLayoutMigrationService(
     CharacterCardService characters,
     CoordinateCardService coordinates,
     Func<bool> importBusy,
-    IAppLogger logger)
+    IAppLogger logger,
+    IBackgroundActivityCenter? activities = null)
 {
+    private readonly IBackgroundActivityCenter _activities = activities ?? NullBackgroundActivityCenter.Instance;
     private int _running;
 
     /// <summary>Why a run cannot start now (a string key), or null when it can.</summary>
@@ -45,8 +47,13 @@ internal sealed class LibraryLayoutMigrationService(
     /// <summary>Plans the run off the UI thread. Changes nothing on disk.</summary>
     public async Task<LayoutMigrationPlan> PlanAsync(CancellationToken ct)
     {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var activity = _activities.Begin(
+            "layout-migration",
+            UiText.Get("Activity_LayoutMigrationPlan"),
+            () => { try { linked.Cancel(); } catch (ObjectDisposedException) { } });
         var options = await importService.BuildLayoutMigrationOptionsAsync().ConfigureAwait(false);
-        return await Task.Run(() => LibraryLayoutMigration.Plan(options, ct), ct).ConfigureAwait(false);
+        return await Task.Run(() => LibraryLayoutMigration.Plan(options, linked.Token), linked.Token).ConfigureAwait(false);
     }
 
     /// <summary>Unfinished runs (to resume) and unfinished rollbacks (to finish), across every root.</summary>
@@ -65,25 +72,33 @@ internal sealed class LibraryLayoutMigrationService(
 
     public Task<LayoutMigrationResult> ApplyAsync(
         LayoutMigrationPlan plan, IProgress<LayoutMigrationProgress>? progress, CancellationToken ct)
-        => RunAsync(() => LibraryLayoutMigration.ApplyAsync(plan, Steps(), progress, ct));
+        => RunAsync(
+            UiText.Get("Activity_LayoutMigration"),
+            progress,
+            ct,
+            (teeProgress, token) => LibraryLayoutMigration.ApplyAsync(plan, Steps(), teeProgress, token));
 
     /// <summary>Moves back everything the given journals moved, one root at a time.</summary>
     public Task<LayoutMigrationResult> RollbackAsync(
         IReadOnlyList<string> journals, IProgress<LayoutMigrationProgress>? progress, CancellationToken ct)
-        => RunAsync(async () =>
-        {
-            var moved = 0;
-            var stayed = new List<LayoutStay>();
-            var stopped = false;
-            foreach (var journal in journals)
+        => RunAsync(
+            UiText.Get("Activity_LayoutMigrationUndo"),
+            progress,
+            ct,
+            async (teeProgress, token) =>
             {
-                var result = await LibraryLayoutMigration.RollbackAsync(journal, Steps(), progress, ct).ConfigureAwait(false);
-                moved += result.Moved;
-                stayed.AddRange(result.Stayed);
-                if (result.Stopped) { stopped = true; break; }
-            }
-            return new LayoutMigrationResult(moved, stayed, stopped, journals);
-        });
+                var moved = 0;
+                var stayed = new List<LayoutStay>();
+                var stopped = false;
+                foreach (var journal in journals)
+                {
+                    var result = await LibraryLayoutMigration.RollbackAsync(journal, Steps(), teeProgress, token).ConfigureAwait(false);
+                    moved += result.Moved;
+                    stayed.AddRange(result.Stayed);
+                    if (result.Stopped) { stopped = true; break; }
+                }
+                return new LayoutMigrationResult(moved, stayed, stopped, journals);
+            });
 
     private LayoutMigrationSteps Steps() => new(
         Mover: new LibraryCardMover(),
@@ -94,10 +109,26 @@ internal sealed class LibraryLayoutMigrationService(
             await ratings.MovePathsAsync(pairs).ConfigureAwait(false);
         });
 
-    private async Task<LayoutMigrationResult> RunAsync(Func<Task<LayoutMigrationResult>> run)
+    private async Task<LayoutMigrationResult> RunAsync(
+        string activityTitle,
+        IProgress<LayoutMigrationProgress>? callerProgress,
+        CancellationToken ct,
+        Func<IProgress<LayoutMigrationProgress>, CancellationToken, Task<LayoutMigrationResult>> run)
     {
         if (BusyReason() is { } busy) throw new InvalidOperationException(busy);
         Interlocked.Exchange(ref _running, 1);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var activity = _activities.Begin(
+            "layout-migration",
+            activityTitle,
+            () => { try { linked.Cancel(); } catch (ObjectDisposedException) { } });
+        var teeProgress = new CallbackProgress<LayoutMigrationProgress>(p =>
+        {
+            callerProgress?.Report(p);
+            activity.Report(
+                UiText.Format("LayoutMigration_Progress", p.Done, p.Total),
+                p.Total > 0 ? (double)p.Done / p.Total : null);
+        });
         scenes.StopWatching();
         characters.StopWatching();
         coordinates.StopWatching();
@@ -105,10 +136,12 @@ internal sealed class LibraryLayoutMigrationService(
         {
             // The files move on the thread pool; the caller's (UI) context is
             // kept for the reload below, which updates the galleries' collections.
-            return await Task.Run(run);
+            return await Task.Run(() => run(teeProgress, linked.Token));
         }
         finally
         {
+            activity.SetCancel(null);
+            activity.Report(UiText.Get("Activity_LayoutMigrationRefreshing"), null);
             try
             {
                 annotations.ClearCache();
@@ -127,5 +160,10 @@ internal sealed class LibraryLayoutMigrationService(
                 Interlocked.Exchange(ref _running, 0);
             }
         }
+    }
+
+    private sealed class CallbackProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }

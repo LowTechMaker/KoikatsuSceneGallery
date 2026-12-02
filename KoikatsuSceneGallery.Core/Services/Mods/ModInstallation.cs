@@ -228,16 +228,26 @@ public static class ModInstaller
         string backupDirectory,
         string? logPath,
         DateTimeOffset now,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<int, int, ModInstallOutcome>? onStepCompleted = null)
     {
-        var outcomes = new List<ModInstallOutcome>();
-        foreach (var step in steps.Where(step => step.WillWrite))
+        var writable = steps.Where(step => step.WillWrite).ToList();
+        var outcomes = new List<ModInstallOutcome>(writable.Count);
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            outcomes.Add(Install(step, backupDirectory));
+            foreach (var step in writable)
+            {
+                ct.ThrowIfCancellationRequested();
+                var outcome = Install(step, backupDirectory);
+                outcomes.Add(outcome);
+                onStepCompleted?.Invoke(outcomes.Count, writable.Count, outcome);
+            }
+            return outcomes;
         }
-        if (logPath is not null && outcomes.Count > 0) AppendLog(logPath, outcomes, now);
-        return outcomes;
+        finally
+        {
+            if (logPath is not null && outcomes.Count > 0) AppendLog(logPath, outcomes, now);
+        }
     }
 
     private static ModInstallOutcome Install(ModInstallStep step, string backupDirectory)

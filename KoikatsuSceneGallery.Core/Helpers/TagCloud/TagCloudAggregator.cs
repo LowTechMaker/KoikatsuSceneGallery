@@ -1,4 +1,5 @@
 using KoikatsuSceneGallery.Models;
+using KoikatsuSceneGallery.Services;
 
 namespace KoikatsuSceneGallery.Helpers;
 
@@ -41,6 +42,10 @@ internal static class TagCloudAggregator
 
     public static IReadOnlyList<TagCloudProviderGroup> Aggregate(
         IEnumerable<PostMetadataDocument> documents, int maxPerProvider = MaxPerProvider)
+        => Aggregate(documents.Select(PostSidecarSummary.FromDocument), maxPerProvider);
+
+    public static IReadOnlyList<TagCloudProviderGroup> Aggregate(
+        IEnumerable<PostSidecarSummary> documents, int maxPerProvider = MaxPerProvider)
     {
         // The same artwork copied into two rating folders or two library roots
         // has an identical sidecar under each, and counting both would double
@@ -56,7 +61,7 @@ internal static class TagCloudAggregator
                 byProvider[doc.ProviderId] = tags = new(StringComparer.OrdinalIgnoreCase);
 
             var postKey = GalleryGrouping.GetKey(string.Empty, doc.ProviderId, doc.ArtworkId);
-            foreach (var tag in doc.Tags ?? [])
+            foreach (var tag in doc.Tags)
             {
                 var name = tag.Name?.Trim();
                 if (string.IsNullOrEmpty(name)) continue;

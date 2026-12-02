@@ -195,9 +195,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <controls:LibraryBrowser x:Name="ScenesBrowser" Visibility="Collapsed" />
-                <controls:LibraryBrowser x:Name="CharactersBrowser" Visibility="Collapsed" />
-                <controls:LibraryBrowser x:Name="CoordinatesBrowser" Visibility="Collapsed" />
+                <Grid x:Name="BrowserHost" />
 
                 <Grid x:Name="PostsPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>

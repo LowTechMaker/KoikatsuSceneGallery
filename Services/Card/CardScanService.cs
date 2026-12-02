@@ -10,6 +10,7 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
     private readonly System.Timers.Timer _debounceTimer;
     private readonly HashSet<string> _pendingChanges = [];
     private readonly object _lock = new();
+    private bool _disposed;
 
     public event Action<TCard>? CardAdded;
     public event Action<string>? CardRemoved;
@@ -178,27 +179,31 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
 
     public void StartWatching(IEnumerable<string> folderPaths)
     {
-        StopWatching();
-
-        foreach (var folder in folderPaths)
+        lock (_lock)
         {
-            if (!Directory.Exists(folder)) continue;
+            if (_disposed) return;
+            StopWatchingCore();
 
-            var watcher = new FileSystemWatcher(folder)
+            foreach (var folder in folderPaths)
             {
-                IncludeSubdirectories = true,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite,
-            };
+                if (!Directory.Exists(folder)) continue;
 
-            ConfigureWatcher(watcher);
+                var watcher = new FileSystemWatcher(folder)
+                {
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite,
+                };
 
-            watcher.Created += OnFileCreated;
-            watcher.Deleted += OnFileDeleted;
-            watcher.Renamed += OnFileRenamed;
-            watcher.EnableRaisingEvents = true;
+                ConfigureWatcher(watcher);
 
-            _watchers.Add(watcher);
-            _watchers.Add(WatchDirectoryRenames(folder));
+                watcher.Created += OnFileCreated;
+                watcher.Deleted += OnFileDeleted;
+                watcher.Renamed += OnFileRenamed;
+                watcher.EnableRaisingEvents = true;
+
+                _watchers.Add(watcher);
+                _watchers.Add(WatchDirectoryRenames(folder));
+            }
         }
     }
 
@@ -227,6 +232,12 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
 
     public void StopWatching()
     {
+        lock (_lock)
+            StopWatchingCore();
+    }
+
+    private void StopWatchingCore()
+    {
         foreach (var watcher in _watchers)
         {
             watcher.EnableRaisingEvents = false;
@@ -239,6 +250,7 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
     {
         lock (_lock)
         {
+            if (_disposed) return;
             _pendingChanges.Add($"+{e.FullPath}");
             _debounceTimer.Stop();
             _debounceTimer.Start();
@@ -249,6 +261,7 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
     {
         lock (_lock)
         {
+            if (_disposed) return;
             _pendingChanges.Add($"-{e.FullPath}");
             _debounceTimer.Stop();
             _debounceTimer.Start();
@@ -269,6 +282,7 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
 
         lock (_lock)
         {
+            if (_disposed) return;
             _pendingChanges.Add($"-{e.OldFullPath}");
             _pendingChanges.Add($"+{e.FullPath}");
             _debounceTimer.Stop();
@@ -289,6 +303,11 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
     private void QueueDirectoryRename(string oldDirectory, string newDirectory)
         => Task.Run(() =>
         {
+            lock (_lock)
+            {
+                if (_disposed) return;
+            }
+
             List<string> files;
             try
             {
@@ -304,6 +323,7 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
 
             lock (_lock)
             {
+                if (_disposed) return;
                 foreach (var file in files)
                 {
                     _pendingChanges.Add($"+{file}");
@@ -321,6 +341,7 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
         HashSet<string> changes;
         lock (_lock)
         {
+            if (_disposed) return;
             changes = [.. _pendingChanges];
             _pendingChanges.Clear();
         }
@@ -343,8 +364,15 @@ public abstract class CardScanService<TCard> : IDisposable where TCard : CardBas
 
     public void Dispose()
     {
-        StopWatching();
-        _debounceTimer.Dispose();
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            StopWatchingCore();
+            _pendingChanges.Clear();
+            _debounceTimer.Stop();
+            _debounceTimer.Dispose();
+        }
         GC.SuppressFinalize(this);
     }
 }

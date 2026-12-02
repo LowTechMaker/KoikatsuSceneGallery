@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace KoikatsuSceneGallery.Controls;
 
@@ -42,6 +43,7 @@ internal sealed class HomePanel : UserControl
         Margin = new Thickness(16),
     };
     private readonly Func<Frame?> _frame;
+    private readonly ThumbnailBitmapCache? _bitmapCache = App.Services.GetService<ThumbnailBitmapCache>();
     private readonly List<(Button Button, Image Image, CardBase Card)> _tiles = [];
 
     public HomeShelf Shelf { get; }
@@ -199,7 +201,7 @@ internal sealed class HomePanel : UserControl
         for (var i = 0; i < shown.Length; i++)
         {
             var card = shown[i];
-            var image = new Image { Stretch = Stretch.UniformToFill, Source = LibraryBrowser.Thumbnail(card.ThumbnailUri) };
+            var image = new Image { Stretch = Stretch.UniformToFill, Source = Thumbnail(card.ThumbnailUri) };
             var face = new Border
             {
                 CornerRadius = (CornerRadius)Application.Current.Resources["ControlCornerRadius"],
@@ -243,9 +245,13 @@ internal sealed class HomePanel : UserControl
         DispatcherQueue.TryEnqueue(() =>
         {
             foreach (var tile in _tiles.Where(tile => ReferenceEquals(tile.Card, card)))
-                tile.Image.Source = LibraryBrowser.Thumbnail(card.ThumbnailUri);
+                tile.Image.Source = Thumbnail(card.ThumbnailUri);
         });
     }
+
+    private BitmapImage? Thumbnail(Uri? uri) =>
+        _bitmapCache?.GetOrCreate(uri, UiMetrics.ThumbnailDecodeWidth)
+        ?? LibraryBrowser.Thumbnail(uri);
 
     // As the shelves did: leaving the gallery cancels its thumbnail session, so
     // it is opened again, and visible priority keeps these ahead of prefetching.

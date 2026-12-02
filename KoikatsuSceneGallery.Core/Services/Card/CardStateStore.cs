@@ -241,6 +241,44 @@ internal sealed class CardStateStore
     }
 
     /// <summary>
+    /// Records that many cards were taken out of the app just now, writing each
+    /// touched root's file once. Returns how many entries changed.
+    /// </summary>
+    public async Task<int> MarkUsedBatchAsync(
+        IReadOnlyList<(string FullPath, string Hash)> cards,
+        CancellationToken cancellationToken = default)
+    {
+        if (cards.Count == 0) return 0;
+        foreach (var (_, hash) in cards)
+            ArgumentException.ThrowIfNullOrWhiteSpace(hash);
+
+        var now = _now();
+        var touched = new HashSet<string>(PathComparison.Comparer);
+        var changed = new List<string>(cards.Count);
+        lock (_gate)
+        {
+            foreach (var (fullPath, hash) in cards)
+            {
+                var path = Path.GetFullPath(fullPath);
+                if (Apply(
+                        path,
+                        hash,
+                        state => state with { LastUsedAt = now, UseCount = state.UseCount + 1, Queued = false, UpdatedAt = now },
+                        out var root,
+                        out var previousRoot) != ApplyResult.Changed)
+                    continue;
+
+                touched.Add(root!);
+                if (previousRoot is not null) touched.Add(previousRoot);
+                changed.Add(path);
+            }
+        }
+
+        await WriteAndAnnounceAsync(touched, changed, cancellationToken).ConfigureAwait(false);
+        return changed.Count;
+    }
+
+    /// <summary>
     /// Records the rating the card was filed under, or clears it with null.
     /// Leaves the flags, the use and <see cref="CardState.UpdatedAt"/> alone,
     /// and the flag rules leave it alone. False when the card is outside every

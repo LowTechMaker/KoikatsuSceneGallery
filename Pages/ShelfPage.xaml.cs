@@ -15,20 +15,36 @@ internal sealed record ShelfPageParameter(string Title, IReadOnlyList<CardBase> 
 public sealed partial class ShelfPage : Page
 {
     private bool _initialized;
+    private ShelfPageParameter? _currentShelf;
 
-    public ShelfPage() => InitializeComponent();
+    public ShelfPage()
+    {
+        InitializeComponent();
+        NavigationCacheMode = NavigationCacheMode.Required;
+    }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        if (!_initialized && e.Parameter is ShelfPageParameter shelf)
+        if (e.Parameter is ShelfPageParameter shelf)
         {
-            _initialized = true;
-            Header.Title = shelf.Title;
-            Header.Subtitle = UiText.Format("Home_ShelfCount", shelf.Cards.Count.ToString("N0"));
-            // The page header names the shelf; the browser's own heading would say it twice.
-            Browser.ShowKindHeading = false;
-            Browser.Initialize(LibraryKind.Scenes, shelf.Cards, shelf.Title);
+            if (!_initialized)
+            {
+                _initialized = true;
+                _currentShelf = shelf;
+                Header.Title = shelf.Title;
+                Header.Subtitle = UiText.Format("Home_ShelfCount", shelf.Cards.Count.ToString("N0"));
+                // The page header names the shelf; the browser's own heading would say it twice.
+                Browser.ShowKindHeading = false;
+                Browser.Initialize(LibraryKind.Scenes, shelf.Cards, shelf.Title);
+            }
+            else if (e.NavigationMode != NavigationMode.Back || !ReferenceEquals(_currentShelf, shelf))
+            {
+                _currentShelf = shelf;
+                Header.Title = shelf.Title;
+                Header.Subtitle = UiText.Format("Home_ShelfCount", shelf.Cards.Count.ToString("N0"));
+                Browser.ResetScope(shelf.Cards, shelf.Title);
+            }
         }
         Browser.Activate(Frame);
     }

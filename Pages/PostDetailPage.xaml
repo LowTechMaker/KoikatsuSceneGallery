@@ -10,207 +10,206 @@
     xmlns:viewModels="using:KoikatsuSceneGallery.ViewModels"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="{StaticResource DetailContentPadding}">
-        <StackPanel MaxWidth="1440" HorizontalAlignment="Stretch" Spacing="{StaticResource Space16}">
+    <GridView
+        x:Name="LocalImagesGrid"
+        Padding="{StaticResource DetailContentPadding}"
+        ItemsSource="{x:Bind ViewModel.LocalImages, Mode=OneWay}"
+        CanDragItems="True"
+        DragItemsStarting="LocalImagesGrid_DragItemsStarting"
+        IsItemClickEnabled="True"
+        ItemClick="LocalImage_ItemClick"
+        SelectionMode="Single"
+        SelectedItem="{x:Bind ViewModel.SelectedImage, Mode=TwoWay}">
+        <GridView.Header>
+            <StackPanel MaxWidth="1440" HorizontalAlignment="Stretch" Margin="0,0,0,16" Spacing="{StaticResource Space16}">
 
-            <!-- Header -->
-            <Grid RowSpacing="{StaticResource Space12}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+                <!-- Header -->
+                <Grid RowSpacing="{StaticResource Space12}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                <StackPanel Spacing="{StaticResource Space4}">
-                    <TextBlock
-                        x:Name="TitleText"
-                        Style="{StaticResource PageTitleTextBlockStyle}"
-                        Text="{x:Bind ViewModel.DisplayTitle, Mode=OneWay}"
-                        TextWrapping="Wrap" />
-                    <TextBlock
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="{x:Bind ViewModel.ArtworkIdText, Mode=OneWay}" />
-                </StackPanel>
+                    <StackPanel Spacing="{StaticResource Space4}">
+                        <TextBlock
+                            x:Name="TitleText"
+                            Style="{StaticResource PageTitleTextBlockStyle}"
+                            Text="{x:Bind ViewModel.DisplayTitle, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind ViewModel.ArtworkIdText, Mode=OneWay}" />
+                    </StackPanel>
 
+                    <StackPanel
+                        Grid.Row="1"
+                        HorizontalAlignment="Left"
+                        Orientation="Horizontal"
+                        Spacing="{StaticResource Space8}">
+                        <Button
+                            AutomationProperties.AutomationId="PostOpenInBrowserButton"
+                            Click="OpenInBrowser_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphWeb}" />
+                                <TextBlock x:Uid="PostDetail_OpenInBrowserLabel" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="SaveButton"
+                            AutomationProperties.AutomationId="PostSaveButton"
+                            Click="Save_Click"
+                            IsEnabled="{x:Bind ViewModel.CanSave, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE74E;" />
+                                <TextBlock x:Uid="PostDetail_SaveLabel" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Loading indicator -->
                 <StackPanel
-                    Grid.Row="1"
-                    HorizontalAlignment="Left"
+                    HorizontalAlignment="Center"
                     Orientation="Horizontal"
-                    Spacing="{StaticResource Space8}">
-                    <Button
-                        AutomationProperties.AutomationId="PostOpenInBrowserButton"
-                        Click="OpenInBrowser_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
-                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphWeb}" />
-                            <TextBlock x:Uid="PostDetail_OpenInBrowserLabel" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        x:Name="SaveButton"
-                        AutomationProperties.AutomationId="PostSaveButton"
-                        Click="Save_Click"
-                        IsEnabled="{x:Bind ViewModel.CanSave, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
-                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE74E;" />
-                            <TextBlock x:Uid="PostDetail_SaveLabel" />
-                        </StackPanel>
-                    </Button>
+                    Spacing="{StaticResource Space8}"
+                    Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}">
+                    <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Width="20" Height="20" />
+                    <TextBlock
+                        x:Uid="PostDetail_Loading"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-            </Grid>
 
-            <!-- Loading indicator -->
-            <StackPanel
-                HorizontalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="{StaticResource Space8}"
-                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}">
-                <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Width="20" Height="20" />
-                <TextBlock
-                    x:Uid="PostDetail_Loading"
-                    VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Grid x:Name="ContentGrid" RowSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="340" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+                    <!-- Local images -->
+                    <StackPanel
+                        x:Name="LocalImagesPanel"
+                        Spacing="{StaticResource Space8}"
+                        Visibility="{x:Bind ViewModel.HasLocalImages, Mode=OneWay}">
+                        <Button
+                            Padding="0"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Click="MainImage_Click"
+                            x:Uid="PostDetail_OpenLocal">
+                            <Border x:Name="MainImageFrame"
+                                MaxHeight="600"
+                                MinHeight="280"
+                                CornerRadius="{StaticResource ControlCornerRadius}"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                <Image
+                                    Stretch="Uniform"
+                                    Source="{x:Bind local:PostDetailPage.CreateMainImage(ViewModel.SelectedImage), Mode=OneWay}" />
+                            </Border>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PostInfoPanel" Grid.Column="1" Spacing="{StaticResource Space16}">
+                        <!-- Rating badge -->
+                        <StackPanel
+                            x:Name="RatingPanel"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource Space8}"
+                            Visibility="{x:Bind ViewModel.ShowRating, Mode=OneWay}">
+                            <controls:RatingBadge Text="{x:Bind ViewModel.RatingText, Mode=OneWay}" />
+                        </StackPanel>
+
+                        <!-- Tags -->
+                        <Expander x:Uid="PostDetail_TagsExpander" HorizontalAlignment="Stretch" Visibility="{x:Bind ViewModel.HasTags, Mode=OneWay}">
+                            <StackPanel
+                                x:Name="TagsPanel"
+                                Spacing="{StaticResource Space8}"
+                                Visibility="{x:Bind ViewModel.HasTags, Mode=OneWay}">
+                                <TextBlock
+                                    x:Uid="PostDetail_TagsHeader"
+                                    Style="{StaticResource SectionTitleTextBlockStyle}" />
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Tags, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <controls:WrapPanel Spacing="{StaticResource Space4}" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="local:TagDisplay">
+                                            <Border
+                                                Padding="8,4"
+                                                CornerRadius="{StaticResource ControlCornerRadius}"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                                <TextBlock
+                                                    Text="{x:Bind Display}"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    IsTextSelectionEnabled="True"
+                                                    TextWrapping="NoWrap" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Expander>
+
+                        <!-- Description -->
+                        <StackPanel
+                            x:Name="DescriptionPanel"
+                            Spacing="{StaticResource Space8}"
+                            Visibility="{x:Bind ViewModel.HasDescription, Mode=OneWay}">
+                            <TextBlock
+                                x:Uid="PostDetail_DescriptionHeader"
+                                Style="{StaticResource SectionTitleTextBlockStyle}" />
+                            <RichTextBlock
+                                x:Name="DescriptionText"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Local file info -->
+                        <StackPanel Spacing="{StaticResource Space4}">
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind ViewModel.LocalFileInfo, Mode=OneWay}" />
+                            <TextBlock
+                                x:Name="SavedIndicator"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind ViewModel.SavedStatusText, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsDetailLoaded, Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
             </StackPanel>
-
-            <Grid x:Name="ContentGrid" RowSpacing="24">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="340" /></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <!-- Local images -->
-            <StackPanel
-                x:Name="LocalImagesPanel"
-                Spacing="{StaticResource Space8}"
-                Visibility="{x:Bind ViewModel.HasLocalImages, Mode=OneWay}">
-                <Button
-                    Padding="0"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch"
-                    Click="MainImage_Click"
-                    x:Uid="PostDetail_OpenLocal">
-                    <Border x:Name="MainImageFrame"
-                        MaxHeight="600"
-                        MinHeight="280"
+        </GridView.Header>
+        <GridView.ItemsPanel>
+            <ItemsPanelTemplate>
+                <ItemsWrapGrid Orientation="Horizontal" CacheLength="2" ItemWidth="112" ItemHeight="86" />
+            </ItemsPanelTemplate>
+        </GridView.ItemsPanel>
+        <GridView.ItemContainerStyle>
+            <Style TargetType="GridViewItem">
+                <Setter Property="Margin" Value="0,0,8,8" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+            </Style>
+        </GridView.ItemContainerStyle>
+        <GridView.ItemTemplate>
+            <DataTemplate x:DataType="viewModels:LocalImagePreview">
+                <Grid
+                    Width="104"
+                    Height="78"
+                    ToolTipService.ToolTip="{x:Bind FileName}">
+                    <Border
                         CornerRadius="{StaticResource ControlCornerRadius}"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                         <Image
                             Stretch="Uniform"
-                            Source="{x:Bind local:PostDetailPage.CreateMainImage(ViewModel.SelectedImage), Mode=OneWay}" />
+                            Source="{x:Bind local:PostDetailPage.CreatePreviewThumbnail(ImageUri)}" />
                     </Border>
-                </Button>
-                <GridView
-                    x:Name="LocalImagesGrid"
-                    ItemsSource="{x:Bind ViewModel.LocalImages, Mode=OneWay}"
-                    CanDragItems="True"
-                    DragItemsStarting="LocalImagesGrid_DragItemsStarting"
-                    IsItemClickEnabled="True"
-                    ItemClick="LocalImage_ItemClick"
-                    SelectionMode="Single" SelectedItem="{x:Bind ViewModel.SelectedImage, Mode=TwoWay}">
-                    <GridView.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <ItemsWrapGrid Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </GridView.ItemsPanel>
-                    <GridView.ItemContainerStyle>
-                        <Style TargetType="GridViewItem">
-                            <Setter Property="Margin" Value="0,0,8,8" />
-                            <Setter Property="Padding" Value="0" />
-                            <Setter Property="MinWidth" Value="0" />
-                            <Setter Property="MinHeight" Value="0" />
-                        </Style>
-                    </GridView.ItemContainerStyle>
-                    <GridView.ItemTemplate>
-                        <DataTemplate x:DataType="viewModels:LocalImagePreview">
-                            <Grid
-                                Width="104"
-                                Height="78"
-                                ToolTipService.ToolTip="{x:Bind FileName}">
-                                <Border
-                                    CornerRadius="{StaticResource ControlCornerRadius}"
-                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                    <Image Stretch="Uniform">
-                                        <Image.Source>
-                                            <BitmapImage
-                                                DecodePixelWidth="240"
-                                                UriSource="{x:Bind ImageUri}" />
-                                        </Image.Source>
-                                    </Image>
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </GridView.ItemTemplate>
-                </GridView>
-            </StackPanel>
-
-            <StackPanel x:Name="PostInfoPanel" Grid.Column="1" Spacing="{StaticResource Space16}">
-            <!-- Rating badge -->
-            <StackPanel
-                x:Name="RatingPanel"
-                Orientation="Horizontal"
-                Spacing="{StaticResource Space8}"
-                Visibility="{x:Bind ViewModel.ShowRating, Mode=OneWay}">
-                <controls:RatingBadge Text="{x:Bind ViewModel.RatingText, Mode=OneWay}" />
-            </StackPanel>
-
-            <!-- Tags -->
-            <Expander x:Uid="PostDetail_TagsExpander" HorizontalAlignment="Stretch" Visibility="{x:Bind ViewModel.HasTags, Mode=OneWay}">
-            <StackPanel
-                x:Name="TagsPanel"
-                Spacing="{StaticResource Space8}"
-                Visibility="{x:Bind ViewModel.HasTags, Mode=OneWay}">
-                <TextBlock
-                    x:Uid="PostDetail_TagsHeader"
-                    Style="{StaticResource SectionTitleTextBlockStyle}" />
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Tags, Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <controls:WrapPanel Spacing="{StaticResource Space4}" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:TagDisplay">
-                            <Border
-                                Padding="8,4"
-                                CornerRadius="{StaticResource ControlCornerRadius}"
-                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                <TextBlock
-                                    Text="{x:Bind Display}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    IsTextSelectionEnabled="True"
-                                    TextWrapping="NoWrap" />
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-
-            </Expander>
-            <!-- Description -->
-            <StackPanel
-                x:Name="DescriptionPanel"
-                Spacing="{StaticResource Space8}"
-                Visibility="{x:Bind ViewModel.HasDescription, Mode=OneWay}">
-                <TextBlock
-                    x:Uid="PostDetail_DescriptionHeader"
-                    Style="{StaticResource SectionTitleTextBlockStyle}" />
-                <RichTextBlock
-                    x:Name="DescriptionText"
-                    IsTextSelectionEnabled="True"
-                    TextWrapping="Wrap" />
-            </StackPanel>
-
-            <!-- Local file info -->
-            <StackPanel Spacing="{StaticResource Space4}">
-                <TextBlock
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="{x:Bind ViewModel.LocalFileInfo, Mode=OneWay}" />
-                <TextBlock
-                    x:Name="SavedIndicator"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="{x:Bind ViewModel.SavedStatusText, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.IsDetailLoaded, Mode=OneWay}" />
-            </StackPanel>
-            </StackPanel>
-            </Grid>
-        </StackPanel>
-    </ScrollViewer>
+                </Grid>
+            </DataTemplate>
+        </GridView.ItemTemplate>
+    </GridView>
 </Page>

@@ -41,6 +41,9 @@ public sealed class AuthorSourceCoordinator
         _authorInfoService.Attach(_galleryViewModel.Cards, AuthorCardKind.Scene);
         _authorInfoService.Attach(_characterGalleryViewModel.Cards, AuthorCardKind.Character);
         _authorInfoService.Attach(_coordinateGalleryViewModel.Cards, AuthorCardKind.Coordinate);
+        _galleryViewModel.DeferExternalNotifications = _authorInfoService.DeferNotifications;
+        _characterGalleryViewModel.DeferExternalNotifications = _authorInfoService.DeferNotifications;
+        _coordinateGalleryViewModel.DeferExternalNotifications = _authorInfoService.DeferNotifications;
         _settingsViewModel.SceneFolderPathsChanged += OnFolderPathsChanged;
         _settingsViewModel.CharacterFolderPathsChanged += OnFolderPathsChanged;
         _settingsViewModel.CoordinateFolderPathsChanged += OnFolderPathsChanged;
@@ -77,6 +80,36 @@ public sealed class AuthorSourceCoordinator
         _hasEnsuredLoaded = true;
         _warmupTask = LoadAsync();
         return _warmupTask;
+    }
+
+    /// <summary>
+    /// The start-up warm-up, one library per step (startup performance phase 2): what
+    /// the old first <see cref="EnsureLoadedAsync"/> did at second 0 for all three at
+    /// once. Each loads its library only when it is empty and not loading (a page the
+    /// user opened first may have), and none marks the warm-up as done, so the Authors
+    /// page still asks for what is missing at once when opened before the steps ran.
+    /// The scenes come first: they have a card cache and feed the launcher and home.
+    /// </summary>
+    public Task WarmUpScenesAsync()
+        => WarmUp(_galleryViewModel.Cards.Count, _galleryViewModel.IsLoading, _galleryViewModel.LoadCardsCommand);
+
+    /// <inheritdoc cref="WarmUpScenesAsync"/>
+    public Task WarmUpCharactersAsync()
+        => _authorInfoService.IsAvailable
+            ? WarmUp(_characterGalleryViewModel.Cards.Count, _characterGalleryViewModel.IsLoading, _characterGalleryViewModel.LoadCardsCommand)
+            : Task.CompletedTask;
+
+    /// <inheritdoc cref="WarmUpScenesAsync"/>
+    public Task WarmUpCoordinatesAsync()
+        => _authorInfoService.IsAvailable
+            ? WarmUp(_coordinateGalleryViewModel.Cards.Count, _coordinateGalleryViewModel.IsLoading, _coordinateGalleryViewModel.LoadCardsCommand)
+            : Task.CompletedTask;
+
+    private static Task WarmUp(int cardCount, bool isLoading, IAsyncRelayCommand command)
+    {
+        var tasks = new List<Task>(1);
+        AwaitOrLoad(tasks, cardCount, isLoading, command, forceReload: false);
+        return tasks.Count > 0 ? tasks[0] : Task.CompletedTask;
     }
 
     /// <summary>

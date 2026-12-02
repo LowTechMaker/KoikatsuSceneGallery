@@ -116,4 +116,130 @@ public class ThumbnailPrioritySchedulerTests
         Assert.Equal(0, exceededWorkers);
         Assert.All(outcomes, outcome => Assert.Equal(1, outcome));
     }
+
+    [Fact]
+    public async Task KeyedVisibleWorkRunsInAscendingFilePathOrder()
+    {
+        using var scheduler = new ThumbnailPriorityScheduler(capacity: 16, workerCount: 1);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var executed = new ConcurrentQueue<string>();
+
+        scheduler.Enqueue(ThumbnailWorkPriority.Visible, async _ =>
+        {
+            started.SetResult();
+            await release.Task;
+        }, default);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            var inputs = new[]
+            {
+                @"D:\Library\dir_c\02.png",
+                @"D:\Library\dir_a\03.png",
+                @"D:\Library\dir_b\01.png",
+                @"D:\Library\dir_a\01.png",
+            };
+            var remaining = inputs.Length;
+
+            foreach (var path in inputs)
+            {
+                var p = path;
+                scheduler.Enqueue(ThumbnailWorkPriority.Visible, _ =>
+                {
+                    executed.Enqueue(p);
+                    if (Interlocked.Decrement(ref remaining) == 0)
+                        allDone.TrySetResult();
+                    return Task.CompletedTask;
+                }, default, sortKey: p);
+            }
+
+            release.SetResult();
+            await allDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(
+                [
+                    @"D:\Library\dir_a\01.png",
+                    @"D:\Library\dir_a\03.png",
+                    @"D:\Library\dir_b\01.png",
+                    @"D:\Library\dir_c\02.png",
+                ],
+                executed.ToArray());
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task PausePrefetchHoldsBackgroundWorkWhileAllowingVisibleWorkAndResumesCleanly()
+    {
+        using var scheduler = new ThumbnailPriorityScheduler(capacity: 16, workerCount: 1);
+        var prefetchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var visibleDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var order = new ConcurrentQueue<string>();
+
+        var lease1 = scheduler.PausePrefetch();
+        var lease2 = scheduler.PausePrefetch();
+        Assert.True(scheduler.IsPrefetchPaused);
+
+        scheduler.Enqueue(ThumbnailWorkPriority.Prefetch, _ =>
+        {
+            order.Enqueue("prefetch");
+            prefetchStarted.TrySetResult();
+            return Task.CompletedTask;
+        }, default);
+
+        scheduler.Enqueue(ThumbnailWorkPriority.Visible, _ =>
+        {
+            order.Enqueue("visible");
+            visibleDone.TrySetResult();
+            return Task.CompletedTask;
+        }, default);
+
+        await visibleDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(50);
+        Assert.False(prefetchStarted.Task.IsCompleted);
+
+        lease1.Dispose();
+        Assert.True(scheduler.IsPrefetchPaused);
+        await Task.Delay(30);
+        Assert.False(prefetchStarted.Task.IsCompleted);
+
+        lease2.Dispose();
+        Assert.False(scheduler.IsPrefetchPaused);
+        await prefetchStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(["visible", "prefetch"], order.ToArray());
+    }
+
+    [Fact]
+    public async Task CancelReturnsTrueForQueuedWorkAndFalseForAlreadyRunningWork()
+    {
+        using var scheduler = new ThumbnailPriorityScheduler(capacity: 4, workerCount: 1);
+        var runningStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRunning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var runningHandle = scheduler.Enqueue(ThumbnailWorkPriority.Visible, async _ =>
+        {
+            runningStarted.SetResult();
+            await releaseRunning.Task;
+        }, default)!.Value;
+
+        await runningStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            var queuedHandle = scheduler.Enqueue(ThumbnailWorkPriority.Visible, _ => Task.CompletedTask, default)!.Value;
+
+            Assert.False(scheduler.Cancel(runningHandle));
+            Assert.True(scheduler.Cancel(queuedHandle));
+            Assert.False(scheduler.Cancel(queuedHandle));
+        }
+        finally
+        {
+            releaseRunning.TrySetResult();
+        }
+    }
 }

@@ -30,11 +30,9 @@ internal static class DragFilePayload
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (paths.Length == 0) return false;
-        // Every drag-out in the app funnels through here, so record mode needs
-        // exactly this one hook rather than six.
+        // Every drag-out in the app funnels through here, so usage history and
+        // the card's "used" state (home recent shelf and tile tick) both update together.
         App.Services.GetService<UsageRecordService>()?.Record(paths, operation);
-        // "Used" is recorded whether or not record mode is on: it is what fills
-        // the home page's recent shelf and the tick on a tile.
         App.Services.GetService<CardStateService>()?.MarkUsed(paths);
         data.RequestedOperation = DataPackageOperation.Copy;
         InternalDrag.Mark(data);

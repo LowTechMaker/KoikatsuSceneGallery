@@ -92,4 +92,31 @@ public sealed class ArchiveExtractorTests : IDisposable
 
         Assert.Equal(2, result.Files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
+
+    [Fact]
+    public void ExtractionReportsProgressAndStopsCleanlyWhenCanceled()
+    {
+        var archive = Archive(
+            ("1.png", [1, 2, 3]),
+            ("2.png", [4, 5, 6]),
+            ("3.png", [7, 8, 9]));
+
+        var progress = new List<(int Done, int Total)>();
+        using var cts = new CancellationTokenSource();
+
+        Assert.Throws<OperationCanceledException>(() => ArchiveExtractor.Extract(
+            archive,
+            Staging,
+            (done, total) =>
+            {
+                progress.Add((done, total));
+                if (done == 2) cts.Cancel();
+            },
+            cts.Token));
+
+        Assert.Equal([(1, 3), (2, 3)], progress);
+        Assert.True(File.Exists(Path.Combine(Staging, "1.png")));
+        Assert.False(File.Exists(Path.Combine(Staging, "2.png")));
+        Assert.False(File.Exists(Path.Combine(Staging, "3.png")));
+    }
 }

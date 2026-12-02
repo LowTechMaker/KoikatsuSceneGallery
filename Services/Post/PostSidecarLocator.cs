@@ -1,3 +1,4 @@
+using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 
 namespace KoikatsuSceneGallery.Services;
@@ -31,22 +32,12 @@ internal static class PostSidecarLocator
     public static List<PostMetadataDocument> ReadAll(
         PostMetadataStore store, IReadOnlyList<string> directories, IAppLogger logger, string operation,
         CancellationToken token)
-    {
-        var documents = new List<PostMetadataDocument>();
-        foreach (var directory in directories)
-        {
-            token.ThrowIfCancellationRequested();
-            try
-            {
-                documents.AddRange(store.ReadAll(directory));
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(operation, ex, directory);
-            }
-        }
-        return documents;
-    }
+        => PostSidecarBatchReader.ReadAll(
+            store,
+            directories,
+            (directory, ex) => logger.LogError(operation, ex, directory),
+            token,
+            AppLimits.IoWorkers);
 
     private static bool HasSidecars(string directory, IAppLogger logger)
     {

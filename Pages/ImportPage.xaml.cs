@@ -587,7 +587,7 @@ public sealed partial class ImportPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
         dialog.Resources["ContentDialogMaxWidth"] = 900.0;
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return null;
+        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.Conflict") != ContentDialogResult.Primary) return null;
 
         return pickers.ToDictionary(
             pair => pair.Conflict,
@@ -635,7 +635,8 @@ public sealed partial class ImportPage : Page
                     Spacing = 12,
                     Children =
                     {
-                        new Image { Source = new BitmapImage(selected[0].ThumbnailUri), Height = 150, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform },
+                        // Shown 150 tall: decoded no larger (performance phase 1).
+                        new Image { Source = new BitmapImage { DecodePixelHeight = 150, DecodePixelType = DecodePixelType.Logical, UriSource = selected[0].ThumbnailUri }, Height = 150, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform },
                         new TextBlock { Text = context, TextWrapping = TextWrapping.Wrap }
                     }
                 },
@@ -643,7 +644,7 @@ public sealed partial class ImportPage : Page
                 CloseButtonText = UiText.Get("Import_SauceNaoCancelButton"),
                 DefaultButton = ContentDialogButton.Primary
             };
-            if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(confirmation, "Import.ReverseConfirm") != ContentDialogResult.Primary) return;
             ViewModel.IsResolvingReview = true;
             ViewModel.Review.ReviewBatchStatusText = UiText.Get("Import_Review_Working");
             try
@@ -945,7 +946,8 @@ public sealed partial class ImportPage : Page
                 CornerRadius = (CornerRadius)Application.Current.Resources["SurfaceCornerRadius"],
                 Child = new Image
                 {
-                    Source = new BitmapImage(thumbnailUri),
+                    // The frame is 260 wide: decoded no wider (performance phase 1).
+                    Source = new BitmapImage { DecodePixelWidth = 260, DecodePixelType = DecodePixelType.Logical, UriSource = thumbnailUri },
                     Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
                 },
             });
@@ -988,7 +990,7 @@ public sealed partial class ImportPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        var response = await dialog.ShowAsync();
+        var response = await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.SauceNaoResult");
         if (response != ContentDialogResult.Primary)
             return null;
 
@@ -1006,7 +1008,7 @@ public sealed partial class ImportPage : Page
             Content = message,
             CloseButtonText = UiText.Get("Import_SauceNaoCloseButton"),
         };
-        await dialog.ShowAsync();
+        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.Message");
     }
 
     private void SetBatchRatingFetchFailed_AllAges(object sender, RoutedEventArgs e) =>

@@ -58,6 +58,41 @@ public class SettingsService
     }
 
     /// <summary>
+    /// The config, read once, synchronously, before the UI loads its resources: the app's
+    /// constructor takes the language from it, and start-up takes the whole of it back with
+    /// <see cref="TakeStartupConfig"/> instead of reading the file a second time (startup
+    /// performance phase 2). Missing, unreadable or corrupt falls back to defaults, as
+    /// <see cref="LoadConfigAsync"/> does; the language stays "" then.
+    /// </summary>
+    public ConfigData LoadStartupConfigSync()
+    {
+        ConfigData config;
+        _gate.Wait();
+        try
+        {
+            config = StartupConfigFile.Read(_configPath, () => new ConfigData(), (data, language) => data.Language = language);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        _startupConfig.Set(config);
+        return config;
+    }
+
+    /// <summary>
+    /// The config <see cref="LoadStartupConfigSync"/> read, once; null after that (or when it
+    /// never ran), so every later read goes to <see cref="LoadConfigAsync"/> and sees the
+    /// latest file. Only for start-up, before anything could have saved.
+    /// </summary>
+    public ConfigData? TakeStartupConfig() => _startupConfig.Take();
+
+    /// <summary>The language a config holds, trimmed; "" when none.</summary>
+    public static string LanguageOf(ConfigData config) => config.Language?.Trim() ?? "";
+
+    private readonly TakeOnce<ConfigData> _startupConfig = new();
+
+    /// <summary>
     /// Synchronously reads the saved <c>Language</c> preference before the UI
     /// loads resources, returning an empty string if the config is missing,
     /// corrupt, or omits the field.
@@ -85,22 +120,17 @@ public class SettingsService
         }
     }
 
-    public async Task SaveConfigAsync(ConfigData config)
+    public virtual async Task SaveConfigAsync(ConfigData config)
     {
         await _gate.WaitAsync();
         try
         {
-            // A fresh name every time: a fixed "config.json.tmp" can be stuck "delete
-            // pending" behind a scanner that still holds the previous one, and Windows
-            // answers "access denied" to anyone creating it again until that handle goes.
-            var tempPath = $"{_configPath}.{Guid.NewGuid():N}.tmp";
             Exception? tempFailure = null;
             try
             {
-                await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    await JsonSerializer.SerializeAsync(stream, config, JsonOptions);
-
-                if (await TryReplaceAsync(tempPath)) return;
+                await AtomicJsonFile.WriteAsync(_configPath, config, JsonOptions, CancellationToken.None)
+                    .ConfigureAwait(false);
+                return;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
@@ -112,49 +142,18 @@ public class SettingsService
             // that is still open.
             try
             {
-                await using (var target = new FileStream(_configPath, FileMode.Create, FileAccess.Write, FileShare.Read))
-                    await JsonSerializer.SerializeAsync(target, config, JsonOptions);
+                await using var target = new FileStream(_configPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                await JsonSerializer.SerializeAsync(target, config, JsonOptions);
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
                 throw SettingsSaveException.Create(_configPath, tempFailure, ex);
-            }
-            finally
-            {
-                TryDelete(tempPath);
             }
         }
         finally
         {
             _gate.Release();
         }
-    }
-
-    /// <summary>
-    /// Puts the new file in place. Windows answers "access denied" when the config is
-    /// open elsewhere (a reader, a syncing or scanning process) — transiently — so it is
-    /// retried briefly before giving up.
-    /// </summary>
-    private async Task<bool> TryReplaceAsync(string tempPath)
-    {
-        for (int attempt = 0; ; attempt++)
-        {
-            try
-            {
-                File.Move(tempPath, _configPath, overwrite: true);
-                return true;
-            }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-            {
-                if (attempt >= 4) return false;
-                await Task.Delay(40 * (attempt + 1));
-            }
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try { File.Delete(path); } catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { }
     }
 
     public async Task<List<string>> LoadFolderPathsAsync()
@@ -196,11 +195,12 @@ public class SettingsService
         public DiscoveryHandPreset DiscoveryHandPreset { get; set; } = DiscoveryHandPreset.PokerSuit;
 
         /// <summary>
-        /// Records the origin page of every card dragged or copied out of the
-        /// app. Off by default: it is a deliberate act of note-keeping, not a
-        /// default behaviour.
+        /// Timestamp of the last time the user cleared usage history and the
+        /// "Recently played" list. Entries in <c>CardStateStore</c> at or
+        /// before this time are omitted from both lists without erasing play
+        /// counts used for recommendations.
         /// </summary>
-        public bool RecordModeEnabled { get; set; }
+        public DateTimeOffset? UsageHistoryClearedAt { get; set; }
 
         /// <summary>
         /// Animates a group's cards back onto their stacked tile when it
@@ -219,8 +219,8 @@ public class SettingsService
         /// Off-screen render buffer for the gallery, as a multiple of the
         /// viewport (ItemsWrapGrid.CacheLength). Higher = more thumbnails kept
         /// realized above/below the view (smoother fast-scroll) but more eager
-        /// thumbnail generation and memory/CPU. Advanced setting; 4 is the WinUI
-        /// default.
+        /// thumbnail generation and memory/CPU. Advanced setting; 1.5 balances
+        /// fast-jump speed, HDD I/O, and memory usage.
         /// </summary>
         public double CacheLength { get; set; } = AppLimits.DefaultCacheLength;
 

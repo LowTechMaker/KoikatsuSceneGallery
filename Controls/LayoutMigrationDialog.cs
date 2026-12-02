@@ -232,6 +232,10 @@ internal static class LayoutMigrationDialog
                     .ToList();
                 run.IsEnabled = plan.Moves.Count > 0 && rollbacks.Count == 0;
             }
+            catch (OperationCanceledException)
+            {
+                summary.Text = UiText.Format("LayoutMigration_Stopped", 0);
+            }
             catch (Exception ex)
             {
                 logger.LogError("LayoutMigration.Plan", ex);
@@ -239,7 +243,7 @@ internal static class LayoutMigrationDialog
             }
         };
 
-        await dialog.ShowAsync();
+        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Settings.LayoutMigration");
     }
 
     private static string Summary(LayoutMigrationPlan plan)

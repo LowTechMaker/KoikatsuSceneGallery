@@ -14,6 +14,7 @@ using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Pages;
 using KoikatsuSceneGallery.Services;
+using KoikatsuSceneGallery.Services.Plugins;
 using KoikatsuSceneGallery.ViewModels;
 using SceneGallery.PluginSdk;
 
@@ -45,11 +46,11 @@ public sealed partial class MainWindow : Window
         InitializePalette();
         InitializeWindowDrop();
 
-        if (App.Services.GetService<ImportViewModel>() is { } importViewModel)
-        {
-            importViewModel.PropertyChanged += ImportViewModel_PropertyChanged;
-            UpdateImportNavBadge();
-        }
+        // Online import exists only once the plugins have loaded, which may be after
+        // the window opens (startup performance phase 2): hooked up when it does.
+        HookImportViewModel();
+        var pluginServices = App.Services.GetRequiredService<PluginServicesReadiness>();
+        pluginServices.Ready += OnPluginServicesReady;
 
         InitializeActivity();
 
@@ -97,11 +98,40 @@ public sealed partial class MainWindow : Window
         BuildRatingFilterMenu();
         ApplyRatingFilter();
         settings.RatingFilterChanged += () => DispatcherQueue.TryEnqueue(ApplyRatingFilter);
-        RecordModeNavToggle.IsOn = settings.RecordModeEnabled;
-        ShowRecordModeState(settings.RecordModeEnabled);
-        settings.RecordModeEnabledChanged += OnRecordModeEnabledChanged;
+        Closed += (_, _) =>
+        {
+            pluginServices.Ready -= OnPluginServicesReady;
+            CleanupLauncherChrome();
+            CleanupActivity();
+        };
 
-        NavFrame.Navigate(typeof(HomePage));
+        NavFrame.Navigate(typeof(LauncherPage));
+    }
+
+    private bool _importHooked;
+
+    private void HookImportViewModel()
+    {
+        if (_importHooked || App.Services.GetService<ImportViewModel>() is not { } importViewModel) return;
+        _importHooked = true;
+        importViewModel.PropertyChanged += ImportViewModel_PropertyChanged;
+        UpdateImportNavBadge();
+    }
+
+    /// <summary>
+    /// The plugins have loaded and the services built on them are registered (or are
+    /// known not to exist): the import entry and its badge follow, and a "needs a
+    /// plugin" page shown for import in the meantime gives way to the real page.
+    /// </summary>
+    private void OnPluginServicesReady()
+    {
+        HookImportViewModel();
+        ApplyNavVisibility();
+        if (NavFrame.Content is FeatureUnavailablePage { Feature: "import" }
+            && App.Services.GetService<ImportViewModel>() is not null)
+        {
+            NavigateToSection("import");
+        }
     }
 
     private void ImportViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -282,42 +312,6 @@ public sealed partial class MainWindow : Window
                 ImportNavItem.Visibility = visibility;
                 break;
         }
-    }
-
-    private void OnRecordModeEnabledChanged(bool enabled)
-        => DispatcherQueue.TryEnqueue(() =>
-        {
-            RecordModeNavToggle.IsOn = enabled;
-            ShowRecordModeState(enabled);
-        });
-
-    /// <summary>
-    /// The switch is the only place recording is turned on, so it also has to
-    /// say that it is on - including with the pane collapsed to icons, where
-    /// the switch itself is not drawn.
-    /// </summary>
-    private void ShowRecordModeState(bool enabled)
-    {
-        var tip = UiText.Get(enabled ? "Record_NavToggleOn" : "Record_NavToggleOff");
-        ToolTipService.SetToolTip(RecordModeNavToggle, tip);
-        ToolTipService.SetToolTip(RecordingButton, tip);
-        RecordingButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void RecordingButton_Click(object sender, RoutedEventArgs e) => NavigateToSection("usage");
-
-    /// <summary>
-    /// Keeps a tap on the switch from also selecting the row. Without this the
-    /// app navigates to the log every time recording is turned on or off.
-    /// </summary>
-    private void RecordModeNavToggle_PointerPressed(object sender, PointerRoutedEventArgs e)
-        => e.Handled = true;
-
-    private void RecordModeNavToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        if (settings.RecordModeEnabled != RecordModeNavToggle.IsOn)
-            settings.RecordModeEnabled = RecordModeNavToggle.IsOn;
     }
 
     /// <summary>
@@ -561,7 +555,8 @@ public sealed partial class MainWindow : Window
     {
         if (RatingFilterFrame is null) return;
         var enabled = App.Services.GetRequiredService<SettingsViewModel>().RatingFilterEnabled;
-        RatingFilterFrame.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        // The launcher has nothing to filter: the segments step aside there.
+        RatingFilterFrame.Visibility = enabled && !_launcherChrome ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -732,10 +727,14 @@ public sealed partial class MainWindow : Window
 
     private void NavFrame_Navigated(object sender, NavigationEventArgs e)
     {
+        ShowLauncherChrome(e.Content as LauncherPage);
+
         // Every page arrives the same way (CardMotion.Entrance). The home page
         // arrives panel by panel itself (CardMotion.EnterStaggered); a library
         // tab replacing another moves only its grid (LibraryBrowser.Activate).
-        if (e.SourcePageType != typeof(HomePage) && !(IsLibraryPage(e.SourcePageType) && ArrivingFromLibraryTab)
+        // The launcher brings its parts in one by one itself (LauncherPage.PlayEntrance).
+        if (e.SourcePageType != typeof(HomePage) && e.SourcePageType != typeof(LauncherPage)
+            && !(IsLibraryPage(e.SourcePageType) && ArrivingFromLibraryTab)
             && e.Content is UIElement page)
         {
             CardMotion.Entrance(page);
@@ -745,9 +744,11 @@ public sealed partial class MainWindow : Window
 
         if (e.SourcePageType == typeof(SettingsPage))
             NavView.SelectedItem = NavView.SettingsItem;
-        // A home page panel's "see all" belongs to the home page.
-        else if (e.SourcePageType == typeof(HomePage) || e.SourcePageType == typeof(ShelfPage))
+        else if (e.SourcePageType == typeof(LauncherPage))
             NavView.SelectedItem = HomeNavItem;
+        // A recommended page panel's "see all" belongs to the recommended page.
+        else if (e.SourcePageType == typeof(HomePage) || e.SourcePageType == typeof(ShelfPage))
+            NavView.SelectedItem = RecommendedNavItem;
         else if (e.SourcePageType == typeof(FeatureUnavailablePage))
             NavView.SelectedItem = e.Parameter switch
             {
@@ -866,6 +867,11 @@ public sealed partial class MainWindow : Window
         switch (tag)
         {
             case "home":
+                if (NavFrame.CurrentSourcePageType != typeof(LauncherPage))
+                    NavFrame.Navigate(typeof(LauncherPage));
+                break;
+            // The former home page: the launcher took its place (2026-12-01).
+            case "recommended":
                 if (NavFrame.CurrentSourcePageType != typeof(HomePage))
                     NavFrame.Navigate(typeof(HomePage));
                 break;

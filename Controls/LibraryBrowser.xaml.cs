@@ -42,6 +42,7 @@ public sealed partial class LibraryBrowser : UserControl
     private string _localQuery = "";
     private SortOption _localSort = SortOption.DateModified;
     private bool _localAscending;
+    private IReadOnlyDictionary<string, DateTimeOffset>? _lastUsedByPath;
     private readonly Dictionary<CardBase, int> _shuffleOrder = [];
     public GridView ItemsGrid => GalleryGrid;
     public event Action? OpeningDetail;
@@ -58,12 +59,22 @@ public sealed partial class LibraryBrowser : UserControl
     private System.Numerics.Vector2 _drillOrigin;
     private bool _leavingGroup;
     private Frame? _frame;
-    private bool _active, _reload, _syncing;
+    private bool _reload, _syncing;
+    private readonly BrowserActivationState _activation = new();
+    private bool _active => _activation.IsActive;
     private string? _groupKey, _groupTitle, _returnPath;
     private double _returnOffset;
     private int _returnIndex;
     private string _groupSearch = "";
     private BrowseContext? _detailContext;
+    private bool _itemsDirty = true;
+    private bool _hasBuiltItems;
+    private int _lastVisibleCount;
+    private int _lastGroupTotal;
+    private long _lastAuthorsVersion = -1;
+    private bool _lastShowFileNames;
+    private IReadOnlyList<CardBase>? _lastScopeRef;
+    private object? _lastScopedFilterStamp;
     private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
     public LibraryBrowser()
     {
@@ -75,14 +86,29 @@ public sealed partial class LibraryBrowser : UserControl
         _search = DispatcherQueue.CreateTimer(); _search.Interval = AppTiming.SearchDebounce; _search.IsRepeating = false;
         _search.Tick += (_, _) => ApplySearch();
         InitInspectorHost();
-        Loaded += (_, _) => _layout?.OnLoaded(RequestVisible);
+        InitScrollTracking();
+        Loaded += (_, _) =>
+        {
+            AttachScrollViewer();
+            _layout?.OnLoaded();
+        };
+        Unloaded += (_, _) => ResetScrollTracking(detach: true);
     }
     /// <summary>The card grid, for hosts that animate its containers on entry.</summary>
     internal GridView CardGrid => GalleryGrid;
 
-    public static BitmapImage? Thumbnail(Uri? uri) => uri is null ? null : new() { DecodePixelWidth = UiMetrics.ThumbnailDecodeWidth, UriSource = uri };
+    public static BitmapImage? Thumbnail(Uri? uri) =>
+        uri is null
+            ? null
+            : App.Services.GetService<ThumbnailBitmapCache>()?.GetOrCreate(uri, UiMetrics.ThumbnailDecodeWidth)
+              ?? new BitmapImage { DecodePixelWidth = UiMetrics.ThumbnailDecodeWidth, UriSource = uri };
+
     // Only a few pixels of a stack layer show, so a small decode is plenty.
-    public static BitmapImage? StackThumbnail(Uri? uri) => uri is null ? null : new() { DecodePixelWidth = 96, UriSource = uri };
+    public static BitmapImage? StackThumbnail(Uri? uri) =>
+        uri is null
+            ? null
+            : App.Services.GetService<ThumbnailBitmapCache>()?.GetOrCreate(uri, UiMetrics.StackThumbnailDecodeWidth)
+              ?? new BitmapImage { DecodePixelWidth = UiMetrics.StackThumbnailDecodeWidth, UriSource = uri };
     public void Initialize(LibraryKind kind, IReadOnlyList<CardBase>? scope = null, string? title = null)
     {
         _scope = scope; _scopeTitle = title;
@@ -98,28 +124,69 @@ public sealed partial class LibraryBrowser : UserControl
             else FilterButton.Visibility = Visibility.Collapsed;
             return;
         }
-        VM.CardsView.VectorChanged += (_, _) => QueueRefresh();
-        VM.ViewRefreshed += QueueRefresh;
-        VM.CardsReloaded += () => { _keys.Clear(); QueueRefresh(); };
-        VM.PropertyChanged += (_, e) => { if (e.PropertyName is not "PendingThumbnailCount") QueueRefresh(); };
+        VM.CardsView.VectorChanged += (_, _) => { MarkItemsDirty(); QueueRefresh(); };
+        VM.ViewRefreshed += () => { MarkItemsDirty(); QueueRefresh(); };
+        VM.CardsReloaded += () => { MarkItemsDirty(clearKeys: true); QueueRefresh(); };
+        VM.PropertyChanged += (_, e) => OnViewModelPropertyChanged(e.PropertyName);
         _adapter.WatchFolders(() => { _reload = true; if (_active) Load(); });
         _settings.ThumbnailSizeChanged += preference => { if (_active) UpdateSize(preference); };
         BuildFilters();
     }
 
+    private void MarkItemsDirty(bool clearKeys = false)
+    {
+        _itemsDirty = true;
+        if (clearKeys)
+            _keys.Clear();
+    }
+
+    private void OnViewModelPropertyChanged(string? propertyName)
+    {
+        if (propertyName is nameof(GalleryViewModelBase.PendingThumbnailCount) or "PendingMetadataCount")
+            return;
+
+        if (propertyName is nameof(GalleryViewModelBase.IsLoading)
+            or nameof(GalleryViewModelBase.IsGeneratingThumbnails)
+            or nameof(GalleryViewModelBase.IsEmpty)
+            or "IsParsingMetadata")
+        {
+            if (_active)
+                UpdateBusyAndEmptyChrome();
+            return;
+        }
+
+        MarkItemsDirty();
+        QueueRefresh();
+    }
+
     public void Activate(Frame frame)
     {
-        _frame = frame; _active = true;
+        _frame = frame;
+        // A new scope was set while hidden (a cached shelf page showing another shelf):
+        // the grid still sits where the previous scope was left.
+        var resetToTop = _activation.Activate();
+        AttachScrollViewer();
+        var pendingOffset = _detailContext?.ReturnPath is null ? _savedScrollOffset : null;
+        BeginProgrammaticScroll(resetToTop ? 0 : pendingOffset ?? _scrollViewer?.VerticalOffset);
         UpdateInspectorVisibility();
         SetScopedMetadataSubscriptions(true);
         SetScopedRatingSubscriptions(true);
+        SetThumbnailInvalidationSubscription(true);
         if (_scope is null || VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) VM.Activate();
         _syncing = true; SelectSortItem(_scope is null ? VM.SelectedSort : _localSort); _syncing = false;
         UpdateSize(_settings.ThumbnailSize);
         SetSearchText(_groupKey is null ? MainQuery : _groupSearch);
         Refresh();
+        if (resetToTop) _scrollViewer?.ChangeView(null, 0, null, disableAnimation: true);
+        var restoreOffset = _detailContext?.ReturnPath is null ? _savedScrollOffset : null;
+        _savedScrollOffset = null;
         if (_scope is null && (_adapter!.Cards.Count == 0 || _reload)) Load();
         else if (_detailContext?.ReturnPath is { } path) RestoreItem(path);
+        else if (restoreOffset is { } saved && saved > 0)
+        {
+            PrewarmVisibleThumbnails(targetOffset: saved);
+            DispatcherQueue.TryEnqueue(() => RestoreSavedScrollOffset(saved));
+        }
         if (_scope is null) ReloadIfFileCountChanged();
         // Switching between the library's tabs, only the grid comes in (CardMotion),
         // under a heading that stays put. Arriving from another page, the whole
@@ -132,27 +199,61 @@ public sealed partial class LibraryBrowser : UserControl
             CardMotion.SwitchTab(GalleryGrid, window.LibraryTabStep);
         }
     }
+
+    private void RestoreSavedScrollOffset(double saved)
+    {
+        if (!_active)
+            return;
+
+        AttachScrollViewer();
+        if (_scrollViewer is not null && Math.Abs(_scrollViewer.VerticalOffset - saved) > 1.0)
+        {
+            BeginProgrammaticScroll(saved);
+            _scrollViewer.ChangeView(null, saved, null, true);
+        }
+        else
+        {
+            _scrollGate.Reset(_scrollViewer?.VerticalOffset ?? saved);
+        }
+
+        RequestVisible(targetOffset: saved);
+    }
+
     // A load cancelled by leaving the page leaves the gallery holding part of the folder.
     private void ReloadIfFileCountChanged() =>
         UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Browser.FileCountCheck", async () =>
-        { if (await VM.ReloadIfFileCountChangedAsync()) QueueRefresh(); });
+        { if (await VM.ReloadIfFileCountChangedAsync()) { MarkItemsDirty(); QueueRefresh(); } });
     public void Deactivate()
     {
-        ApplySearch(); _active = false; _refresh.Stop(); _search.Stop(); _metadataOptionsTimer?.Stop();
+        // Idempotent: a host may deactivate on navigation and again on Unloaded
+        // (AuthorDetailPage). The second call would find the scroll viewer already
+        // detached and overwrite the saved offset with null.
+        if (!_activation.TryDeactivate()) return;
+        if (_search.IsRunning)
+            ApplySearch(refresh: false);
+        else
+            _search.Stop();
+        _savedScrollOffset = _scrollViewer?.VerticalOffset;
+        _refresh.Stop(); _metadataOptionsTimer?.Stop();
+        ResetScrollTracking(detach: true);
         // The control is reused across navigations, so half-finished state must not survive.
         _leavingGroup = false;
         CardMotion.Reset(GalleryGrid);
         _loupe?.Close();
         SetScopedMetadataSubscriptions(false);
         SetScopedRatingSubscriptions(false);
+        SetThumbnailInvalidationSubscription(false);
         if (_scope is null || VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) VM.CancelPendingWork();
-        foreach (var item in _items) _adapter?.Thumbnail(item.Card, true);
+        if (_adapter is not null && VM.PendingThumbnailCount > 0)
+        {
+            foreach (var item in _items) ReleaseEntryThumbnails(item);
+        }
     }
     private void Load()
     {
         _reload = false;
         UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Browser.Load", async () =>
-        { await _adapter!.LoadAsync(); QueueRefresh(); });
+        { await _adapter!.LoadAsync(); MarkItemsDirty(); QueueRefresh(); });
     }
     private void QueueRefresh() { if (_active && !_refresh.IsRunning) _refresh.Start(); }
 
@@ -165,11 +266,31 @@ public sealed partial class LibraryBrowser : UserControl
     {
         if (_scope is null || VM is not GalleryViewModel scene || on == _ratingSubscribed) return;
         _ratingSubscribed = on;
-        if (on) { scene.PropertyChanged += Scene_RatingFilterChanged; scene.RatingsChanged += QueueRefresh; }
-        else { scene.PropertyChanged -= Scene_RatingFilterChanged; scene.RatingsChanged -= QueueRefresh; }
+        if (on) { scene.PropertyChanged += Scene_RatingFilterChanged; scene.RatingsChanged += OnScopedRatingsChanged; }
+        else { scene.PropertyChanged -= Scene_RatingFilterChanged; scene.RatingsChanged -= OnScopedRatingsChanged; }
     }
+    private void OnScopedRatingsChanged() { MarkItemsDirty(); QueueRefresh(); }
+
+    // Thumbnails lost their files (cleared cache, trimmed cache, a file that would
+    // not decode): the tiles on screen fell back to placeholders, so ask for them
+    // again. Only while shown, so a hidden browser is not kept alive by the gallery.
+    private GalleryViewModelBase? _thumbnailInvalidationSource;
+    private void SetThumbnailInvalidationSubscription(bool on)
+    {
+        if (_thumbnailInvalidationSource is { } subscribed)
+        {
+            subscribed.ThumbnailsInvalidated -= OnThumbnailsInvalidated;
+            _thumbnailInvalidationSource = null;
+        }
+        if (on && _adapter is not null)
+        {
+            _thumbnailInvalidationSource = VM;
+            VM.ThumbnailsInvalidated += OnThumbnailsInvalidated;
+        }
+    }
+    private void OnThumbnailsInvalidated() { if (_active) RequestVisible(); }
     private void Scene_RatingFilterChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    { if (e.PropertyName == nameof(GalleryViewModel.RatingFilter)) QueueRefresh(); }
+    { if (e.PropertyName == nameof(GalleryViewModel.RatingFilter)) { MarkItemsDirty(); QueueRefresh(); } }
     private string Key(CardBase card)
     {
         var author = (card as IAuthorOwner)?.Author;
@@ -181,35 +302,81 @@ public sealed partial class LibraryBrowser : UserControl
             App.Services.GetRequiredService<IAppLogger>());
         return _keys[cacheKey] = key;
     }
+    private object? CurrentScopedFilterStamp()
+    {
+        var metadata = GetMetadataFilters();
+        return (
+            VM.OriginFilter,
+            VM.ShowHiddenCards,
+            (VM as GalleryViewModel)?.RatingFilter,
+            (VM as GalleryViewModel)?.GameFilter,
+            (VM as CharacterGalleryViewModel)?.SourceFilter,
+            metadata?.Sex,
+            metadata?.Personality,
+            metadata?.PluginGuid);
+    }
+
     private void Refresh()
     {
         _refresh.Stop(); if (!_active || _adapter is null) return;
-        var cards = _scope is null ? VM.CardsView.OfType<CardBase>().ToArray() : ScopedCards();
-        var visible = _groupKey is null ? cards : cards.Where(c => string.Equals(Key(c), _groupKey, StringComparison.OrdinalIgnoreCase)).ToArray();
-        var groupTotal = visible.Length;
-        if (_groupKey is not null)
+
+        var authorsVersion = App.Services.GetService<AuthorInfoService>()?.AuthorsVersion ?? 0;
+        var scopedFilterStamp = _scope is null ? null : CurrentScopedFilterStamp();
+        var needsItemsRebuild = _itemsDirty
+            || !_hasBuiltItems
+            || _lastShowFileNames != VM.ShowFileNames
+            || _lastAuthorsVersion != authorsVersion
+            || !ReferenceEquals(_lastScopeRef, _scope)
+            || (_scope is not null && !Equals(_lastScopedFilterStamp, scopedFilterStamp));
+
+        int visibleCount;
+        int groupTotal;
+        if (needsItemsRebuild)
         {
-            var keywords = _groupSearch.Split(',').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
-            visible = visible.Where(c => VM.MatchesBrowseCard(c, keywords)).ToArray();
-        }
-        var groups = _groupKey is null && _adapter.GroupingEnabled ? GalleryGrouping.Create(visible, Key)
-            : visible.Select(c => new GalleryGroup<CardBase>(Key(c), [c])).ToArray();
-        bool changed = groups.Count != _items.Count || groups.Where((g, i) =>
-            g.Key != _items[i].Key || !_items[i].Members.SequenceEqual(g.Members) || _items[i].ShowTitle != VM.ShowFileNames).Any();
-        if (changed)
-        {
-            // The tiles are rebuilt, which drops the selection; the cards that
-            // are still shown are selected again (LibraryBrowser.Selection.cs).
-            var selected = RememberSelection();
-            using (_view.DeferRefresh())
+            var cards = _scope is null ? VM.CardsView.OfType<CardBase>().ToArray() : ScopedCards();
+            var visible = _groupKey is null ? cards : cards.Where(c => string.Equals(Key(c), _groupKey, StringComparison.OrdinalIgnoreCase)).ToArray();
+            groupTotal = visible.Length;
+            if (_groupKey is not null)
             {
-                foreach (var item in _items) item.Dispose();
-                _items.Clear();
-                foreach (var group in groups) _items.Add(new(group.Key, group.Members, VM.ShowFileNames));
+                var keywords = _groupSearch.Split(',').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
+                visible = visible.Where(c => VM.MatchesBrowseCard(c, keywords)).ToArray();
             }
-            RestoreSelection(selected);
-            _loupe?.UpdateCards(VisibleCards());
+            var groups = _groupKey is null && _adapter.GroupingEnabled ? GalleryGrouping.Create(visible, Key)
+                : visible.Select(c => new GalleryGroup<CardBase>(Key(c), [c])).ToArray();
+            bool changed = groups.Count != _items.Count || groups.Where((g, i) =>
+                g.Key != _items[i].Key || !_items[i].Members.SequenceEqual(g.Members) || _items[i].ShowTitle != VM.ShowFileNames).Any();
+            if (changed)
+            {
+                _savedScrollOffset = null;
+                // The tiles are rebuilt, which drops the selection; the cards that
+                // are still shown are selected again (LibraryBrowser.Selection.cs).
+                var selected = RememberSelection();
+                using (_view.DeferRefresh())
+                {
+                    foreach (var item in _items) item.Dispose();
+                    _items.Clear();
+                    foreach (var group in groups) _items.Add(new(group.Key, group.Members, VM.ShowFileNames));
+                }
+                RestoreSelection(selected);
+                _loupe?.UpdateCards(VisibleCards());
+            }
+
+            visibleCount = visible.Length;
+            _itemsDirty = false;
+            _hasBuiltItems = true;
+            _lastVisibleCount = visibleCount;
+            _lastGroupTotal = groupTotal;
+            _lastAuthorsVersion = authorsVersion;
+            _lastShowFileNames = VM.ShowFileNames;
+            _lastScopeRef = _scope;
+            _lastScopedFilterStamp = scopedFilterStamp;
         }
+        else
+        {
+            visibleCount = _lastVisibleCount;
+            groupTotal = _lastGroupTotal;
+        }
+
         Heading.Text = _groupKey is null ? _adapter.Title : _groupTitle;
         // Three cases, and only the middle one is the host's business:
         //   group drill-down — the heading is the group's name, always shown;
@@ -225,8 +392,8 @@ public sealed partial class LibraryBrowser : UserControl
         // Out of what this view holds: a scoped browse (author, tag, post page)
         // counts against its own cards, not the whole library ("4 / 10", not "4 / 22").
         var total = _groupKey is null ? (_scope?.Count ?? _adapter.Cards.Count) : groupTotal;
-        ResultCount.Text = UiText.Format(visible.Length == total
-            ? "SceneGallery_TotalCount" : "SceneGallery_FilteredCount", visible.Length, total);
+        ResultCount.Text = UiText.Format(visibleCount == total
+            ? "SceneGallery_TotalCount" : "SceneGallery_FilteredCount", visibleCount, total);
         SearchBox.PlaceholderText = UiText.Get(_groupKey is null ? "SceneGallery_Search.PlaceholderText" : "Browser_GroupSearch");
         if (VM is CharacterGalleryViewModel or CoordinateGalleryViewModel) SearchBox.PlaceholderText = UiText.Get("Metadata_SearchHint");
         AutomationProperties.SetName(SearchBox, SearchBox.PlaceholderText);
@@ -252,29 +419,47 @@ public sealed partial class LibraryBrowser : UserControl
             filterCount += metadataFilters.ActiveCount;
         SetFilterCount(filterCount);
         UpdateFilterChips();
-        RandomButton.IsEnabled = visible.Length > 0;
+        RandomButton.IsEnabled = visibleCount > 0;
         UpdateSortButton();
-        bool busy = VM.IsLoading || VM.IsGeneratingThumbnails || _adapter.IsParsing;
-        BusyStatus.Visibility = busy ? Visibility.Visible : Visibility.Collapsed; BusyRing.IsActive = busy;
-        BusyText.Text = UiText.Get(VM.IsLoading ? "Browser_Loading" : _adapter.IsParsing ? "Gallery_AnalyzingLabel.Text" : "Gallery_GeneratingLabel.Text");
-        EmptyPanel.Visibility = visible.Length == 0 && !VM.IsLoading ? Visibility.Visible : Visibility.Collapsed;
-        EmptyTitle.Text = UiText.Get(_adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryTitle" : "SceneGallery_NoResultsTitle");
-        EmptyDescription.Text = UiText.Get(_groupKey is not null ? "SceneGallery_GroupEmpty.Text" : _adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryDescription" : "SceneGallery_NoResultsDescription");
-        ClearButton.Content = UiText.Get(_groupKey is null ? "SceneGallery_ResetSearch.Content" : "Browser_ClearGroupSearch");
-        ClearButton.Visibility = _adapter.Cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBusyAndEmptyChrome(visibleCount);
         // With file names off the tile is the picture and its badge only (GalleryEntry.MetadataHeight).
         _layout?.SetMetadataReserve(VM.ShowFileNames ? GalleryEntry.CaptionHeight + GalleryEntry.StackRoom : 0);
         // Card mode with file names on, photo mode without (GalleryEntry.TileMargin).
         _layout?.SetChrome(
             VM.ShowFileNames ? GalleryEntry.CardModeMargin : GalleryEntry.PhotoMargin,
             VM.ShowFileNames ? GalleryEntry.CardModeInset : 0);
-        DispatcherQueue.TryEnqueue(RequestVisible);
+        if (_savedScrollOffset is null or <= 0 || _detailContext?.ReturnPath is not null)
+            DispatcherQueue.TryEnqueue(() => RequestVisible());
+    }
+
+    private void UpdateBusyAndEmptyChrome(int? visibleCountOverride = null)
+    {
+        if (_adapter is null)
+            return;
+
+        var visibleCount = visibleCountOverride ?? _lastVisibleCount;
+        bool busy = VM.IsLoading || VM.IsGeneratingThumbnails || _adapter.IsParsing;
+        BusyStatus.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        BusyRing.IsActive = busy;
+        BusyText.Text = UiText.Get(VM.IsLoading ? "Browser_Loading" : _adapter.IsParsing ? "Gallery_AnalyzingLabel.Text" : "Gallery_GeneratingLabel.Text");
+        EmptyPanel.Visibility = visibleCount == 0 && !VM.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+        EmptyTitle.Text = UiText.Get(_adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryTitle" : "SceneGallery_NoResultsTitle");
+        EmptyDescription.Text = UiText.Get(_groupKey is not null ? "SceneGallery_GroupEmpty.Text" : _adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryDescription" : "SceneGallery_NoResultsDescription");
+        ClearButton.Content = UiText.Get(_groupKey is null ? "SceneGallery_ResetSearch.Content" : "Browser_ClearGroupSearch");
+        ClearButton.Visibility = _adapter.Cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
     private CardBase[] ScopedCards()
     {
         var keywords = _localQuery.Split(',').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
         var cards = _scope!.Where(c => VM.MatchesBrowseCard(c, keywords));
         foreach (var card in _scope!) if (!_shuffleOrder.ContainsKey(card)) _shuffleOrder[card] = Random.Shared.Next();
+        if (_localSort == SortOption.LastUsed)
+        {
+            return (_localAscending
+                ? cards.OrderBy(c => _lastUsedByPath?.GetValueOrDefault(c.FilePath) ?? DateTimeOffset.MinValue)
+                : cards.OrderByDescending(c => _lastUsedByPath?.GetValueOrDefault(c.FilePath) ?? DateTimeOffset.MinValue))
+                .ToArray();
+        }
         IEnumerable<CardBase> ordered = _localSort switch
         {
             SortOption.DateModified => cards.OrderBy(c => c.DateModified),
@@ -285,13 +470,61 @@ public sealed partial class LibraryBrowser : UserControl
         };
         return (_localAscending || _localSort == SortOption.Shuffle ? ordered : ordered.Reverse()).ToArray();
     }
+
+    public void SetLastUsedOrder(IReadOnlyDictionary<string, DateTimeOffset> lastUsedByPath, bool selectAsDefault = true)
+    {
+        _lastUsedByPath = lastUsedByPath;
+        SortByLastUsed.Visibility = Visibility.Visible;
+        if (selectAsDefault)
+        {
+            _localSort = SortOption.LastUsed;
+            _localAscending = false;
+            _syncing = true;
+            SelectSortItem(_localSort);
+            _syncing = false;
+        }
+    }
+
+    public void UpdateScope(IReadOnlyList<CardBase> scope, IReadOnlyDictionary<string, DateTimeOffset>? lastUsedByPath = null)
+    {
+        _scope = scope;
+        if (lastUsedByPath is not null) SetLastUsedOrder(lastUsedByPath, selectAsDefault: false);
+        MarkItemsDirty();
+        if (_active) Refresh();
+    }
+
+    public void ResetScope(IReadOnlyList<CardBase> scope, string? title = null)
+    {
+        _scope = scope;
+        _scopeTitle = title;
+        _localQuery = "";
+        _groupKey = null;
+        _groupTitle = null;
+        _groupSearch = "";
+        _returnPath = null;
+        _returnIndex = 0;
+        _returnOffset = 0;
+        _savedScrollOffset = null;
+        _detailContext = null;
+        _shuffleOrder.Clear();
+        MarkItemsDirty(clearKeys: true);
+        GalleryGrid.SelectedItems.Clear();
+        _inspector?.Show([]);
+        SetSearchText("");
+        if (_activation.ScopeReset())
+        {
+            Refresh();
+            ScrollFirst();
+        }
+    }
     public BrowserState SaveState() => new(_localQuery, _groupKey, _groupTitle, _groupSearch, _returnPath, _returnIndex, _returnOffset, _localSort, _localAscending, _detailContext);
     public void RestoreState(BrowserState state)
     {
         _localQuery = state.Query; _groupKey = state.GroupKey; _groupTitle = state.GroupTitle;
         _groupSearch = state.GroupSearch; _returnPath = state.ReturnPath; _returnIndex = state.ReturnIndex;
         _returnOffset = state.ReturnOffset; _localSort = state.Sort; _localAscending = state.Ascending;
-        _detailContext = state.Context; _syncing = true; SelectSortItem(_localSort); _syncing = false;
+        _detailContext = state.Context; _savedScrollOffset = null; MarkItemsDirty();
+        _syncing = true; SelectSortItem(_localSort); _syncing = false;
     }
     private void BuildFilters()
     {
@@ -318,13 +551,33 @@ public sealed partial class LibraryBrowser : UserControl
     }
     private void SetSearchText(string text) { _syncing = true; SearchBox.Text = text; _syncing = false; }
     private void Search_Changed(AutoSuggestBox s, AutoSuggestBoxTextChangedEventArgs e) { if (_syncing) return; _search.Stop(); _search.Start(); }
-    private void ApplySearch()
+    private void ApplySearch(bool refresh = true)
     {
-        _search.Stop(); if (_adapter is null) return;
-        if (_groupKey is not null) _groupSearch = SearchBox.Text;
-        else if (_scope is null) VM.SearchText = SearchBox.Text;
-        else _localQuery = SearchBox.Text;
-        Refresh();
+        _search.Stop();
+        if (_adapter is null) return;
+        var text = SearchBox.Text;
+        bool changed;
+        if (_groupKey is not null)
+        {
+            changed = !string.Equals(_groupSearch, text, StringComparison.Ordinal);
+            if (changed) _groupSearch = text;
+        }
+        else if (_scope is null)
+        {
+            changed = !string.Equals(VM.SearchText, text, StringComparison.Ordinal);
+            if (changed) VM.SearchText = text;
+        }
+        else
+        {
+            changed = !string.Equals(_localQuery, text, StringComparison.Ordinal);
+            if (changed) _localQuery = text;
+        }
+
+        if (changed)
+            MarkItemsDirty();
+
+        if (refresh && _active && changed)
+            Refresh();
     }
     private void Search_Submitted(AutoSuggestBox s, AutoSuggestBoxQuerySubmittedEventArgs e) { ApplySearch(); ScrollFirst(); }
     private void Clear_Click(object sender, RoutedEventArgs e)
@@ -338,6 +591,7 @@ public sealed partial class LibraryBrowser : UserControl
         // title-bar switch, and clearing the browser's own filters must not
         // quietly put the whole app back into "all sources".
         if (_scope is null && _groupKey is null) { if (VM is GalleryViewModel s) s.GameFilter = GameFilterOption.All; if (VM is CharacterGalleryViewModel c) c.SourceFilter = CardSourceFilterOption.All; }
+        MarkItemsDirty();
         ApplySearch(); SearchBox.Focus(FocusState.Keyboard);
     }
     /// <summary>Opens a tile: a group drills down, a single card opens its details.</summary>
@@ -354,7 +608,7 @@ public sealed partial class LibraryBrowser : UserControl
             GalleryGrid.SelectedItems.Clear();
             ApplySearch(); _returnPath = entry.Card.FilePath; _returnIndex = _items.IndexOf(entry);
             _returnOffset = VisualTreeSearch.FindDescendant<ScrollViewer>(GalleryGrid)?.VerticalOffset ?? 0;
-            _groupKey = entry.Key; _groupTitle = entry.Title; _groupSearch = ""; SetSearchText(""); Refresh(); ScrollFirst();
+            _groupKey = entry.Key; _groupTitle = entry.Title; _groupSearch = ""; SetSearchText(""); MarkItemsDirty(); Refresh(); ScrollFirst();
             _drillOrigin = new System.Numerics.Vector2((float)origin.X, (float)origin.Y);
             if (_settings.GroupCollapseAnimationEnabled) CardMotion.DrillIn(GalleryGrid, _drillOrigin);
             BackButton.Focus(FocusState.Keyboard);
@@ -407,7 +661,7 @@ public sealed partial class LibraryBrowser : UserControl
 
     private void LeaveGroup()
     {
-        _groupKey = null; _groupSearch = ""; SetSearchText(MainQuery); Refresh();
+        _groupKey = null; _groupSearch = ""; SetSearchText(MainQuery); MarkItemsDirty(); Refresh();
         RestoreItem(_returnPath, _returnIndex, _returnOffset);
     }
     private void RestoreItem(string? path, int fallback = 0, double? offset = null)
@@ -417,11 +671,18 @@ public sealed partial class LibraryBrowser : UserControl
         if (item is null) return;
         // Back from a card or a group: that tile is selected, so the pane shows it.
         SelectOnly(item);
+        BeginProgrammaticScroll(offset);
         GalleryGrid.ScrollIntoView(item);
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (!_active) return;
             GalleryGrid.UpdateLayout();
-            if (offset is not null) VisualTreeSearch.FindDescendant<ScrollViewer>(GalleryGrid)?.ChangeView(null, offset, null, true);
+            if (offset is not null)
+            {
+                BeginProgrammaticScroll(offset);
+                VisualTreeSearch.FindDescendant<ScrollViewer>(GalleryGrid)?.ChangeView(null, offset, null, true);
+            }
+            RequestVisible(targetOffset: offset);
             (GalleryGrid.ContainerFromItem(item) as Control)?.Focus(FocusState.Keyboard);
         });
     }
@@ -432,6 +693,7 @@ public sealed partial class LibraryBrowser : UserControl
         if (_items.Count == 0) return;
         var entry = _items[Random.Shared.Next(_items.Count)];
         SelectOnly(entry);
+        BeginProgrammaticScroll();
         GalleryGrid.ScrollIntoView(entry);
         DispatcherQueue.TryEnqueue(() => (GalleryGrid.ContainerFromItem(entry) as Control)?.Focus(FocusState.Keyboard));
     }
@@ -449,7 +711,7 @@ public sealed partial class LibraryBrowser : UserControl
     }
 
     private RadioMenuFlyoutItem[] SortFieldItems =>
-        [SortByName, SortByDateModified, SortByDateAdded, SortByFileSize, SortByShuffle];
+        [SortByLastUsed, SortByName, SortByDateModified, SortByDateAdded, SortByFileSize, SortByShuffle];
 
     private void SortField_Click(object sender, RoutedEventArgs e)
     {
@@ -459,6 +721,7 @@ public sealed partial class LibraryBrowser : UserControl
 
         if (_scope is null) VM.SelectedSort = sort;
         else { _localSort = sort; _shuffleOrder.Clear(); }
+        MarkItemsDirty();
         Refresh();
         if (_settings.ScrollToTopOnSort) ScrollFirst();
     }
@@ -469,6 +732,7 @@ public sealed partial class LibraryBrowser : UserControl
         var ascending = (sender as FrameworkElement)?.Tag as string == "Ascending";
         if (_scope is null) VM.SortAscending = ascending;
         else _localAscending = ascending;
+        MarkItemsDirty();
         Refresh();
         if (_settings.ScrollToTopOnSort) ScrollFirst();
     }
@@ -501,10 +765,10 @@ public sealed partial class LibraryBrowser : UserControl
     }
 
     private void UpdateSize(ThumbnailSizePreference preference) { if (_layout is not null) _layout.BaseItemWidth = preference.ToPixels(); }
-    private void ScrollFirst() { if (_items.Count > 0) GalleryGrid.ScrollIntoView(_items[0]); }
+    private void ScrollFirst() { if (_items.Count > 0) { BeginProgrammaticScroll(0); GalleryGrid.ScrollIntoView(_items[0]); } }
     private void Search_Invoked(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { SearchBox.Focus(FocusState.Keyboard); e.Handled = true; }
     private void First_Invoked(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { ScrollFirst(); e.Handled = true; }
-    private void Last_Invoked(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { if (_items.Count > 0) GalleryGrid.ScrollIntoView(_items[^1]); e.Handled = true; }
+    private void Last_Invoked(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { if (_items.Count > 0) { BeginProgrammaticScroll(); GalleryGrid.ScrollIntoView(_items[^1]); } e.Handled = true; }
     private void Browser_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateHeaderLayout(e.NewSize.Width);
@@ -531,23 +795,29 @@ public sealed partial class LibraryBrowser : UserControl
         if (args.Item is not GalleryEntry entry) return;
         if (args.InRecycleQueue)
         {
-            _adapter?.Thumbnail(entry.Card, true);
-            if (entry.IsGroup) { _adapter?.Thumbnail(entry.SecondCard, true); _adapter?.Thumbnail(entry.ThirdCard, true); }
+            ReleaseEntryThumbnails(entry);
             return;
         }
-        args.RegisterUpdateCallback((_, phase) =>
+
+        if (args.Phase == 0)
         {
-            if (phase.Item is not GalleryEntry item) return;
-            _adapter?.Thumbnail(item.Card);
-            // The cards fanned out behind a group's cover show their own pictures.
-            if (item.IsGroup) { _adapter?.Thumbnail(item.SecondCard); _adapter?.Thumbnail(item.ThirdCard); }
-        });
-        _layout?.EnsureLayoutOnFirstContent();
+            _layout?.EnsureLayoutOnFirstContent();
+            TryApplyCachedEntryThumbnails(entry);
+            args.RegisterUpdateCallback(1, Container_ChangingPhase1);
+        }
     }
-    private void RequestVisible()
+
+    private void Container_ChangingPhase1(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
-        if (!_active || GalleryGrid.ItemsPanelRoot is not ItemsWrapGrid panel) return;
-        for (var i = Math.Max(0, panel.FirstVisibleIndex); i <= panel.LastVisibleIndex && i < _items.Count; i++) _adapter?.Thumbnail(_items[i].Card);
+        if (args.InRecycleQueue || args.Item is not GalleryEntry item) return;
+        if (TryApplyCachedEntryThumbnails(item)) return;
+
+        // While the viewport is moving, only an existing cache JPG may be read (a
+        // bounded probe a recycle cancels). Reading source PNGs stays behind the
+        // settle debounce, where RequestVisible dispatches them in path order.
+        RequestEntryThumbnails(item, _scrollGate.IsScrolling
+            ? ThumbnailWorkPriority.CachedOnly
+            : ThumbnailWorkPriority.Visible);
     }
     private void Settings_Click(object sender, RoutedEventArgs e) => _frame?.Navigate(typeof(SettingsPage), "filters");
     private void Drag_Starting(object sender, DragItemsStartingEventArgs e)

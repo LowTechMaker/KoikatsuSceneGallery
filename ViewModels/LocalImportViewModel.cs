@@ -59,6 +59,7 @@ public sealed partial class LocalImportViewModel : ObservableObject
     private readonly DispatcherQueue? _dispatcher;
     private readonly Func<string, string> _getString;
     private readonly IAppLogger _logger;
+    private readonly IBackgroundActivityCenter _activities;
 
     private readonly ObservableCollection<ImportItem> _items = [];
     private readonly DispatcherQueueTimer? _tileRebuildTimer;
@@ -72,10 +73,11 @@ public sealed partial class LocalImportViewModel : ObservableObject
         AuthorInfoService authorInfoService,
         ThumbnailCacheService thumbnailCacheService,
         DispatcherQueue dispatcher,
-        IAppLogger logger)
+        IAppLogger logger,
+        IBackgroundActivityCenter? activities = null)
         : this(importService, executionCoordinator, localSourceRegistry, authorInfoService,
             thumbnailCacheService, action => dispatcher.TryEnqueue(() => action()), dispatcher,
-            UiText.Get, logger)
+            UiText.Get, logger, activities)
     {
     }
 
@@ -88,7 +90,8 @@ public sealed partial class LocalImportViewModel : ObservableObject
         Func<Action, bool> publish,
         DispatcherQueue? dispatcher,
         Func<string, string> getString,
-        IAppLogger logger)
+        IAppLogger logger,
+        IBackgroundActivityCenter? activities = null)
     {
         _importService = importService;
         _executionCoordinator = executionCoordinator;
@@ -99,6 +102,7 @@ public sealed partial class LocalImportViewModel : ObservableObject
         _dispatcher = dispatcher;
         _getString = getString;
         _logger = logger;
+        _activities = activities ?? NullBackgroundActivityCenter.Instance;
 
         if (dispatcher is not null)
         {
@@ -225,20 +229,30 @@ public sealed partial class LocalImportViewModel : ObservableObject
 
         _staging?.Cancel();
         _staging?.Dispose();
-        _staging = new CancellationTokenSource();
-        var token = _staging.Token;
+        var stagingCts = new CancellationTokenSource();
+        _staging = stagingCts;
+        var token = stagingCts.Token;
 
         IsStaging = true;
+        using var activity = _activities.Begin(
+            "local-import-stage",
+            _getString("Activity_LocalImportStage"),
+            () => { try { stagingCts.Cancel(); } catch (ObjectDisposedException) { } },
+            $"0 / {candidates.Length}",
+            0.0);
         try
         {
             var (staged, rejected) = await Task.Run(() =>
             {
                 var accepted = new List<StagedCard>(candidates.Length);
                 var skipped = 0;
+                var done = 0;
                 foreach (var path in candidates)
                 {
                     token.ThrowIfCancellationRequested();
                     var (cardType, gameVersion) = CardTypeClassifier.ClassifyExtended(path);
+                    done++;
+                    activity.Report($"{done} / {candidates.Length}", (double)done / candidates.Length);
                     if (cardType == CardType.NotACard)
                     {
                         skipped++;
@@ -325,6 +339,20 @@ public sealed partial class LocalImportViewModel : ObservableObject
         IsImporting = true;
         StatusText = Format("LocalSources_ImportingTo", target.DisplayName);
 
+        using var cts = new CancellationTokenSource();
+        void CancelLocalImport()
+        {
+            try { cts.Cancel(); }
+            catch (ObjectDisposedException) { }
+            _executionCoordinator.Cancel();
+        }
+
+        using var activity = _activities.Begin(
+            "local-import",
+            _getString("Activity_LocalImport"),
+            CancelLocalImport,
+            target.DisplayName);
+
         try
         {
             _items.Clear();
@@ -332,9 +360,10 @@ public sealed partial class LocalImportViewModel : ObservableObject
                 paths,
                 _items,
                 _publish,
-                CancellationToken.None,
+                cts.Token,
                 new ImportAnalysisOptions(new LocalSourceAssignment(target.Id, target.DisplayName)))
                 .ConfigureAwait(true);
+            cts.Token.ThrowIfCancellationRequested();
 
             // Cards the library already holds are dropped from the plan, so
             // their files are never touched — which is right, but silent. They
@@ -361,14 +390,24 @@ public sealed partial class LocalImportViewModel : ObservableObject
             }
 
             // Off the UI thread: resolving a name clash compares file contents.
-            var plans = await Task.Run(() => BuildPlans(eligible)).ConfigureAwait(true);
+            var plans = await Task.Run(() => BuildPlans(eligible), cts.Token).ConfigureAwait(true);
+            cts.Token.ThrowIfCancellationRequested();
 
             // Collected before the batch is cleared, and derived from the
             // resolved destinations rather than the items' author directory,
             // which destination resolution leaves unset for a local card.
             var targets = LocalSourceTargets.Collect(_items);
             var result = await _executionCoordinator
-                .ExecuteAsync(plans, _ => { })
+                .ExecuteAsync(plans, snapshot =>
+                {
+                    var progress = snapshot.TotalCount > 0
+                        ? (double)snapshot.CompletedCount / snapshot.TotalCount
+                        : (double?)null;
+                    var detail = snapshot.TotalCount > 0
+                        ? $"{target.DisplayName} ({snapshot.CompletedCount}/{snapshot.TotalCount})"
+                        : target.DisplayName;
+                    activity.Report(detail, progress);
+                })
                 .ConfigureAwait(true);
 
             if (!result.Receipt.IsFullySuccessful)
@@ -407,6 +446,10 @@ public sealed partial class LocalImportViewModel : ObservableObject
             ImportCommitted?.Invoke(result.CommittedPaths);
             if (duplicates.Count > 0)
                 DuplicatesKept?.Invoke(duplicates);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = _getString("LocalSources_ImportCanceled");
         }
         catch (InvalidOperationException ex)
         {

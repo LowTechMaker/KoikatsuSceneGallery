@@ -189,4 +189,32 @@ public sealed class ZipmodInstallTests : IDisposable
         }
         Assert.Equal("1.0", ZipmodManifestReader.TryRead(ours)!.Version);
     }
+
+    [Fact]
+    public void ExecuteReportsProgressHonorsCancellationAndLogsCompletedSteps()
+    {
+        var first = Mod("in/first.zipmod", "com.first", "1.0");
+        var second = Mod("in/second.zipmod", "com.second", "1.0");
+        var steps = Plan([first, second], ModGame.Koikatsu);
+        var logPath = Path_("log.jsonl");
+        var progress = new List<(int Done, int Total, string FileName)>();
+        using var cts = new CancellationTokenSource();
+
+        Assert.Throws<OperationCanceledException>(() => ModInstaller.Execute(
+            steps,
+            Path_("backup"),
+            logPath,
+            DateTimeOffset.UnixEpoch,
+            cts.Token,
+            (done, total, outcome) =>
+            {
+                progress.Add((done, total, outcome.Step.Candidate.FileName));
+                if (done == 1) cts.Cancel();
+            }));
+
+        Assert.Equal([(1, 2, "first.zipmod")], progress);
+        Assert.True(File.Exists(Path_("Koikatsu/mods/SceneGallery/first.zipmod")));
+        Assert.False(File.Exists(Path_("Koikatsu/mods/SceneGallery/second.zipmod")));
+        Assert.Single(File.ReadAllLines(logPath));
+    }
 }

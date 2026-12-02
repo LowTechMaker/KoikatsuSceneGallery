@@ -9,14 +9,18 @@ using WinRT.Interop;
 
 namespace KoikatsuSceneGallery.ViewModels;
 
-public partial class SettingsViewModel : ObservableObject
+public partial class SettingsViewModel : ObservableObject, IDisposable
 {
+    private static readonly TimeSpan DefaultSaveDebounce = TimeSpan.FromMilliseconds(250);
+
     private readonly SettingsService _settingsService;
     private readonly IAppLogger _logger;
     private readonly ThumbnailCacheService _thumbnailCacheService;
     private readonly Func<MainWindow?> _getMainWindow;
     private readonly Func<GalleryViewModel?> _getGalleryViewModel;
-    private readonly SemaphoreSlim _saveLock = new(1, 1);
+    private readonly Lock _snapshotLock = new();
+    private SettingsService.ConfigData? _pendingSnapshot;
+    private readonly AsyncDebouncedSaver _saver;
 
     [ObservableProperty]
     public partial bool HasSaveError { get; set; }
@@ -107,11 +111,10 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Also surfaced in the title bar, so it can be flipped mid-session without
-    /// a trip to settings.
+    /// Timestamp when the user last cleared usage history and Recently Played,
+    /// kept so clearing does not erase recommendation play stats in CardStateStore.
     /// </summary>
-    [ObservableProperty]
-    public partial bool RecordModeEnabled { get; set; }
+    public DateTimeOffset? UsageHistoryClearedAt { get; private set; }
 
     [ObservableProperty]
     public partial bool GroupCollapseAnimationEnabled { get; set; } = true;
@@ -223,17 +226,17 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnKoikatsuGameFolderChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnKoikatsuSunshineGameFolderChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnModInstallFolderNameChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     [RelayCommand]
@@ -375,12 +378,27 @@ public partial class SettingsViewModel : ObservableObject
         Func<MainWindow?> getMainWindow,
         Func<GalleryViewModel?> getGalleryViewModel,
         IAppLogger logger)
+        : this(settingsService, thumbnailCacheService, getMainWindow, getGalleryViewModel, logger, saveDebounce: null)
+    {
+    }
+
+    internal SettingsViewModel(
+        SettingsService settingsService,
+        ThumbnailCacheService thumbnailCacheService,
+        Func<MainWindow?> getMainWindow,
+        Func<GalleryViewModel?> getGalleryViewModel,
+        IAppLogger logger,
+        TimeSpan? saveDebounce)
     {
         _settingsService = settingsService;
         _thumbnailCacheService = thumbnailCacheService;
         _getMainWindow = getMainWindow;
         _getGalleryViewModel = getGalleryViewModel;
         _logger = logger;
+        _saver = new AsyncDebouncedSaver(
+            PersistLatestSnapshotAsync,
+            saveDebounce ?? DefaultSaveDebounce,
+            ex => _logger.LogError("Settings.SaveConfig", ex, _settingsService.ConfigPath));
         FolderPaths.CollectionChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(HasNoFolders));
@@ -406,7 +424,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         ResolutionFilterChanged?.Invoke(ResolutionFilterEnabled, [.. AllowedResolutions]);
     }
 
@@ -415,7 +433,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         CharacterResolutionFilterChanged?.Invoke(CharacterResolutionFilterEnabled, [.. CharacterAllowedResolutions]);
     }
 
@@ -424,7 +442,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         CoordinateResolutionFilterChanged?.Invoke(CoordinateResolutionFilterEnabled, [.. CoordinateAllowedResolutions]);
     }
 
@@ -434,7 +452,7 @@ public partial class SettingsViewModel : ObservableObject
     private void OnRatingFilterSettingChanged()
     {
         if (_isLoading) return;
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         OnPropertyChanged(nameof(EffectiveRatingFilter));
         RatingFilterChanged?.Invoke();
     }
@@ -444,7 +462,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         UseUserRatingsChanged?.Invoke(UseUserRatings);
     }
 
@@ -453,7 +471,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         ShowFileNamesChanged?.Invoke(value);
     }
 
@@ -462,7 +480,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     // No event: the discovery page reads this when it appends the next batch, so a change
@@ -472,7 +490,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     // Unlike the spread toggle this one changes how many cards a draw yields, so
@@ -485,7 +503,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         PokerHandEnabledChanged?.Invoke();
     }
 
@@ -495,21 +513,18 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         DiscoveryHandPresetChanged?.Invoke();
     }
 
-    // The title bar and the settings page both bind this, so each needs to see
-    // the other's change.
-    public event Action<bool>? RecordModeEnabledChanged;
-
-    partial void OnRecordModeEnabledChanged(bool value)
+    public void SetUsageHistoryClearedAt(DateTimeOffset? value)
     {
-        if (_isLoading)
+        if (UsageHistoryClearedAt == value)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
-        RecordModeEnabledChanged?.Invoke(value);
+        UsageHistoryClearedAt = value;
+        if (!_isLoading)
+            ScheduleSave();
     }
 
     // No event: each browser reads this at the moment a group closes, so a
@@ -519,7 +534,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     // Every browser listens through PropertyChanged, so the pane follows in all of them.
@@ -528,7 +543,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     partial void OnGroupCollapseAnimationEnabledChanged(bool value)
@@ -536,14 +551,14 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     partial void OnCacheLengthChanged(double value)
     {
         if (_isLoading)
             return;
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     partial void OnThumbnailSizeChanged(ThumbnailSizePreference value)
@@ -552,7 +567,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         ThumbnailSizeChanged?.Invoke(value);
     }
 
@@ -563,14 +578,14 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         PluginAnalysisEnabledChanged?.Invoke(value);
     }
 
     partial void OnModAnalysisEnabledChanged(bool value)
     {
         if (_isLoading) return;
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         ModAnalysisEnabledChanged?.Invoke(value);
     }
 
@@ -580,20 +595,20 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         ShowRestartHint = true;
     }
 
     partial void OnUseVisualSimilarityChanged(bool value)
     {
         if (!_isLoading)
-            SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+            ScheduleSave();
     }
 
     partial void OnAutoImportIdentifiedPostsChanged(bool value)
     {
         if (!_isLoading)
-            SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+            ScheduleSave();
     }
 
     partial void OnImportSubfolderChanged(string value)
@@ -601,7 +616,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     partial void OnLocalFolderNameChanged(string value)
@@ -609,7 +624,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     partial void OnArtworkSubfolderThresholdChanged(double value)
@@ -617,52 +632,52 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     partial void OnAuthorFolderFormatChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnArtworkFolderFormatChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnUnknownFolderNameChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnKoikatsuFolderNameChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnKoikatsuSunshineFolderNameChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnGFolderNameChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnR18FolderNameChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
 
     partial void OnR18GFolderNameChanged(string value)
     {
-        if (!_isLoading) SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        if (!_isLoading) ScheduleSave();
     }
     partial void OnBrowseOriginChanged(CardOriginSelection value)
     {
         if (_isLoading) return;
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         BrowseOriginChanged?.Invoke(value);
     }
 
@@ -673,20 +688,20 @@ public partial class SettingsViewModel : ObservableObject
     private void OnNavVisibilityChanged(string tag, bool value)
     {
         if (_isLoading) return;
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         NavItemVisibilityChanged?.Invoke(tag, value);
     }
 
     partial void OnAuthorLiveTilesEnabledChanged(bool value)
     {
         if (_isLoading) return;
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     partial void OnSimpleModeEnabledChanged(bool value)
     {
         if (_isLoading) return;
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
         SimpleModeChanged?.Invoke(value);
     }
 
@@ -695,7 +710,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_isLoading)
             return;
 
-        SaveConfigAsync().Observe(_logger, "Settings.SaveConfig");
+        ScheduleSave();
     }
 
     public async Task LoadAsync()
@@ -749,7 +764,7 @@ public partial class SettingsViewModel : ObservableObject
             DiscoverySpreadEnabled = config.DiscoverySpreadEnabled;
             PokerHandEnabled = config.PokerHandEnabled;
             DiscoveryHandPreset = config.DiscoveryHandPreset;
-            RecordModeEnabled = config.RecordModeEnabled;
+            UsageHistoryClearedAt = config.UsageHistoryClearedAt;
             GroupCollapseAnimationEnabled = config.GroupCollapseAnimationEnabled;
             InspectorVisible = config.InspectorVisible;
             SquareCorners = config.SquareCorners;
@@ -1046,66 +1061,48 @@ public partial class SettingsViewModel : ObservableObject
         CoordinateResolutionFilterChanged?.Invoke(CoordinateResolutionFilterEnabled, [.. CoordinateAllowedResolutions]);
     }
 
-    [RelayCommand]
-    private async Task SaveConfigAsync()
+    private void ScheduleSave()
     {
-        await _saveLock.WaitAsync();
+        StoreLatestSnapshot();
+        _saver.Schedule();
+    }
+
+    private void StoreLatestSnapshot()
+    {
+        var snapshot = CaptureConfigSnapshot();
+        lock (_snapshotLock)
+            _pendingSnapshot = snapshot;
+    }
+
+    [RelayCommand]
+    private Task SaveConfigAsync()
+    {
+        StoreLatestSnapshot();
+        return _saver.FlushNowAsync();
+    }
+
+    /// <summary>
+    /// Waits for every pending or in-flight configuration save to finish
+    /// reaching disk. Safe to call repeatedly.
+    /// </summary>
+    public Task FlushAsync() => _saver.FlushAsync();
+
+    public void Dispose() => _saver.Dispose();
+
+    private async Task PersistLatestSnapshotAsync(CancellationToken _)
+    {
+        SettingsService.ConfigData? config;
+        lock (_snapshotLock)
+        {
+            config = _pendingSnapshot;
+            _pendingSnapshot = null;
+        }
+        if (config is null) return;
+
         try
         {
-            var config = new SettingsService.ConfigData
-            {
-                FolderPaths = [.. FolderPaths],
-                CharacterFolderPaths = [.. CharacterFolderPaths],
-                CoordinateFolderPaths = [.. CoordinateFolderPaths],
-                ResolutionFilterEnabled = ResolutionFilterEnabled,
-                AllowedResolutions = [.. AllowedResolutions],
-                CharacterResolutionFilterEnabled = CharacterResolutionFilterEnabled,
-                CharacterAllowedResolutions = [.. CharacterAllowedResolutions],
-                CoordinateResolutionFilterEnabled = CoordinateResolutionFilterEnabled,
-                CoordinateAllowedResolutions = [.. CoordinateAllowedResolutions],
-                ShowFileNames = ShowFileNames,
-                UseUserRatings = UseUserRatings,
-                RatingFilter = RatingFilterRule.ToConfigValue(RatingFilter),
-                RatingFilterEnabled = RatingFilterEnabled,
-                ScrollToTopOnSort = ScrollToTopOnSort,
-                DiscoverySpreadEnabled = DiscoverySpreadEnabled,
-                PokerHandEnabled = PokerHandEnabled,
-                DiscoveryHandPreset = DiscoveryHandPreset,
-                RecordModeEnabled = RecordModeEnabled,
-                GroupCollapseAnimationEnabled = GroupCollapseAnimationEnabled,
-                InspectorVisible = InspectorVisible,
-                SquareCorners = SquareCorners,
-                CacheLength = CacheLength,
-                ThumbnailSize = ThumbnailSize,
-                PluginAnalysisEnabled = PluginAnalysisEnabled,
-                ModAnalysisEnabled = ModAnalysisEnabled,
-                CacheFolderPath = CacheFolderPath,
-                SauceNaoApiKey = SauceNaoApiKey,
-                Language = SelectedLanguage,
-                ImportSubfolder = ImportSubfolder,
-                LocalFolderName = LocalFolderName,
-                KoikatsuGameFolder = KoikatsuGameFolder,
-                KoikatsuSunshineGameFolder = KoikatsuSunshineGameFolder,
-                ModInstallFolderName = ModInstallFolderName,
-                ArtworkSubfolderThreshold = (int)ArtworkSubfolderThreshold,
-                UseVisualSimilarity = UseVisualSimilarity,
-                AutoImportIdentifiedPosts = AutoImportIdentifiedPosts,
-                AuthorLiveTilesEnabled = AuthorLiveTilesEnabled,
-                SimpleModeEnabled = SimpleModeEnabled,
-                HiddenNavItems = GetHiddenNavItems(),
-                BrowseOrigin = BrowseOrigin.ToConfigValue(),
-                AuthorFolderFormat = AuthorFolderFormat,
-                ArtworkFolderFormat = ArtworkFolderFormat,
-                UnknownFolderName = UnknownFolderName,
-                KoikatsuFolderName = KoikatsuFolderName,
-                KoikatsuSunshineFolderName = KoikatsuSunshineFolderName,
-                GFolderName = GFolderName,
-                R18FolderName = R18FolderName,
-                R18GFolderName = R18GFolderName
-            };
-            await _settingsService.SaveConfigAsync(config);
-            SaveErrorDetail = string.Empty;
-            HasSaveError = false;
+            await _settingsService.SaveConfigAsync(config).ConfigureAwait(false);
+            PublishSaveStatus(false, string.Empty);
         }
         catch (Exception ex)
         {
@@ -1113,16 +1110,82 @@ public partial class SettingsViewModel : ObservableObject
             var detail = $"{ex.GetType().Name}: {ex.Message} — {_settingsService.ConfigPath}";
             // A process the user started from a sandbox cannot be fixed by retrying;
             // say what to do in their language, keep the technical line below it.
-            SaveErrorDetail = ex is SettingsSaveException { ProcessIsLimited: true }
+            var message = ex is SettingsSaveException { ProcessIsLimited: true }
                 ? UiText.Get("Settings_SaveError_LimitedProcess") + Environment.NewLine + detail
                 : detail;
-            HasSaveError = true;
-        }
-        finally
-        {
-            _saveLock.Release();
+            PublishSaveStatus(true, message);
         }
     }
+
+    private void PublishSaveStatus(bool hasError, string detail)
+    {
+        if (HasSaveError == hasError && SaveErrorDetail == detail) return;
+        var dispatcher = _getMainWindow()?.DispatcherQueue;
+        if (dispatcher is not null && !dispatcher.HasThreadAccess)
+        {
+            dispatcher.TryEnqueue(() =>
+            {
+                SaveErrorDetail = detail;
+                HasSaveError = hasError;
+            });
+            return;
+        }
+
+        SaveErrorDetail = detail;
+        HasSaveError = hasError;
+    }
+
+    private SettingsService.ConfigData CaptureConfigSnapshot() => new()
+    {
+        FolderPaths = [.. FolderPaths],
+        CharacterFolderPaths = [.. CharacterFolderPaths],
+        CoordinateFolderPaths = [.. CoordinateFolderPaths],
+        ResolutionFilterEnabled = ResolutionFilterEnabled,
+        AllowedResolutions = [.. AllowedResolutions],
+        CharacterResolutionFilterEnabled = CharacterResolutionFilterEnabled,
+        CharacterAllowedResolutions = [.. CharacterAllowedResolutions],
+        CoordinateResolutionFilterEnabled = CoordinateResolutionFilterEnabled,
+        CoordinateAllowedResolutions = [.. CoordinateAllowedResolutions],
+        ShowFileNames = ShowFileNames,
+        UseUserRatings = UseUserRatings,
+        RatingFilter = RatingFilterRule.ToConfigValue(RatingFilter),
+        RatingFilterEnabled = RatingFilterEnabled,
+        ScrollToTopOnSort = ScrollToTopOnSort,
+        DiscoverySpreadEnabled = DiscoverySpreadEnabled,
+        PokerHandEnabled = PokerHandEnabled,
+        DiscoveryHandPreset = DiscoveryHandPreset,
+        UsageHistoryClearedAt = UsageHistoryClearedAt,
+        GroupCollapseAnimationEnabled = GroupCollapseAnimationEnabled,
+        InspectorVisible = InspectorVisible,
+        SquareCorners = SquareCorners,
+        CacheLength = CacheLength,
+        ThumbnailSize = ThumbnailSize,
+        PluginAnalysisEnabled = PluginAnalysisEnabled,
+        ModAnalysisEnabled = ModAnalysisEnabled,
+        CacheFolderPath = CacheFolderPath,
+        SauceNaoApiKey = SauceNaoApiKey,
+        Language = SelectedLanguage,
+        ImportSubfolder = ImportSubfolder,
+        LocalFolderName = LocalFolderName,
+        KoikatsuGameFolder = KoikatsuGameFolder,
+        KoikatsuSunshineGameFolder = KoikatsuSunshineGameFolder,
+        ModInstallFolderName = ModInstallFolderName,
+        ArtworkSubfolderThreshold = (int)ArtworkSubfolderThreshold,
+        UseVisualSimilarity = UseVisualSimilarity,
+        AutoImportIdentifiedPosts = AutoImportIdentifiedPosts,
+        AuthorLiveTilesEnabled = AuthorLiveTilesEnabled,
+        SimpleModeEnabled = SimpleModeEnabled,
+        HiddenNavItems = GetHiddenNavItems(),
+        BrowseOrigin = BrowseOrigin.ToConfigValue(),
+        AuthorFolderFormat = AuthorFolderFormat,
+        ArtworkFolderFormat = ArtworkFolderFormat,
+        UnknownFolderName = UnknownFolderName,
+        KoikatsuFolderName = KoikatsuFolderName,
+        KoikatsuSunshineFolderName = KoikatsuSunshineFolderName,
+        GFolderName = GFolderName,
+        R18FolderName = R18FolderName,
+        R18GFolderName = R18GFolderName
+    };
 
     private List<string> GetHiddenNavItems()
     {

@@ -32,6 +32,7 @@ public sealed partial class CardRatingPage : Page
     public CardRatingPage()
     {
         InitializeComponent();
+        NavigationCacheMode = NavigationCacheMode.Required;
         PickerHost.Child = _picker;
         _picker.AddNumberKeys();
         _picker.RatingChosen += rating => UiEventGuard.Run(_logger, "Rating.Set", () => RateAsync(rating));
@@ -41,6 +42,7 @@ public sealed partial class CardRatingPage : Page
     {
         base.OnNavigatedTo(e);
         _active = true;
+        _gallery.CardsReloaded -= OnCardsReloaded;
         _gallery.CardsReloaded += OnCardsReloaded;
         UiEventGuard.Run(_logger, "Rating.Start", StartAsync);
     }
@@ -50,6 +52,10 @@ public sealed partial class CardRatingPage : Page
         _active = false;
         _version++;
         _gallery.CardsReloaded -= OnCardsReloaded;
+        _queue.Clear();
+        _history.Clear();
+        _current = null;
+        CardImage.Source = null;
         base.OnNavigatedFrom(e);
     }
 
@@ -67,11 +73,11 @@ public sealed partial class CardRatingPage : Page
         if (_gallery.Cards.Count == 0 && !_gallery.IsLoading)
             await _gallery.LoadCardsCommand.ExecuteAsync(null);
         // Still scanning: CardsReloaded starts again once the cards are in.
-        if (version != _version || _gallery.IsLoading) return;
+        if (version != _version || !_active || _gallery.IsLoading) return;
 
         var roots = _settings.FolderPaths.ToArray();
         await Task.Run(() => _ratings.EnsureLoaded(roots));
-        if (version != _version) return;
+        if (version != _version || !_active) return;
 
         _history.Clear();
         _current = null;
@@ -95,15 +101,16 @@ public sealed partial class CardRatingPage : Page
             _queue.RemoveFirst();
             var card = node.Value;
             var hash = await Task.Run(() => CardPayloadHash.TryCompute(card.FilePath));
-            if (version != _version) return;
+            if (version != _version || !_active) return;
             if (hash is null) continue;
             var known = await _ratings.ResolveAsync(card.FilePath, hash);
-            if (version != _version) return;
+            if (version != _version || !_active) return;
             if (known is not null) continue;
             Show(card, hash, null);
             return;
         }
 
+        if (version != _version || !_active) return;
         _current = null;
         if (_gallery.Cards.Count == 0)
             ShowStatus(busy: false, UiText.Get("Rating_NoCardsTitle"), UiText.Get("Rating_NoCardsDescription"));
@@ -114,18 +121,21 @@ public sealed partial class CardRatingPage : Page
     private async Task RateAsync(int rating)
     {
         if (_current is not { } current || _busy) return;
+        var version = _version;
         _busy = true;
         try
         {
             if (!await _ratings.SetAsync(current.Card.FilePath, current.Hash, rating))
             {
+                if (version != _version || !_active) return;
                 _picker.Rating = _ratings.TryGetByHash(current.Hash);
                 AppToast.Show(UiText.Get("Rating_SaveFailed"), InfoBarSeverity.Error, key: "rating-save");
                 return;
             }
 
+            if (version != _version || !_active) return;
             _history.Push(current);
-            await ShowNextAsync(_version);
+            await ShowNextAsync(version);
         }
         finally
         {

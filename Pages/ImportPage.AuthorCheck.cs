@@ -212,7 +212,7 @@ public sealed partial class ImportPage
             // Closing the dialog is how the run is stopped.
             dialog.Closing += (_, _) => cts?.Cancel();
 
-            await dialog.ShowAsync();
+            await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.AuthorCheck");
         }
         finally
         {

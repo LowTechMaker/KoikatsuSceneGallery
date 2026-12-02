@@ -382,4 +382,37 @@ public sealed class CardStateStoreTests
         Assert.False(await store.MarkUsedAsync(Path.Combine(directory.Path, "elsewhere", "a.png"), "hash-a"));
         Assert.Empty(store.Snapshot());
     }
+
+    [Fact]
+    public async Task MarkUsedBatchUpdatesManyCardsWithOneWritePerRoot()
+    {
+        using var directory = new TestDirectory();
+        var root1 = Path.Combine(directory.Path, "scenes");
+        var root2 = Path.Combine(directory.Path, "characters");
+        var cardA = Path.Combine(root1, "a.png");
+        var cardB = Path.Combine(root1, "b.png");
+        var cardC = Path.Combine(root2, "c.png");
+        var store = Store();
+        store.EnsureLoaded([root1, root2]);
+
+        var changed = await store.MarkUsedBatchAsync(
+        [
+            (cardA, "hash-a"),
+            (cardB, "hash-b"),
+            (cardA, "hash-a"),
+            (cardC, "hash-c"),
+        ]);
+
+        Assert.Equal(4, changed);
+        Assert.Equal(2, store.WriteCount);
+        Assert.Equal(2, store.TryGetByPath(cardA)?.UseCount);
+        Assert.Equal(1, store.TryGetByPath(cardB)?.UseCount);
+        Assert.Equal(1, store.TryGetByPath(cardC)?.UseCount);
+
+        var reloaded = Store();
+        reloaded.EnsureLoaded([root1, root2]);
+        Assert.Equal(2, reloaded.TryGetByPath(cardA)?.UseCount);
+        Assert.Equal(1, reloaded.TryGetByPath(cardB)?.UseCount);
+        Assert.Equal(1, reloaded.TryGetByPath(cardC)?.UseCount);
+    }
 }

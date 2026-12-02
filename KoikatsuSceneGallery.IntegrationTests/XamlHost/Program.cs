@@ -32,6 +32,7 @@ internal static class Program
                         RunCollectionChecks();
                         await GalleryBaseChecks.RunAsync();
                         await GalleryLoadChecks.RunAsync();
+                        await ThumbnailProbeChecks.RunAsync();
                         DetailViewNavigationChecks.Run();
                         await TagCloudMotionChecks.RunAsync();
                     }

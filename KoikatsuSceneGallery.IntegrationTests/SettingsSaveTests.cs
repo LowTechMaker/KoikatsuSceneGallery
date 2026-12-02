@@ -1,4 +1,5 @@
 using KoikatsuSceneGallery.Services;
+using KoikatsuSceneGallery.ViewModels;
 
 namespace KoikatsuSceneGallery.IntegrationTests;
 
@@ -100,5 +101,102 @@ public sealed class SettingsSaveTests : IDisposable
             File.SetAttributes(ConfigPath, FileAttributes.Normal);
         }
         Assert.Empty(Directory.GetFiles(_root, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task SettingsViewModelFlushAsyncWaitsForInFlightAndQueuedSaves()
+    {
+        var settings = new GatedSettingsService(ConfigPath);
+        var logger = new SilentLogger();
+        var viewModel = new SettingsViewModel(
+            settings,
+            new ThumbnailCacheService(logger, Path.Combine(_root, "thumbs")),
+            () => null,
+            () => null,
+            logger);
+        viewModel.Load(new SettingsService.ConfigData());
+
+        viewModel.CacheLength = 123;
+        await settings.FirstEntered.WaitAsync(TimeSpan.FromSeconds(15));
+
+        viewModel.LocalFolderName = "Updated";
+        var flushTask = viewModel.FlushAsync();
+        Assert.False(flushTask.IsCompleted);
+
+        settings.ReleaseFirst();
+        await flushTask.WaitAsync(TimeSpan.FromSeconds(15));
+
+        var saved = await settings.LoadConfigAsync();
+        Assert.Equal(123, saved.CacheLength);
+        Assert.Equal("Updated", saved.LocalFolderName);
+    }
+
+    [Fact]
+    public async Task SettingsViewModelCoalescesBurstPropertyChangesIntoSingleDiskSave()
+    {
+        var settings = new CountingSettingsService(ConfigPath);
+        var logger = new SilentLogger();
+        using var viewModel = new SettingsViewModel(
+            settings,
+            new ThumbnailCacheService(logger, Path.Combine(_root, "thumbs")),
+            () => null,
+            () => null,
+            logger,
+            saveDebounce: TimeSpan.FromMilliseconds(150));
+        viewModel.Load(new SettingsService.ConfigData());
+
+        viewModel.CacheLength = 250;
+        viewModel.LocalFolderName = "BurstLocal";
+        viewModel.ShowFileNames = false;
+        viewModel.ScrollToTopOnSort = false;
+        viewModel.ImportSubfolder = "BurstImport";
+
+        await viewModel.FlushAsync().WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Equal(1, settings.SaveCount);
+        var saved = await settings.LoadConfigAsync();
+        Assert.Equal(250, saved.CacheLength);
+        Assert.Equal("BurstLocal", saved.LocalFolderName);
+        Assert.False(saved.ShowFileNames);
+        Assert.False(saved.ScrollToTopOnSort);
+        Assert.Equal("BurstImport", saved.ImportSubfolder);
+    }
+
+    private sealed class CountingSettingsService(string configPath) : SettingsService(configPath)
+    {
+        private int _saveCount;
+        public int SaveCount => Volatile.Read(ref _saveCount);
+
+        public override Task SaveConfigAsync(ConfigData config)
+        {
+            Interlocked.Increment(ref _saveCount);
+            return base.SaveConfigAsync(config);
+        }
+    }
+
+    private sealed class GatedSettingsService(string configPath) : SettingsService(configPath)
+    {
+        private readonly TaskCompletionSource _firstEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _firstRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _calls;
+
+        public Task FirstEntered => _firstEntered.Task;
+
+        public void ReleaseFirst() => _firstRelease.TrySetResult();
+
+        public override async Task SaveConfigAsync(ConfigData config)
+        {
+            if (Interlocked.Increment(ref _calls) == 1)
+            {
+                _firstEntered.TrySetResult();
+                await _firstRelease.Task.ConfigureAwait(false);
+            }
+            await base.SaveConfigAsync(config).ConfigureAwait(false);
+        }
+    }
+
+    private sealed class SilentLogger : IAppLogger
+    {
+        public void LogError(string operation, Exception exception, string? context = null) { }
     }
 }

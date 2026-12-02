@@ -86,13 +86,16 @@ public sealed class ModInstallService
         }, ct).ConfigureAwait(false);
     }
 
-    public Task<IReadOnlyList<ModInstallOutcome>> InstallAsync(IReadOnlyList<ModInstallStep> steps, CancellationToken ct)
+    public Task<IReadOnlyList<ModInstallOutcome>> InstallAsync(
+        IReadOnlyList<ModInstallStep> steps,
+        CancellationToken ct,
+        Action<int, int, ModInstallOutcome>? onStepCompleted = null)
     {
         var now = DateTimeOffset.Now;
         var backup = Path.Combine(BackupRoot, now.ToString(AppFiles.BackupTimestampFormat));
         return Task.Run(() =>
         {
-            var outcomes = ModInstaller.Execute(steps, backup, LogPath, now, ct);
+            var outcomes = ModInstaller.Execute(steps, backup, LogPath, now, ct, onStepCompleted);
             foreach (var failed in outcomes.Where(outcome => !outcome.Succeeded))
                 _logger.LogError("Mods.Install", new IOException(failed.Error), failed.Step.Candidate.SourcePath);
             return outcomes;

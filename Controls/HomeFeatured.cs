@@ -78,11 +78,16 @@ internal sealed class HomeFeatured : UserControl
     private readonly Grid _content = new();
     private int _index;
     private CardBase? _card;
+    private readonly bool _compact;
 
     /// <summary>Open was clicked (or the picture): the card, among the dealt hand.</summary>
     public event Action<HomeShelf, CardBase>? CardInvoked;
 
-    public HomeFeatured(HomeViewModel home)
+    /// <param name="compact">
+    /// The launcher's news panel: one narrow column, the picture over the title and
+    /// author; rating, tags and the queue button left to the recommended page.
+    /// </param>
+    public HomeFeatured(HomeViewModel home, bool compact = false)
     {
         _home = home;
         AutomationProperties.SetAutomationId(this, "HomeFeatured");
@@ -121,9 +126,22 @@ internal sealed class HomeFeatured : UserControl
         info.Children.Add(actions);
         info.Children.Add(_strip);
 
-        _content.ColumnSpacing = 20;
-        _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MaxWidth = UiMetrics.HomeFeaturedMaxPictureWidth });
-        _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        if (compact)
+        {
+            _content.RowSpacing = 10;
+            _content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _rating.Visibility = Visibility.Collapsed;
+            _tags.Visibility = Visibility.Collapsed;
+            actions.Visibility = Visibility.Collapsed;
+            _title.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+        }
+        else
+        {
+            _content.ColumnSpacing = 20;
+            _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MaxWidth = UiMetrics.HomeFeaturedMaxPictureWidth });
+            _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        }
         // Under the picture, a thin bar filling up to the next turn (CardMotion.Countdown):
         // it says the card changes by itself, and when; empty while held still.
         var countdownTrack = new Grid
@@ -137,8 +155,10 @@ internal sealed class HomeFeatured : UserControl
         pictureColumn.Children.Add(pictureButton);
         pictureColumn.Children.Add(countdownTrack);
         _content.Children.Add(pictureColumn);
-        Grid.SetColumn(info, 1);
+        if (compact) Grid.SetRow(info, 1);
+        else Grid.SetColumn(info, 1);
         _content.Children.Add(info);
+        _compact = compact;
         // The picture at the cards' own shape, as wide as its column lets it be.
         // Its height from the width the column really gives it (never more than
         // the maximum): measured before the column's cap applied, it came out
@@ -205,6 +225,7 @@ internal sealed class HomeFeatured : UserControl
     /// <summary>A new hand: the strip is built again and the first card shown.</summary>
     private void NewHand()
     {
+        UnwatchStrip();
         _strip.Children.Clear();
         _stripItems.Clear();
         var cards = Featured();
@@ -219,11 +240,7 @@ internal sealed class HomeFeatured : UserControl
                 CornerRadius = (CornerRadius)Application.Current.Resources["ControlCornerRadius"],
                 BorderThickness = new Thickness(2),
                 Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
-                Child = new Image
-                {
-                    Stretch = Stretch.UniformToFill,
-                    Source = new BitmapImage { DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth, UriSource = new Uri(card.FilePath) },
-                },
+                Child = StripImage(card),
             };
             var button = new Button { Style = (Style)Application.Current.Resources["PlainTileButtonStyle"], Content = frame };
             AutomationProperties.SetName(button, card.FileName);
@@ -236,6 +253,75 @@ internal sealed class HomeFeatured : UserControl
         _index = 0;
         Show();
         CardMotion.EnterStaggered([.. _strip.Children], rise: 6);
+    }
+
+    /// <summary>The strip's cards still showing their file, watched for their thumbnail.</summary>
+    private readonly List<(CardBase Card, Image Image)> _stripWaiting = [];
+
+    /// <summary>
+    /// A strip picture: the card's cached thumbnail when it has one (a small JPEG),
+    /// else the card file itself decoded at strip size, swapped for the thumbnail
+    /// once the gallery makes it (performance phase 1: the strip read each full
+    /// card file before).
+    /// </summary>
+    private Image StripImage(CardBase card)
+    {
+        var image = new Image { Stretch = Stretch.UniformToFill, Source = StripPicture(card) };
+        if (!card.HasThumbnail)
+        {
+            if (_stripWaiting.Count == 0) Unloaded += OnStripUnloaded;
+            // One subscription per card, however many strip pictures show it.
+            if (!_stripWaiting.Exists(waiting => ReferenceEquals(waiting.Card, card)))
+                card.PropertyChanged += OnStripCardChanged;
+            _stripWaiting.Add((card, image));
+        }
+        return image;
+    }
+
+    private static BitmapImage StripPicture(CardBase card)
+    {
+        if (card.ThumbnailUri is { } thumb)
+        {
+            return App.Services.GetService<ThumbnailBitmapCache>()?.GetOrCreate(
+                       thumb, UiMetrics.HomeFeaturedStripDecodeWidth)
+                   ?? new BitmapImage
+                   {
+                       DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth,
+                       UriSource = thumb,
+                   };
+        }
+
+        return new BitmapImage
+        {
+            DecodePixelWidth = UiMetrics.HomeFeaturedStripDecodeWidth,
+            UriSource = new Uri(card.FilePath),
+        };
+    }
+
+    private void OnStripCardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(CardBase.ThumbnailPath) || sender is not CardBase card || !card.HasThumbnail) return;
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(() => OnStripCardChanged(sender, e));
+            return;
+        }
+        for (var i = _stripWaiting.Count - 1; i >= 0; i--)
+        {
+            if (!ReferenceEquals(_stripWaiting[i].Card, card)) continue;
+            _stripWaiting[i].Image.Source = StripPicture(card);
+            _stripWaiting.RemoveAt(i);
+        }
+        card.PropertyChanged -= OnStripCardChanged;
+    }
+
+    private void OnStripUnloaded(object sender, RoutedEventArgs e) => UnwatchStrip();
+
+    private void UnwatchStrip()
+    {
+        foreach (var (card, _) in _stripWaiting) card.PropertyChanged -= OnStripCardChanged;
+        _stripWaiting.Clear();
+        Unloaded -= OnStripUnloaded;
     }
 
     /// <summary>Shows the featured card at <paramref name="index"/> (wrapping), and starts the interval again.</summary>
@@ -270,7 +356,7 @@ internal sealed class HomeFeatured : UserControl
             ? scene.Rating switch { SceneRating.R18G => RatingLabels.R18G, SceneRating.R18 => RatingLabels.R18, _ => RatingLabels.General }
             : "";
         _tags.Text = string.Join("  ·  ", info.Tags.Take(UiMetrics.HomeFeaturedTags));
-        _tags.Visibility = info.Tags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _tags.Visibility = !_compact && info.Tags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var source = new BitmapImage { DecodePixelWidth = UiMetrics.HomeFeaturedDecodeWidth, UriSource = new Uri(card.FilePath) };
         _picture.Source = source;
         _backdrop.Source = source;

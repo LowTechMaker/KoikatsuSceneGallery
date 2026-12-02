@@ -166,6 +166,8 @@ internal static class UiMetrics
 
     /// <summary>A gallery thumbnail's decode width (tiles, the duel's stand-in, the loupe's stand-in, live tiles).</summary>
     public const int ThumbnailDecodeWidth = 400;
+    /// <summary>A stacked group thumbnail's smaller decode width.</summary>
+    public const int StackThumbnailDecodeWidth = 96;
     /// <summary>An icon inside a button (the Tokens.xaml IconSize, for code).</summary>
     public const double IconSize = 14;
     /// <summary>A progress ring beside a line of text (the Tokens.xaml RingSize, for code).</summary>

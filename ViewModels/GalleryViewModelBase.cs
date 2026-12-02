@@ -15,7 +15,8 @@ public enum SortOption
     DateModified,
     DateAdded,
     FileSize,
-    Shuffle
+    Shuffle,
+    LastUsed
 }
 
 public static class ShuffleConstants
@@ -37,12 +38,34 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     protected CancellationTokenSource? _loadCts;
     protected readonly Dictionary<string, string> _thumbnailPathCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ThumbnailPriorityScheduler _thumbnailScheduler;
+    private readonly ThumbnailPriorityScheduler? _cacheProbeScheduler;
     private readonly Dictionary<string, ThumbnailRequest> _thumbnailRequests =
         new(StringComparer.OrdinalIgnoreCase);
+    // Cache-only probes look for an existing 300px JPG and never open the
+    // source card, so they may run while the user is still scrolling.
+    private readonly Dictionary<string, ThumbnailRequest> _thumbnailProbes =
+        new(StringComparer.OrdinalIgnoreCase);
+    // Cards whose probe found no cache file in this cache generation; they wait
+    // for the settled, path-ordered generation pass instead of probing again.
+    private readonly HashSet<string> _thumbnailProbeMisses = new(StringComparer.OrdinalIgnoreCase);
+    // Cache files reported broken from any thread, folded into one UI-thread pass.
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _brokenThumbnailFiles = new();
+    private int _brokenThumbnailFlushQueued;
+
+    /// <summary>
+    /// Cards lost thumbnail paths that no longer lead to a usable file (the cache was
+    /// cleared, trimmed or moved, or a file failed to decode). Raised on the UI thread;
+    /// a shown browser asks for its visible thumbnails again.
+    /// </summary>
+    public event Action? ThumbnailsInvalidated;
     private long _thumbnailSession;
+    private long _thumbnailCacheGeneration;
 
     protected readonly DispatcherQueue _dispatcherQueue;
     protected readonly IList _cardsSource;
+    private readonly NotificationBatcher _isEmptyNotifications;
+
+    internal Func<IDisposable>? DeferExternalNotifications { get; set; }
 
     public AdvancedCollectionView CardsView { get; }
 
@@ -99,14 +122,19 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     public virtual bool MatchesBrowseCard(CardBase card, IReadOnlyList<string> keywords)
         => GallerySearch.Matches(card.FilePath, (card as IAuthorOwner)?.Author?.Name, keywords);
 
-    protected GalleryViewModelBase(IList cardsSource, ThumbnailPriorityScheduler thumbnailScheduler)
+    protected GalleryViewModelBase(
+        IList cardsSource,
+        ThumbnailPriorityScheduler thumbnailScheduler,
+        ThumbnailPriorityScheduler? cacheProbeScheduler = null)
     {
         _cardsSource = cardsSource;
         _thumbnailScheduler = thumbnailScheduler;
+        _cacheProbeScheduler = cacheProbeScheduler;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        _isEmptyNotifications = new(() => OnPropertyChanged(nameof(IsEmpty)));
         CardsView = new AdvancedCollectionView(cardsSource, true);
         if (cardsSource is INotifyCollectionChanged observable)
-            observable.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+            observable.CollectionChanged += (_, _) => _isEmptyNotifications.Notify();
         ApplySort();
     }
 
@@ -237,37 +265,239 @@ public abstract partial class GalleryViewModelBase : ObservableObject
 
     /// <summary>
     /// Requests a thumbnail using the existing per-card request lifecycle. Call on the UI thread.
-    /// The generator receives the request-owned cancellation token. onGenerated runs only for
-    /// a non-null generated path before UI dispatch (never for cache hits); its exceptions use
-    /// the same logging and completion path as generation failures.
+    /// <paramref name="tryGetVerifiedPath"/> must perform a non-blocking in-memory lookup (no disk I/O
+    /// on the UI thread); unverified files are checked and encoded off the UI thread by
+    /// <paramref name="generateAsync"/>. The generator receives the request-owned cancellation token.
+    /// <paramref name="onGenerated"/> runs only for a non-null generated path before UI dispatch
+    /// (never for cache hits); its exceptions use the same logging and completion path as generation failures.
     /// </summary>
-    protected void RequestThumbnailCore<TCard>(
+    /// <summary>
+    /// Resolves a thumbnail from in-memory caches only without touching disk or
+    /// enqueueing background thumbnail generation. Call on the UI thread.
+    /// </summary>
+    protected bool TryResolveMemoryCachedThumbnailCore<TCard>(
         TCard card,
-        ThumbnailWorkPriority priority,
-        Func<TCard, string?> tryGetCachedPath,
-        Func<TCard, CancellationToken, Task<string?>> generateAsync,
-        IAppLogger logger,
-        string logPrefix,
-        Action<TCard, string>? onGenerated = null) where TCard : CardBase
+        Func<TCard, string?> tryGetVerifiedPath,
+        long cacheGeneration = 0) where TCard : CardBase
     {
-        if (card.HasThumbnail) return;
+        if (cacheGeneration != _thumbnailCacheGeneration)
+        {
+            _thumbnailPathCache.Clear();
+            _thumbnailProbeMisses.Clear();
+            _thumbnailCacheGeneration = cacheGeneration;
+        }
+
+        if (card.HasThumbnail) return true;
         if (_thumbnailPathCache.TryGetValue(card.FilePath, out var cached))
         {
             card.ThumbnailPath = cached;
-            return;
+            return true;
         }
 
-        var diskCached = tryGetCachedPath(card);
-        if (diskCached is not null)
+        var verifiedCached = tryGetVerifiedPath(card);
+        if (verifiedCached is not null)
         {
-            _thumbnailPathCache[card.FilePath] = diskCached;
-            card.ThumbnailPath = diskCached;
+            _thumbnailPathCache[card.FilePath] = verifiedCached;
+            card.ThumbnailPath = verifiedCached;
+            return true;
+        }
+
+        return false;
+    }
+
+    protected void RequestThumbnailCore<TCard>(
+        TCard card,
+        ThumbnailWorkPriority priority,
+        Func<TCard, string?> tryGetVerifiedPath,
+        Func<TCard, CancellationToken, Task<string?>> generateAsync,
+        IAppLogger logger,
+        string logPrefix,
+        Action<TCard, string>? onGenerated = null,
+        long cacheGeneration = 0,
+        Func<TCard, CancellationToken, Task<string?>>? probeCachedAsync = null) where TCard : CardBase
+    {
+        if (TryResolveMemoryCachedThumbnailCore(card, tryGetVerifiedPath, cacheGeneration))
+            return;
+
+        if (priority == ThumbnailWorkPriority.CachedOnly)
+        {
+            if (probeCachedAsync is not null)
+                RequestCachedThumbnailProbe(card, probeCachedAsync, logger, logPrefix);
             return;
         }
 
         if (!TryBeginThumbnailRequest(card.FilePath, priority, out var request)) return;
         _ = ScheduleThumbnailRequest(request, token => GenerateThumbnailAsync(
             card, request, token, generateAsync, logger, logPrefix, onGenerated));
+    }
+
+    /// <summary>
+    /// The whole thumbnail cache changed under the cards. Safe from any thread: every
+    /// card drops its path on the UI thread, so the next request makes it again
+    /// instead of the tile staying blank on a deleted file.
+    /// </summary>
+    protected void OnThumbnailCacheInvalidated() =>
+        _dispatcherQueue.TryEnqueue(() => ResetThumbnailPaths(null));
+
+    /// <summary>
+    /// One cache file is missing or failed to decode. Safe from any thread; bursts
+    /// (a cleared cache failing tile after tile) are folded into one pass.
+    /// </summary>
+    protected void OnThumbnailFileFailed(string cachePath)
+    {
+        _brokenThumbnailFiles.Enqueue(cachePath);
+        if (Interlocked.Exchange(ref _brokenThumbnailFlushQueued, 1) != 0)
+            return;
+        if (!_dispatcherQueue.TryEnqueue(FlushBrokenThumbnailFiles))
+            Volatile.Write(ref _brokenThumbnailFlushQueued, 0);
+    }
+
+    private void FlushBrokenThumbnailFiles()
+    {
+        Volatile.Write(ref _brokenThumbnailFlushQueued, 0);
+        HashSet<string>? broken = null;
+        while (_brokenThumbnailFiles.TryDequeue(out var path))
+            (broken ??= new(StringComparer.OrdinalIgnoreCase)).Add(path);
+        if (broken is not null)
+            ResetThumbnailPaths(broken);
+    }
+
+    /// <summary>
+    /// Drops thumbnail paths from the cards and the path cache: those in
+    /// <paramref name="cachePaths"/>, or all of them when it is null. Call on the UI thread.
+    /// </summary>
+    internal void ResetThumbnailPaths(IReadOnlySet<string>? cachePaths)
+    {
+        var reset = 0;
+        foreach (var item in _cardsSource)
+        {
+            if (item is not CardBase { ThumbnailPath: { } path } card) continue;
+            if (cachePaths is not null && !cachePaths.Contains(path)) continue;
+            card.ThumbnailPath = null;
+            reset++;
+        }
+
+        if (cachePaths is null)
+        {
+            _thumbnailPathCache.Clear();
+        }
+        else
+        {
+            List<string>? stale = null;
+            foreach (var (filePath, path) in _thumbnailPathCache)
+            {
+                if (cachePaths.Contains(path))
+                    (stale ??= []).Add(filePath);
+            }
+            if (stale is not null)
+            {
+                foreach (var filePath in stale)
+                    _thumbnailPathCache.Remove(filePath);
+            }
+        }
+
+        // A file that was "not cached" may be there now (a moved cache folder).
+        _thumbnailProbeMisses.Clear();
+        if (reset > 0 || cachePaths is null)
+            ThumbnailsInvalidated?.Invoke();
+    }
+
+    /// <summary>
+    /// Looks for an existing disk-cache JPG off the UI thread, bounded by the
+    /// cache-probe scheduler. Never opens the source card, so it is safe while the
+    /// viewport is still scrolling. A recycled container cancels it through
+    /// <see cref="ReleaseThumbnailRequest"/>.
+    /// </summary>
+    private void RequestCachedThumbnailProbe<TCard>(
+        TCard card,
+        Func<TCard, CancellationToken, Task<string?>> probeCachedAsync,
+        IAppLogger logger,
+        string logPrefix) where TCard : CardBase
+    {
+        if (_cacheProbeScheduler is not { } probeScheduler) return;
+        var filePath = card.FilePath;
+        if (_thumbnailProbeMisses.Contains(filePath)) return;
+        if (_thumbnailRequests.TryGetValue(filePath, out var generating)
+            && !generating.TokenSource.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var sessionToken = _thumbnailCts?.Token ?? CancellationToken.None;
+        if (sessionToken.IsCancellationRequested) return;
+        if (_thumbnailProbes.TryGetValue(filePath, out var current))
+        {
+            if (!current.TokenSource.IsCancellationRequested) return;
+            if (current.Handle is { } stale)
+                probeScheduler.Cancel(stale);
+            // Recycled and realized again before its completion arrived.
+            RemoveThumbnailProbe(current);
+        }
+
+        var request = new ThumbnailRequest(
+            filePath,
+            ThumbnailWorkPriority.CachedOnly,
+            _thumbnailSession,
+            CancellationTokenSource.CreateLinkedTokenSource(sessionToken));
+        _thumbnailProbes[filePath] = request;
+
+        var handle = probeScheduler.Enqueue(
+            ThumbnailWorkPriority.Visible,
+            async token =>
+            {
+                string? path = null;
+                try
+                {
+                    path = await probeCachedAsync(card, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+                catch (Exception ex) { logger.LogError($"{logPrefix}.ProbeThumbnail", ex, filePath); }
+
+                var canceled = token.IsCancellationRequested;
+                _dispatcherQueue.TryEnqueue(() => CompleteThumbnailProbe(request, card, path, canceled));
+            },
+            request.TokenSource.Token,
+            () => _dispatcherQueue.TryEnqueue(() => CompleteThumbnailProbe(request, card, null, canceled: true)));
+        if (handle is { } scheduled)
+        {
+            request.Handle = scheduled;
+            return;
+        }
+
+        RemoveThumbnailProbe(request);
+    }
+
+    private void CompleteThumbnailProbe(ThumbnailRequest request, CardBase card, string? path, bool canceled)
+    {
+        if (!RemoveThumbnailProbe(request)) return;
+        if (request.Session != _thumbnailSession) return;
+
+        if (path is not null)
+        {
+            _thumbnailProbeMisses.Remove(card.FilePath);
+            _thumbnailPathCache[card.FilePath] = path;
+            if (!card.HasThumbnail)
+                card.ThumbnailPath = path;
+        }
+        else if (!canceled)
+        {
+            _thumbnailProbeMisses.Add(card.FilePath);
+        }
+    }
+
+    // Owns disposal of the probe's token source: only the call that finds the
+    // request still tracked releases it, so a late completion is a no-op.
+    private bool RemoveThumbnailProbe(ThumbnailRequest request)
+    {
+        if (!_thumbnailProbes.TryGetValue(request.FilePath, out var current)
+            || !ReferenceEquals(current, request))
+        {
+            return false;
+        }
+
+        _thumbnailProbes.Remove(request.FilePath);
+        request.TokenSource.Dispose();
+        return true;
     }
 
     private async Task GenerateThumbnailAsync<TCard>(
@@ -290,6 +520,7 @@ public abstract partial class GalleryViewModelBase : ObservableObject
                 onGenerated?.Invoke(card, thumbnailPath);
                 _dispatcherQueue.TryEnqueue(() =>
                 {
+                    _thumbnailProbeMisses.Remove(card.FilePath);
                     _thumbnailPathCache[card.FilePath] = thumbnailPath;
                     card.ThumbnailPath = thumbnailPath;
                 });
@@ -310,6 +541,7 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     {
         StartThumbnailSession();
         _thumbnailPathCache.Clear();
+        _thumbnailProbeMisses.Clear();
         PendingThumbnailCount = 0;
     }
 
@@ -381,7 +613,8 @@ public abstract partial class GalleryViewModelBase : ObservableObject
             request.Priority,
             action,
             request.TokenSource.Token,
-            () => _dispatcherQueue.TryEnqueue(() => CompleteThumbnailRequest(request)));
+            () => _dispatcherQueue.TryEnqueue(() => CompleteThumbnailRequest(request)),
+            sortKey: request.FilePath);
         if (handle is { } scheduled)
         {
             request.Handle = scheduled;
@@ -400,11 +633,52 @@ public abstract partial class GalleryViewModelBase : ObservableObject
 
     protected void ReleaseThumbnailRequest(string filePath)
     {
+        if (_thumbnailProbes.TryGetValue(filePath, out var probe))
+        {
+            probe.TokenSource.Cancel();
+            if (probe.Handle is { } probeHandle)
+                _cacheProbeScheduler?.Cancel(probeHandle);
+        }
+
         if (!_thumbnailRequests.TryGetValue(filePath, out var request)) return;
         request.TokenSource.Cancel();
         if (request.Handle is { } handle)
             _thumbnailScheduler.Cancel(handle);
     }
+
+    /// <summary>
+    /// Cancels thumbnail requests still waiting in the scheduler queue before disk
+    /// decoding starts (e.g., on a large scrollbar jump), leaving active decodes to finish cleanly.
+    /// </summary>
+    public int CancelQueuedThumbnailRequests()
+    {
+        if (_thumbnailRequests.Count == 0) return 0;
+
+        List<ThumbnailRequest>? removed = null;
+        foreach (var request in _thumbnailRequests.Values)
+        {
+            if (request.Handle is not { } handle) continue;
+            if (!_thumbnailScheduler.Cancel(handle)) continue;
+
+            request.TokenSource.Cancel();
+            (removed ??= []).Add(request);
+        }
+
+        if (removed is null) return 0;
+
+        foreach (var request in removed)
+        {
+            if (_thumbnailRequests.TryGetValue(request.FilePath, out var current)
+                && ReferenceEquals(current, request))
+            {
+                _thumbnailRequests.Remove(request.FilePath);
+            }
+        }
+
+        return removed.Count;
+    }
+
+    public IDisposable PauseThumbnailPrefetch() => _thumbnailScheduler.PausePrefetch();
 
     protected void CompleteThumbnailRequest(ThumbnailRequest request)
     {
@@ -427,6 +701,17 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         return _loadCts.Token;
     }
 
+    private IBackgroundActivityCenter? _activityCenter;
+    private string? _activityScanId;
+    private Func<string>? _activityScanTitle;
+
+    internal void ConfigureScanActivity(IBackgroundActivityCenter center, string id, Func<string> title)
+    {
+        _activityCenter = center;
+        _activityScanId = id;
+        _activityScanTitle = title;
+    }
+
     protected async Task RunLoadAsync(Func<CancellationToken, Task> load,
         IAppLogger logger, string cancellationOperation, Action? cancelMetadata = null)
     {
@@ -439,7 +724,9 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         ResetThumbnailState();
 
         IsLoading = true;
-        var viewRefreshDeferral = DeferCardsViewRefresh();
+        using var activity = _activityCenter is not null && _activityScanId is not null && _activityScanTitle is not null
+            ? _activityCenter.Begin(_activityScanId, _activityScanTitle())
+            : null;
         try
         {
             await load(cancellationToken);
@@ -450,7 +737,6 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         }
         finally
         {
-            viewRefreshDeferral.Dispose();
             // Dispose can run while load is awaiting; reading a disposed CTS.Token throws.
             if (ReferenceEquals(_loadCts, loadSource))
                 IsLoading = false;
@@ -526,6 +812,45 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     /// </summary>
     protected IDisposable DeferCardsViewRefresh() => CardsView.DeferRefresh();
 
+    protected IDisposable BeginBulkCardMutation()
+        => new CompositeScope(_isEmptyNotifications.Defer(), DeferExternalNotifications?.Invoke());
+
+    protected Task YieldToUiAsync(CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationTokenRegistration registration = default;
+        if (cancellationToken.CanBeCanceled)
+            registration = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+
+        if (!_dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                registration.Dispose();
+                tcs.TrySetResult();
+            }))
+        {
+            registration.Dispose();
+            tcs.TrySetResult();
+        }
+
+        return tcs.Task;
+    }
+
+    private sealed class CompositeScope(IDisposable first, IDisposable? second) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+            second?.Dispose();
+            first.Dispose();
+        }
+    }
+
     // For galleries whose scan result needs only path de-duplication before adding.
     // The supplied index uses the caller's existing comparer and belongs to this source.
     protected void PublishScannedCards<TCard>(IEnumerable<TCard> batch,
@@ -546,7 +871,12 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     protected void PublishScannedBatch(Action applyBatch, CancellationToken token)
         => AwaitedUiPublication.InvokeBlocking(
             action => _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => action()),
-            () => { using (CardsView.DeferRefresh()) applyBatch(); },
+            () =>
+            {
+                using (BeginBulkCardMutation())
+                using (CardsView.DeferRefresh())
+                    applyBatch();
+            },
             // 30 s, not 10: at start the UI thread is busy putting the scene
             // cache on screen, and a character or outfit batch that gave up
             // abandoned that whole load (crash.log, AuthorSource.InitialLoad),
@@ -607,6 +937,18 @@ public abstract partial class GalleryViewModelBase : ObservableObject
                 _thumbnailScheduler.Cancel(handle);
         }
         _thumbnailRequests.Clear();
+
+        foreach (var probe in _thumbnailProbes.Values)
+        {
+            probe.TokenSource.Cancel();
+            if (probe.Handle is { } handle)
+                _cacheProbeScheduler?.Cancel(handle);
+        }
+        // Late completions find nothing tracked and do nothing, so the sources
+        // are released here.
+        foreach (var probe in _thumbnailProbes.Values)
+            probe.TokenSource.Dispose();
+        _thumbnailProbes.Clear();
     }
 
     protected sealed class ThumbnailRequest(

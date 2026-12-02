@@ -127,6 +127,6 @@ internal static class LocalSourceEditing
             CloseButtonText = UiText.Get("LocalSources_Edit_Close"),
         };
 
-        await dialog.ShowAsync();
+        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "LocalSource.FolderKept");
     }
 }

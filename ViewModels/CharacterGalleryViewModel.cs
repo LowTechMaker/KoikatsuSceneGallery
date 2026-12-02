@@ -23,8 +23,11 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
     private readonly SettingsService _settingsService;
     private readonly ThumbnailCacheService _thumbnailCacheService;
     private readonly CharacterMetadataService _metadataService;
+    private readonly CharacterCardCacheService _cardCacheService;
     private readonly SettingsViewModel _settingsViewModel;
     private readonly IAppLogger _logger;
+
+    private const string TimingLibrary = "characters";
 
     public ObservableCollection<CharacterCard> Cards { get; }
     public MetadataFilterState MetadataFilters { get; } = new();
@@ -51,14 +54,15 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
     public event Action<string>? VersionIndexChanged;
 
-    public CharacterGalleryViewModel(CharacterCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CharacterMetadataService metadataService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger)
-        : base(new ObservableCollection<CharacterCard>(), thumbnailScheduler)
+    public CharacterGalleryViewModel(CharacterCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CharacterMetadataService metadataService, CharacterCardCacheService cardCacheService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger, ThumbnailPriorityScheduler? cacheProbeScheduler = null)
+        : base(new ObservableCollection<CharacterCard>(), thumbnailScheduler, cacheProbeScheduler)
     {
         Cards = (ObservableCollection<CharacterCard>)_cardsSource;
         _cardService = cardService;
         _settingsService = settingsService;
         _thumbnailCacheService = thumbnailCacheService;
         _metadataService = metadataService;
+        _cardCacheService = cardCacheService;
         _settingsViewModel = settingsViewModel;
         _logger = logger;
         _metadata = new(
@@ -73,7 +77,9 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
                     error, card.FilePath)),
             new GalleryMetadataRefresh(_dispatcherQueue, RefreshMetadataFilter),
             _logger,
-            "CharacterGallery");
+            "CharacterGallery",
+            () => _metadataService.IsLoaded,
+            _metadataService.PreloadAsync);
         _metadata.PendingCountChanged += count => PendingMetadataCount = count;
         MetadataFilters.PropertyChanged += (_, _) =>
         {
@@ -81,6 +87,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
             ApplyFilter();
         };
 
+        _thumbnailCacheService.CacheInvalidated += OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed += OnThumbnailFileFailed;
         _cardService.CardAdded += OnCardAdded;
         _cardService.CardRemoved += OnCardRemoved;
 
@@ -104,37 +112,183 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
     protected override Task ReloadCardsAsync() => LoadCardsCommand.ExecuteAsync(null);
 
+    private CharacterCard FromCache(CachedCardEntry entry, HashSet<string> staleThumbnails)
+    {
+        var card = new CharacterCard
+        {
+            FilePath = entry.FilePath,
+            FileSize = entry.FileSize,
+            DateModified = new DateTime(entry.DateModifiedTicks),
+            DateCreated = new DateTime(entry.DateCreatedTicks),
+            Width = entry.Width,
+            Height = entry.Height,
+        };
+        if (entry.ThumbnailPath is not null && !staleThumbnails.Contains(entry.FilePath))
+            card.ThumbnailPath = entry.ThumbnailPath;
+        _cardService.ApplyAnnotations(card);
+        return card;
+    }
+
     [RelayCommand]
     private Task LoadCardsAsync()
         => RunLoadAsync(async cancellationToken =>
         {
+            var timing = StartupTimingRecorder.IsFirstLoad(TimingLibrary) ? new List<StartupPhase>() : null;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            long Lap()
+            {
+                var ms = clock.ElapsedMilliseconds;
+                clock.Restart();
+                return ms;
+            }
+
             var config = await _settingsService.LoadConfigAsync();
             cancellationToken.ThrowIfCancellationRequested();
             ShowFileNames = config.ShowFileNames;
             _resolutionFilterEnabled = config.CharacterResolutionFilterEnabled;
             _allowedResolutions = [.. config.CharacterAllowedResolutions];
+            _metadataService.PreloadAsync(cancellationToken).Observe(_logger, "CharacterGallery.PreloadMetadata");
 
             var paths = config.CharacterFolderPaths;
             // A reload is the moment an edit made outside the app should show up.
             App.Services.GetService<CharacterAnnotationStore>()?.ClearCache();
-            Cards.Clear();
-            _cardIndex.Clear();
-            _versionIndex.Clear();
-
-            // Timed on the run's first load only (startup_timing.log). This library
-            // has no card cache: every file is opened on every start.
-            var timed = StartupTimingRecorder.IsFirstLoad("characters");
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            await _cardService.ScanFoldersAsync(paths,
-                batch => PublishScannedCards(batch, _cardIndex, cancellationToken), cancellationToken);
-            if (timed)
+            using (BeginBulkCardMutation())
+            using (CardsView.DeferRefresh())
             {
-                var scan = _cardService.LastScanCounts;
-                StartupTimingRecorder.Write("characters", [
-                    new("characters", "scan", clock.ElapsedMilliseconds, [("listed", scan.Listed), ("opened", scan.Opened),
-                        ("unreadable", _cardService.LastScanUnreadableCount)]),
-                    new("characters", "load.finished", StartupTimingRecorder.SinceProcessStart, [("cards", Cards.Count)]),
-                ]);
+                Cards.Clear();
+                _cardIndex.Clear();
+                _versionIndex.Clear();
+            }
+
+            Lap();
+            var cached = await Task.Run(() => _cardCacheService.LoadAll(), cancellationToken);
+            var relevantCached = CardCacheSnapshot.FilterByRoots(cached, paths);
+            timing?.Add(new(TimingLibrary, "cache.read", Lap(), [("cached", cached.Count), ("relevant", relevantCached.Count)]));
+
+            var staleThumbnails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (relevantCached.Count > 0)
+            {
+                var presence = await Task.Run(() => ThumbnailPresence.Find(
+                    relevantCached.Select(kv => (kv.Key, kv.Value.ThumbnailPath))), cancellationToken);
+                staleThumbnails.UnionWith(presence.Missing);
+                timing?.Add(new(TimingLibrary, "thumbs.check", Lap(), [("folders", presence.FoldersListed), ("missing", presence.Missing.Count)]));
+
+                var made = await Task.Run(() => relevantCached
+                    .Select(kv => (kv.Key, Card: FromCache(kv.Value, staleThumbnails)))
+                    .ToArray(), cancellationToken);
+                const int FirstScreen = AppLimits.FirstScreenCards;
+                const int ChunkSize = AppLimits.BulkCardUiChunkSize;
+                void AddRange((string Key, CharacterCard Card)[] items, int start, int count)
+                {
+                    var end = start + count;
+                    for (var i = start; i < end; i++)
+                    {
+                        var (filePath, card) = items[i];
+                        if (card.ThumbnailPath is not null)
+                            _thumbnailPathCache[filePath] = card.ThumbnailPath;
+                        if (_cardIndex.TryAdd(card.FilePath, card))
+                            Cards.Add(card);
+                    }
+                }
+                var firstCount = Math.Min(FirstScreen, made.Length);
+                using (BeginBulkCardMutation())
+                using (CardsView.DeferRefresh())
+                    AddRange(made, 0, firstCount);
+                ApplyFilter();
+                await YieldToUiAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (made.Length > firstCount)
+                {
+                    using (BeginBulkCardMutation())
+                    using (CardsView.DeferRefresh())
+                    {
+                        for (var offset = firstCount; offset < made.Length; offset += ChunkSize)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var count = Math.Min(ChunkSize, made.Length - offset);
+                            AddRange(made, offset, count);
+                            if (offset + count < made.Length)
+                                await YieldToUiAsync(cancellationToken);
+                        }
+                    }
+                    ApplyFilter();
+                }
+                RaiseViewRefreshed();
+                timing?.Add(new(TimingLibrary, "cache.shown", Lap(), [("cards", Cards.Count)]));
+            }
+
+            var seen = new CardScanTracker(relevantCached);
+            var addedOrChanged = 0;
+            await _cardService.ScanFoldersAsync(paths, batch =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var card in batch)
+                    seen.MarkRead(card.FilePath, card.DateCreated);
+
+                PublishScannedBatch(() =>
+                {
+                    foreach (var fresh in batch)
+                    {
+                        if (_cardIndex.TryGetValue(fresh.FilePath, out var existing))
+                        {
+                            if (existing.DateModified.Ticks == fresh.DateModified.Ticks && existing.FileSize == fresh.FileSize)
+                                continue;
+
+                            _cardIndex.Remove(fresh.FilePath);
+                            RemoveFromVersionIndex(existing);
+                            Cards.Remove(existing);
+                        }
+
+                        if (_cardIndex.TryAdd(fresh.FilePath, fresh))
+                        {
+                            Cards.Add(fresh);
+                            addedOrChanged++;
+                        }
+                    }
+                }, cancellationToken);
+            }, cancellationToken, skip: file =>
+                seen.SkipUnchanged(file.FullName, file.Length, file.LastWriteTime, file.CreationTime));
+            var scan = _cardService.LastScanCounts;
+            timing?.Add(new(TimingLibrary, "scan", Lap(), [("listed", scan.Listed), ("opened", scan.Opened), ("reused", scan.Reused),
+                ("unreadable", _cardService.LastScanUnreadableCount), ("addedOrChanged", addedOrChanged)]));
+
+            var toRemove = seen.Missing(_cardIndex.Keys).ToList();
+            if (toRemove.Count > 0)
+            {
+                using (BeginBulkCardMutation())
+                using (CardsView.DeferRefresh())
+                {
+                    foreach (var path in toRemove)
+                    {
+                        if (_cardIndex.Remove(path, out var old))
+                        {
+                            RemoveFromVersionIndex(old);
+                            Cards.Remove(old);
+                        }
+                    }
+                }
+            }
+
+            var newCache = CardCacheSnapshot.BuildEntries(
+                _cardIndex.Values,
+                card => card.FilePath,
+                card => card.FileSize,
+                card => card.DateModified,
+                card => card.Width,
+                card => card.Height,
+                card => card.ThumbnailPath,
+                card => card.DateCreated,
+                seen,
+                cancellationToken);
+            var cacheChanged = !CardCacheReuse.SameEntries(cached, newCache);
+            if (cacheChanged)
+                await Task.Run(() => _cardCacheService.UpdateAll(newCache), cancellationToken);
+            timing?.Add(new(TimingLibrary, "cache.write", Lap(), [("written", cacheChanged ? 1 : 0), ("removed", toRemove.Count)]));
+
+            if (timing is not null)
+            {
+                timing.Add(new(TimingLibrary, "load.finished", StartupTimingRecorder.SinceProcessStart, [("cards", Cards.Count)]));
+                StartupTimingRecorder.Write(TimingLibrary, timing);
             }
 
             ApplyFilter();
@@ -306,14 +460,23 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
                             && pair.Value.Any(card => card.Author?.Key == author.Key)))
             .OrderBy(entry => entry.Key, StringComparer.CurrentCulture)];
 
+    public bool TryApplyCachedThumbnail(CharacterCard card)
+        => TryResolveMemoryCachedThumbnailCore(
+            card,
+            item => _thumbnailCacheService.TryGetVerifiedCachedPath(item.FilePath, item.DateModified),
+            _thumbnailCacheService.CacheGeneration);
+
     public void RequestThumbnail(
         CharacterCard card,
         ThumbnailWorkPriority priority = ThumbnailWorkPriority.Prefetch)
         => RequestThumbnailCore(
             card, priority,
-            item => _thumbnailCacheService.TryGetCachedPath(item.FilePath, item.DateModified),
+            item => _thumbnailCacheService.TryGetVerifiedCachedPath(item.FilePath, item.DateModified),
             (item, token) => _thumbnailCacheService.EnsureThumbnailAsync(item.FilePath, item.DateModified, token),
-            _logger, "CharacterGallery");
+            _logger, "CharacterGallery",
+            (item, path) => _cardCacheService.SetThumbnailPath(item.FilePath, path),
+            _thumbnailCacheService.CacheGeneration,
+            (item, token) => _thumbnailCacheService.ProbeCachedPathAsync(item.FilePath, item.DateModified, token));
 
     public void ReleaseThumbnail(CharacterCard card)
     {
@@ -396,6 +559,9 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
     private void OnCardAdded(CharacterCard card)
     {
+        _cardCacheService.Add(new CachedCardEntry(
+            card.FilePath, card.FileSize, card.DateModified.Ticks,
+            card.Width, card.Height, null, card.DateCreated.Ticks));
         _dispatcherQueue.TryEnqueue(() =>
         {
             if (!_cardIndex.TryAdd(card.FilePath, card)) return;
@@ -415,6 +581,7 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
     private void OnCardRemoved(string path)
     {
+        _cardCacheService.Remove(path);
         _dispatcherQueue.TryEnqueue(() =>
         {
             if (_cardIndex.Remove(path, out var existing))
@@ -429,6 +596,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
     {
         DisposeWorkCancellationSources();
         _metadata.Dispose();
+        _thumbnailCacheService.CacheInvalidated -= OnThumbnailCacheInvalidated;
+        _thumbnailCacheService.ThumbnailFileFailed -= OnThumbnailFileFailed;
         _cardService.CardAdded -= OnCardAdded;
         _cardService.CardRemoved -= OnCardRemoved;
         _settingsViewModel.ShowFileNamesChanged -= OnShowFileNamesSettingChanged;

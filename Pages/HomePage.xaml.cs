@@ -24,6 +24,7 @@ public sealed partial class HomePage : Page
 {
     private readonly HomeViewModel _viewModel = App.Services.GetRequiredService<HomeViewModel>();
     private readonly CardStateService _states = App.Services.GetRequiredService<CardStateService>();
+    private readonly UsageRecordService _usage = App.Services.GetRequiredService<UsageRecordService>();
     private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
     private readonly CardLoupe _loupe = new() { Margin = new Thickness(0, 0, 0, 16) };
@@ -220,6 +221,12 @@ public sealed partial class HomePage : Page
 
     private void SeeAll(HomeShelf shelf)
     {
+        if (shelf.Key == HomeViewModel.RecentKey
+            && !App.Services.GetRequiredService<SettingsViewModel>().SimpleModeEnabled)
+        {
+            Frame.Navigate(typeof(UsageHistoryPage));
+            return;
+        }
         // Today's author has a page of their own; any other shelf opens its list.
         if (shelf is { Theme: ThemeKind.Author, SubjectKey: { } key } && _viewModel.AuthorFor(key) is { } summary)
         {
@@ -292,6 +299,7 @@ public sealed partial class HomePage : Page
             // page is usable from then on, and corrects itself when the scan is done.
             _gallery.CachedCardsShown += QueueRefresh;
             _states.StateChanged += State_Changed;
+            _usage.Recorded += QueueRefresh;
             // The panels ask for thumbnails of cards the gallery may not have
             // shown, and leaving the gallery cancelled its thumbnail session.
             _gallery.ActivateThumbnailRequests();
@@ -317,6 +325,7 @@ public sealed partial class HomePage : Page
         _gallery.PropertyChanged -= Gallery_PropertyChanged;
         _gallery.CachedCardsShown -= QueueRefresh;
         _states.StateChanged -= State_Changed;
+        _usage.Recorded -= QueueRefresh;
         base.OnNavigatedFrom(e);
     }
 

@@ -4,10 +4,6 @@ using KoikatsuSceneGallery.Services;
 
 namespace KoikatsuSceneGallery.IntegrationTests;
 
-// Lives here rather than in KoikatsuSceneGallery.Tests because the service
-// depends on CardBase and IAppLogger, which belong to the WinUI app assembly;
-// only this project references it.
-
 public class UsageRecordServiceTests : IDisposable
 {
     private readonly string _directory =
@@ -33,27 +29,37 @@ public class UsageRecordServiceTests : IDisposable
     private const string RemotePath = @"C:\lib\pixiv\987654_p0.png";
     private const string LocalPath = @"C:\lib\Local\my private scene.png";
 
-    /// <summary>
-    /// Origin is read from the card's author, so the lookup has to carry cards,
-    /// not just paths. A path absent from it resolves to null, which counts as
-    /// not-local — the same rule <see cref="CardOriginQuery"/> uses.
-    /// </summary>
-    private static IReadOnlyDictionary<string, CardBase> NoCards() =>
-        new Dictionary<string, CardBase>(StringComparer.OrdinalIgnoreCase);
-
-    private UsageRecordService Create(SilentLogger logger, bool enabled = true) =>
-        new(() => enabled, NoCards, logger, LogPath);
+    private UsageRecordService Create(
+        SilentLogger logger,
+        DateTimeOffset? clearedAt = null,
+        Action<DateTimeOffset?>? onClearedAtChanged = null,
+        Func<DateTimeOffset>? now = null)
+    {
+        var currentClearedAt = clearedAt;
+        return new UsageRecordService(
+            logger,
+            LogPath,
+            () => currentClearedAt,
+            value =>
+            {
+                currentClearedAt = value;
+                onClearedAtChanged?.Invoke(value);
+            },
+            now);
+    }
 
     [Fact]
-    public async Task NothingIsWrittenWhileRecordModeIsOff()
+    public async Task AlwaysRecordsRemoteAndLocalCardsWithoutAToggle()
     {
-        var service = Create(new SilentLogger(), enabled: false);
+        var service = Create(new SilentLogger());
 
-        service.Record([RemotePath], "Browser.Drag");
+        service.Record([RemotePath, LocalPath], "Browser.Drag");
         await service.DrainAsync();
 
-        Assert.False(File.Exists(LogPath));
-        Assert.Empty(await service.ReadAsync());
+        var records = await service.ReadAsync();
+        Assert.Equal(2, records.Count);
+        Assert.Contains(records, r => r.FilePath == RemotePath && r.OriginUrl == "https://www.pixiv.net/artworks/987654");
+        Assert.Contains(records, r => r.FilePath == LocalPath && r.OriginUrl is null);
     }
 
     [Fact]
@@ -109,15 +115,22 @@ public class UsageRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ClearRemovesEverything()
+    public async Task ClearRemovesEverythingAndUpdatesClearedAt()
     {
-        var service = Create(new SilentLogger());
+        var stamp = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.FromHours(8));
+        DateTimeOffset? persistedClearedAt = null;
+        var service = Create(
+            new SilentLogger(),
+            onClearedAtChanged: v => persistedClearedAt = v,
+            now: () => stamp);
         service.Record([RemotePath], "Browser.Drag");
         await service.DrainAsync();
 
         await service.ClearAsync();
 
         Assert.Empty(await service.ReadAsync());
+        Assert.Equal(stamp, service.ClearedAt);
+        Assert.Equal(stamp, persistedClearedAt);
     }
 
     [Fact]
@@ -152,5 +165,42 @@ public class UsageRecordServiceTests : IDisposable
 
         Assert.Empty(await service.ReadAsync());
         Assert.Empty(logger.Errors);
+    }
+
+    [Fact]
+    public async Task StopAsyncDrainsPendingRecordsRejectsNewOnesAndAllowsSafeDispose()
+    {
+        var service = Create(new SilentLogger());
+        service.Record([RemotePath], "Browser.Drag");
+
+        var stopTask = service.StopAsync();
+        service.Record([LocalPath], "Browser.Drag");
+
+        await stopTask.WaitAsync(TimeSpan.FromSeconds(15));
+        service.Dispose();
+        service.Dispose();
+
+        var persisted = await Create(new SilentLogger()).ReadAsync();
+        var entry = Assert.Single(persisted);
+        Assert.Equal(RemotePath, entry.FilePath);
+        Assert.Empty(await service.ReadAsync());
+    }
+
+    [Fact]
+    public async Task TrimIfOversizedReplacesLogAtomicallyWithNoLeftoverTempFiles()
+    {
+        var stamp = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.FromHours(8));
+        var seedLines = Enumerable.Range(0, UsageLogFormat.MaxEntries + 5)
+            .Select(i => UsageLogFormat.Serialize(new UsageRecord(stamp.AddSeconds(i), "Seed", $@"C:\lib\seed_{i}.png", null)));
+        await File.WriteAllLinesAsync(LogPath, seedLines);
+
+        using var service = Create(new SilentLogger(), now: () => stamp.AddDays(1));
+        service.Record([RemotePath], "Browser.Drag");
+        await service.DrainAsync();
+
+        var records = await service.ReadAsync();
+        Assert.Equal(UsageLogFormat.MaxEntries, records.Count);
+        Assert.Equal(RemotePath, records[0].FilePath);
+        Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
     }
 }

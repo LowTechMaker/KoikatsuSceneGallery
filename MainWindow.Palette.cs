@@ -66,13 +66,14 @@ public sealed partial class MainWindow
 
         foreach (var (item, glyph, english) in new[]
         {
-            (HomeNavItem, Glyphs.Home, "home start shelves queue favourites"),
+            (HomeNavItem, Glyphs.Home, "home start launcher game play studio"),
+            (RecommendedNavItem, Glyphs.Home, "recommended shelves queue favourites featured"),
             (DiscoveryNavItem, Glyphs.Discovery, "random discovery shuffle explore"),
             (RatingNavItem, Glyphs.Rating, "rating rate explore"),
             (AuthorsNavItem, Glyphs.Authors, "authors artists creators"),
             (TagsNavItem, Glyphs.Tags, "tags cloud"),
             (ImportNavItem, Glyphs.Import, "import add files"),
-            (UsageNavItem, Glyphs.Usage, "usage history log record"),
+            (UsageNavItem, Glyphs.Usage, "usage history log recent played"),
         })
         {
             // Wave 16 took discovery, rating, tags and usage out of the pane;
@@ -81,9 +82,9 @@ public sealed partial class MainWindow
             var tag = item.Tag as string ?? "";
             if (_simpleMode && IsSimpleModeHiddenTag(tag)) continue;
             if (tag == "tags" && !TagsOffered) continue;
-            if (tag is "home" or "authors" or "import" && item.Visibility != Visibility.Visible) continue;
+            if (tag is "home" or "recommended" or "authors" or "import" && item.Visibility != Visibility.Visible) continue;
             var target = item;
-            var title = target == UsageNavItem ? UiText.Get("Nav_Usage_Label.Text") : item.Content as string ?? "";
+            var title = item.Content as string ?? "";
             list.Add(Candidate(PaletteCategory.Command, glyph, title, "", page, () => NavigateToSection(tag), english));
         }
 
@@ -110,16 +111,6 @@ public sealed partial class MainWindow
     {
         var command = UiText.Get("Palette_CategoryCommand");
         var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        var recording = settings.RecordModeEnabled;
-        list.Add(Candidate(PaletteCategory.Command, Glyphs.Record,
-            UiText.Get(recording ? "Palette_RecordOff" : "Palette_RecordOn"), "", command,
-            () =>
-            {
-                settings.RecordModeEnabled = !recording;
-                AppToast.Show(UiText.Get(recording ? "Record_NavToggleOff" : "Record_NavToggleOn"),
-                    InfoBarSeverity.Success, key: "record-mode");
-            },
-            "record mode usage"));
 
         if (OriginSelectorBar.Visibility != Visibility.Visible && OriginSelectorPicker.Visibility != Visibility.Visible)
             return;
@@ -203,6 +194,9 @@ public sealed partial class MainWindow
         if (ReferenceEquals(NavView.SelectedItem, item)) NavigateToNavItem(item);
         else NavView.SelectedItem = item;
     }
+
+    /// <summary>The settings' launcher category (the launcher page's "…" panel).</summary>
+    internal void OpenLauncherSettings() => OpenSettings(new SettingsTarget(SettingsSearchIndex.Launcher));
 
     private void OpenSettings(SettingsTarget target)
     {

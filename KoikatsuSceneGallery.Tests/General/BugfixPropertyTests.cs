@@ -240,7 +240,7 @@ public sealed partial class BugfixPropertyTests
             "bin", "obj", "artifacts", "eng", "templates",
             "PluginSdk", "PluginCore", "PluginCore.Tests",
             "KoikatsuSceneGallery.Core", "KoikatsuSceneGallery.Tests",
-            "KoikatsuSceneGallery.IntegrationTests", "KoikatsuSceneGallery.Avalonia",
+            "KoikatsuSceneGallery.IntegrationTests",
         ];
 
         return

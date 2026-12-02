@@ -48,6 +48,8 @@ public sealed class LocalImportViewModelTests
 
             AuthorInfo = new AuthorInfoService([provider], null!, Logger);
 
+            Activities = new BackgroundActivityCenter();
+
             ViewModel = new LocalImportViewModel(
                 importService,
                 Coordinator,
@@ -57,7 +59,8 @@ public sealed class LocalImportViewModelTests
                 Publish,
                 dispatcher: null,
                 getString: key => key,
-                Logger);
+                Logger,
+                Activities);
         }
 
         public string Root { get; }
@@ -67,6 +70,7 @@ public sealed class LocalImportViewModelTests
         public ImportExecutionCoordinator Coordinator { get; }
         public AuthorInfoService AuthorInfo { get; }
         public Logger Logger { get; } = new();
+        public BackgroundActivityCenter Activities { get; }
         public LocalImportViewModel ViewModel { get; }
 
         public static bool Publish(Action action)
@@ -486,5 +490,26 @@ public sealed class LocalImportViewModelTests
         Assert.Equal(2, f.ViewModel.Tiles.Count);
         Assert.IsType<LocalSourceTile>(f.ViewModel.Tiles[0]);
         Assert.Same(AddLocalSourceTile.Instance, f.ViewModel.Tiles[^1]);
+    }
+
+    [Fact]
+    public async Task StagingAndImportingReportAndClearBackgroundActivities()
+    {
+        using var f = new Fixture();
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        f.Activities.Changed += () =>
+        {
+            foreach (var item in f.Activities.Snapshot())
+                seenIds.Add(item.Id);
+        };
+
+        var source = f.ViewModel.CreatePendingSource("阿明");
+        await f.ViewModel.StageAsync([f.Card("a"), f.Card("b")]);
+        Assert.Contains("local-import-stage", seenIds);
+        Assert.Empty(f.Activities.Snapshot());
+
+        await f.ViewModel.ImportStagedToAsync(source);
+        Assert.Contains("local-import", seenIds);
+        Assert.Empty(f.Activities.Snapshot());
     }
 }

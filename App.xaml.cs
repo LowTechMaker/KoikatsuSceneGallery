@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Services;
+using KoikatsuSceneGallery.Services.Plugins;
 using KoikatsuSceneGallery.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -21,19 +22,35 @@ public partial class App : Application
     private readonly CharacterCardService _characterCardService;
     private readonly CoordinateCardService _coordinateCardService = new();
     private readonly SceneCardCacheService _sceneCardCacheService;
+    private readonly CharacterCardCacheService _characterCardCacheService;
+    private readonly CoordinateCardCacheService _coordinateCardCacheService;
     private readonly SceneMetadataService _sceneMetadataService;
     private readonly CharacterMetadataService _characterMetadataService;
     private readonly CoordinateMetadataService _coordinateMetadataService;
     private readonly ThumbnailPriorityScheduler _thumbnailScheduler = new();
+    // Cache-only thumbnail probes: small JPG reads that keep running while the
+    // user scrolls, separate from the source-PNG generation workers.
+    private readonly ThumbnailPriorityScheduler _thumbnailProbeScheduler = new(
+        capacity: AppLimits.ThumbnailCacheProbeQueue,
+        workerCount: AppLimits.ThumbnailCacheProbeWorkers);
     private readonly PluginService _pluginService;
     private readonly LocalSourceRegistry _localSourceRegistry;
+    private readonly DialogService _dialogService;
+    private readonly AppLifetime _appLifetime = new();
+    private readonly BackgroundActivityCenter _activityCenter = new();
+    /// <summary>Built and loading as soon as the config is read, before the plugins (see StartLauncher).</summary>
+    private LauncherService? _launcher;
     private ThumbnailCacheService _thumbnailCacheService = null!;
     private MainWindow? _mainWindow;
+
+    public CancellationToken AppShutdownToken => _appLifetime.ShutdownToken;
 
     public App()
     {
         _characterCardService = new CharacterCardService(_characterAnnotations);
         _sceneCardCacheService = new SceneCardCacheService(_logger);
+        _characterCardCacheService = new CharacterCardCacheService(_logger);
+        _coordinateCardCacheService = new CoordinateCardCacheService(_logger);
         _sceneMetadataService = new SceneMetadataService(_logger);
         _characterMetadataService = new CharacterMetadataService(_logger);
         _coordinateMetadataService = new CoordinateMetadataService(_logger);
@@ -41,7 +58,9 @@ public partial class App : Application
             _logger,
             Path.Combine(AppPaths.LocalFolder, AppFiles.PluginsFolder));
         _localSourceRegistry = new LocalSourceRegistry(_logger);
-        AppLanguage.ApplyStartup(_settingsService.LoadLanguageSync(), _logger);
+        _dialogService = new DialogService(_logger, () => _mainWindow?.Content?.XamlRoot);
+        // One read of the config for start-up: the language now, the rest in OnLaunchedAsync.
+        AppLanguage.ApplyStartup(SettingsService.LanguageOf(_settingsService.LoadStartupConfigSync()), _logger);
         InitializeComponent();
 
         // No debugger is attached in a packaged-zip test build, so route every
@@ -76,10 +95,22 @@ public partial class App : Application
 
     private async Task OnLaunchedAsync(LaunchActivatedEventArgs args)
     {
+        // A start from the taskbar's jump list: start the game and quit, no window.
+        if (await LauncherJumpList.TryQuickLaunchAsync(
+                LauncherJumpList.LaunchArguments(args.Arguments),
+                Path.Combine(AppPaths.LocalFolder, AppFiles.LauncherState),
+                _logger))
+        {
+            Exit();
+            return;
+        }
+
         SettingsService.ConfigData? config = null;
         try
         {
-            config = await _settingsService.LoadConfigAsync();
+            // Read once in the constructor (for the language); taken over here rather
+            // than read again (startup performance phase 2).
+            config = _settingsService.TakeStartupConfig() ?? await _settingsService.LoadConfigAsync();
 
             // The saved UI language override was already applied synchronously
             // in App() before InitializeComponent() loaded XAML/MRT resources.
@@ -94,70 +125,37 @@ public partial class App : Application
             _thumbnailCacheService ??= new ThumbnailCacheService(_logger, null);
         }
 
-        var thumbnailCacheService = _thumbnailCacheService;
-        Task.Run(() =>
-        {
-            var minAge = ThumbnailCacheService.DefaultOrphanTempMinAge;
-            ThumbnailCacheMaintenance.SweepOrphanTempFiles(
-                thumbnailCacheService.CacheFolder,
-                minAge,
-                (ex, file) => _logger.LogError("Startup.SweepCacheTemp", ex, file));
-            ThumbnailCacheMaintenance.SweepOrphanTempFiles(
-                AppPaths.LocalFolder,
-                minAge,
-                (ex, file) => _logger.LogError("Startup.SweepLocalTemp", ex, file));
-            ThumbnailCacheMaintenance.EnforceSizeLimit(
-                thumbnailCacheService.CacheFolder,
-                ThumbnailCacheService.DefaultMaxCacheBytes,
-                (ex, file) => _logger.LogError("Startup.EvictThumbnailCache", ex, file));
-        }).Observe(_logger, "Startup.CacheMaintenance");
+        var shutdownToken = AppShutdownToken;
 
-        try
-        {
-            // The UI language is handed over at load, so a plugin's first
-            // request is already in the language the user reads. Manifests are
-            // read without loading; a broken plugin is recorded as Failed and
-            // must never stop the window from opening.
-            await _pluginService.LoadAsync(UiText.Get("Meta_LanguageTag"));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Plugins", ex);
-        }
+        // The plugins load off the UI thread, a few at a time, beside everything below
+        // and the window (startup performance phase 2). The language is handed over at
+        // load, so a plugin's first request is already in the language the user reads.
+        // Manifests are read without loading; a broken plugin is recorded as Failed and
+        // never stops the window from opening.
+        var pluginLoad = _pluginService.LoadAsync(UiText.Get("Meta_LanguageTag"), shutdownToken);
 
-        // Before ImportService, which snapshots the capability lists. Built-ins
-        // sort after installed plugins regardless of when they register;
-        // AuthorInfoService also subscribes to runtime plugin changes.
+        // The launcher page is the first page: its installs load now, beside the
+        // plugins and the view models, so the first frame usually has them already.
+        StartLauncher(config);
+
+        // Built-ins sort after installed plugins whenever either registers.
         _pluginService.RegisterBuiltIn(LocalSourceProvider.OwnerId, new LocalSourceProvider(_localSourceRegistry));
         var capabilities = _pluginService.Capabilities;
-        var artworkSources = capabilities.All<IArtworkSource>();
-        var authorSources = capabilities.All<IAuthorSource>();
-
-        Task.Run(async () =>
-        {
-            try
-            {
-                var updates = await new PluginUpdateChecker(_logger)
-                    .CheckUpdatesAsync(
-                        _pluginService.Plugins,
-                        capabilities.All<IUpdateSource>(),
-                        CancellationToken.None);
-                if (updates.Count > 0)
-                    _pluginService.ApplyUpdateInfo(updates);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError("PluginUpdateCheck", ex);
-            }
-        }).Observe(_logger, "PluginUpdate.BackgroundCheck");
+        // Live views of the registry, not snapshots: the services keeping them are built
+        // before the plugins finish, and must see the plugins' sources once they do.
+        var artworkSources = new LiveCapabilityList<IArtworkSource>(capabilities);
+        var authorSources = new LiveCapabilityList<IAuthorSource>(capabilities);
 
         var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        var thumbnailBitmapCache = new ThumbnailBitmapCache(
+            _thumbnailCacheService, _logger, dispatcherQueue, shutdownToken: AppShutdownToken);
 
         var authorInfoService = new AuthorInfoService(
             _pluginService,
             dispatcherQueue,
             _logger);
 
+        var postSidecarCache = new PostSidecarCache();
         GalleryViewModel? galleryViewModel = null;
         var settingsViewModel = new SettingsViewModel(
             _settingsService,
@@ -175,64 +173,42 @@ public partial class App : Application
             settingsViewModel,
             _pluginService,
             _thumbnailScheduler,
-            new SceneRatingResolver(_pluginService.Capabilities, _userCardRatings, _logger),
-            _logger);
+            new SceneRatingResolver(
+                _pluginService.Capabilities, _userCardRatings, _logger, postSidecarCache, AppShutdownToken),
+            _logger,
+            _thumbnailProbeScheduler);
         var characterGalleryViewModel = new CharacterGalleryViewModel(
             _characterCardService,
             _settingsService,
             _thumbnailCacheService,
             _characterMetadataService,
+            _characterCardCacheService,
             settingsViewModel,
             _thumbnailScheduler,
-            _logger);
+            _logger,
+            _thumbnailProbeScheduler);
         var coordinateGalleryViewModel = new CoordinateGalleryViewModel(
             _coordinateCardService,
             _settingsService,
             _thumbnailCacheService,
             _coordinateMetadataService,
+            _coordinateCardCacheService,
             settingsViewModel,
             _thumbnailScheduler,
-            _logger);
+            _logger,
+            _thumbnailProbeScheduler);
         // Shared by the online import page and the local collection page: one
         // library scan between them, and one execution coordinator, which
         // serializes transactions so two of them never move files into the
         // same author folder at once.
         var postMetadataStore = new PostMetadataStore();
+        // An import (or an unbind) changed a sidecar: the parsed copies the rating
+        // resolver and the tag cloud share are out of date. Both live as long as the app.
+        postMetadataStore.SidecarsChanged += _ => postSidecarCache.Invalidate();
         var libraryFileCache = new LibraryFileCache();
         var executionCoordinator = new ImportExecutionCoordinator(
             new ImportTransactionExecutor(postMetadataStore).ExecuteTransactionAsync,
             action => dispatcherQueue.TryEnqueue(() => action()));
-
-        ImportService? importService = null;
-        ImportViewModel? importViewModel = null;
-        AuthorPostService? authorPostService = null;
-        if (artworkSources.Count > 0)
-        {
-            importService = new ImportService(
-                artworkSources,
-                authorSources,
-                capabilities.All<IReverseImageSearch>().FirstOrDefault(),
-                _settingsService.LoadConfigAsync,
-                _logger,
-                postMetadataStore,
-                libraryFileCache);
-            importViewModel = new ImportViewModel(
-                importService,
-                executionCoordinator,
-                _settingsService,
-                _pluginService.Capabilities,
-                dispatcherQueue,
-                _logger);
-
-            if (authorSources.Count > 0)
-            {
-                authorPostService = new AuthorPostService(
-                    artworkSources,
-                    authorSources,
-                    _settingsService,
-                    _logger);
-            }
-        }
 
         // Local import works with no online import plugin installed, so it is
         // built unconditionally, on its own ImportService instance. Sharing one
@@ -252,7 +228,8 @@ public partial class App : Application
             authorInfoService,
             _thumbnailCacheService,
             dispatcherQueue,
-            _logger);
+            _logger,
+            _activityCenter);
 
         var authorsViewModel = new AuthorsViewModel(
             authorInfoService,
@@ -262,7 +239,8 @@ public partial class App : Application
             galleryViewModel,
             characterGalleryViewModel,
             coordinateGalleryViewModel,
-            _localSourceRegistry);
+            _localSourceRegistry,
+            _activityCenter);
         var authorSourceCoordinator = new AuthorSourceCoordinator(
             _localSourceRegistry,
             authorInfoService,
@@ -281,13 +259,16 @@ public partial class App : Application
             authorsViewModel,
             localImportViewModel,
             authorSourceCoordinator,
-            importService,
-            importViewModel,
-            authorPostService);
+            postSidecarCache,
+            thumbnailBitmapCache);
 
         ApplyCornerStyle(settingsViewModel.SquareCorners);
         _mainWindow = new MainWindow();
-        var metadataShutdown = new ShutdownCoordinator(
+        var launcher = Services.GetRequiredService<LauncherService>();
+        var launcherViewModel = Services.GetRequiredService<LauncherViewModel>();
+        var usageRecordService = Services.GetRequiredService<UsageRecordService>();
+        var cardStates = Services.GetRequiredService<CardStateService>();
+        List<ShutdownParticipant> shutdownParticipants =
         [
             new(() => Task.WhenAll(characterGalleryViewModel.StopMetadataAsync(), _characterMetadataService.StopAsync()),
                 _characterMetadataService.DisposePersistence),
@@ -295,8 +276,20 @@ public partial class App : Application
                 _coordinateMetadataService.DisposePersistence),
             new(() => Task.WhenAll(galleryViewModel.StopMetadataAsync(), _sceneMetadataService.StopAsync()),
                 _sceneMetadataService.DisposePersistence),
-            new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose)
-        ], ex => _logger.LogError("App.MetadataShutdown", ex));
+            new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose),
+            new(_characterCardCacheService.StopAsync, _characterCardCacheService.Dispose),
+            new(_coordinateCardCacheService.StopAsync, _coordinateCardCacheService.Dispose),
+            new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); }),
+            new(usageRecordService.StopAsync, usageRecordService.Dispose),
+            new(settingsViewModel.FlushAsync, settingsViewModel.Dispose),
+            new(cardStates.StopAsync, cardStates.Dispose),
+            // Registered only once the plugins have loaded (AddPluginServices), maybe
+            // never: looked up when shutdown runs, not now.
+            new(() => Services.GetService<ArtworkRefetchService>()?.StopAsync() ?? Task.CompletedTask,
+                () => Services.GetService<ArtworkRefetchService>()?.Dispose()),
+        ];
+        var metadataShutdown = new ShutdownCoordinator(
+            shutdownParticipants, ex => _logger.LogError("App.MetadataShutdown", ex));
         var closing = false;
         var closeAllowed = false;
         _mainWindow.AppWindow.Closing += async (_, args) =>
@@ -305,6 +298,7 @@ public partial class App : Application
             args.Cancel = true;
             if (closing) return;
             closing = true;
+            _appLifetime.SignalShutdown();
             try
             {
                 if (!await metadataShutdown.WaitAsync(AppTiming.ShutdownWait))
@@ -313,8 +307,9 @@ public partial class App : Application
             catch (Exception ex) { _logger.LogError("App.MetadataShutdown", ex); }
             try
             {
-                // Bounded by its own shared deadline (PluginLifecycle.ShutdownTimeout);
-                // plugins that miss it are logged and left running, never awaited further.
+                // Stops a load still running, then disposes every plugin within its own
+                // shared deadline (PluginLifecycle); plugins that miss it are logged and
+                // left running, never awaited further.
                 await _pluginService.ShutdownAsync();
             }
             catch (Exception ex) { _logger.LogError("App.PluginShutdown", ex); }
@@ -326,10 +321,20 @@ public partial class App : Application
         };
         _mainWindow.Closed += (_, _) =>
         {
+            // Cancel AppShutdownToken without disposing AppLifetime's CTS so detached
+            // startup tasks checking or linking the token never observe ObjectDisposedException.
+            _appLifetime.SignalShutdown();
             // Programmatic destruction can bypass AppWindow.Closing. Start the same
             // cleanup without claiming that an exiting process will await it.
             metadataShutdown.Start().Observe(_logger, "App.MetadataShutdown");
+            _sceneCardService.Dispose();
+            _characterCardService.Dispose();
+            _coordinateCardService.Dispose();
+            authorInfoService.Dispose();
+            thumbnailBitmapCache.Dispose();
             _thumbnailScheduler.Dispose();
+            _thumbnailProbeScheduler.Dispose();
+            _dialogService.Dispose();
             // Normally already done in Closing; same task when it was.
             _pluginService.ShutdownAsync().Observe(_logger, "App.PluginShutdown");
         };
@@ -338,19 +343,214 @@ public partial class App : Application
         _pluginService.SetTextDialog((title, message, placeholder, ct) =>
             ShowInputDialogAsync(dispatcherQueue, title, message, placeholder, ct));
 
-        authorSourceCoordinator.EnsureLoadedAsync().Observe(_logger, "AuthorSource.InitialLoad");
-        WarmUpInstalledModsAsync().Observe(_logger, "Mods.WarmUp");
+        // Not needed for the first frame, so not all at second 0: the scenes first (the
+        // launcher's wall and the recommendations), then the libraries without a card
+        // cache and the upkeep, one after another (startup performance phase 2). A page
+        // the user opens sooner loads its own library at once, as before.
+        StaggeredWarmup.RunAsync(
+            [
+                new("scenes", TimeSpan.Zero, _ => authorSourceCoordinator.WarmUpScenesAsync()),
+                new("characters", WarmupGap, _ => authorSourceCoordinator.WarmUpCharactersAsync()),
+                new("coordinates", WarmupGap, _ => authorSourceCoordinator.WarmUpCoordinatesAsync()),
+                new("thumbnail-cache", WarmupGap, ct => MaintainThumbnailCacheAsync(_thumbnailCacheService, ct)),
+                new("installed-mods", WarmupGap, WarmUpInstalledModsAsync),
+            ],
+            (step, ex) => _logger.LogError($"Startup.Warmup.{step}", ex),
+            shutdownToken).Observe(_logger, "Startup.Warmup");
+
+        await CompletePluginStartupAsync(
+            pluginLoad,
+            settingsViewModel,
+            cardStates,
+            localImportViewModel,
+            executionCoordinator,
+            postMetadataStore,
+            libraryFileCache,
+            dispatcherQueue,
+            shutdownToken);
+    }
+
+    /// <summary>The pause between start-up steps that are not needed for the first frame.</summary>
+    private static readonly TimeSpan WarmupGap = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Sweeps orphaned temporary files and trims the thumbnail cache to its limit, off
+    /// the UI thread; a step of the staggered warm-up rather than a race with the
+    /// first scans.
+    /// </summary>
+    private Task MaintainThumbnailCacheAsync(ThumbnailCacheService thumbnailCacheService, CancellationToken ct)
+        => Task.Run(() =>
+        {
+            var minAge = ThumbnailCacheService.DefaultOrphanTempMinAge;
+            ThumbnailCacheMaintenance.SweepOrphanTempFiles(
+                thumbnailCacheService.CacheFolder,
+                minAge,
+                (ex, file) => _logger.LogError("Startup.SweepCacheTemp", ex, file),
+                ct);
+            ThumbnailCacheMaintenance.SweepOrphanTempFiles(
+                AppPaths.LocalFolder,
+                minAge,
+                (ex, file) => _logger.LogError("Startup.SweepLocalTemp", ex, file),
+                ct);
+            ThumbnailCacheMaintenance.EnforceSizeLimit(
+                thumbnailCacheService.CacheFolder,
+                ThumbnailCacheService.DefaultMaxCacheBytes,
+                (ex, file) => _logger.LogError("Startup.EvictThumbnailCache", ex, file),
+                ct);
+        }, ct);
+
+    /// <summary>
+    /// Once the plugins have loaded: the services built on them (online import, author
+    /// posts, re-fetching), registered now that the capability lists are complete, then
+    /// the readiness signal for the window and pages that looked for them earlier, then
+    /// the update check, which asks the loaded plugins. Nothing here when the app closed
+    /// in the meantime.
+    /// </summary>
+    private async Task CompletePluginStartupAsync(
+        Task pluginLoad,
+        SettingsViewModel settingsViewModel,
+        CardStateService cardStates,
+        LocalImportViewModel localImportViewModel,
+        ImportExecutionCoordinator executionCoordinator,
+        PostMetadataStore postMetadataStore,
+        LibraryFileCache libraryFileCache,
+        DispatcherQueue dispatcherQueue,
+        CancellationToken shutdownToken)
+    {
+        try
+        {
+            await pluginLoad;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Plugins", ex);
+        }
+        if (shutdownToken.IsCancellationRequested) return;
+
+        try
+        {
+            AddPluginServices(settingsViewModel, cardStates, localImportViewModel, executionCoordinator,
+                postMetadataStore, libraryFileCache, dispatcherQueue);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Plugins.Services", ex);
+        }
+        finally
+        {
+            // Whatever happened: what waits on it shows what there is, never waits on.
+            Services.GetRequiredService<PluginServicesReadiness>().MarkReady();
+        }
+
+        try
+        {
+            var updates = await Task.Run(() => new PluginUpdateChecker(_logger).CheckUpdatesAsync(
+                _pluginService.Plugins,
+                _pluginService.Capabilities.All<IUpdateSource>(),
+                shutdownToken), shutdownToken);
+            if (!shutdownToken.IsCancellationRequested && updates.Count > 0)
+                _pluginService.ApplyUpdateInfo(updates);
+        }
+        catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("PluginUpdateCheck", ex);
+        }
+    }
+
+    /// <summary>
+    /// The services that exist only with an online import plugin: as before, decided by
+    /// whether any plugin offers artwork, only now after the plugins have loaded.
+    /// </summary>
+    private void AddPluginServices(
+        SettingsViewModel settingsViewModel,
+        CardStateService cardStates,
+        LocalImportViewModel localImportViewModel,
+        ImportExecutionCoordinator executionCoordinator,
+        PostMetadataStore postMetadataStore,
+        LibraryFileCache libraryFileCache,
+        DispatcherQueue dispatcherQueue)
+    {
+        var capabilities = _pluginService.Capabilities;
+        var artworkSources = capabilities.All<IArtworkSource>();
+        if (artworkSources.Count == 0) return;
+        var authorSources = capabilities.All<IAuthorSource>();
+
+        var importService = new ImportService(
+            artworkSources,
+            authorSources,
+            capabilities.All<IReverseImageSearch>().FirstOrDefault(),
+            _settingsService.LoadConfigAsync,
+            _logger,
+            postMetadataStore,
+            libraryFileCache);
+        var importViewModel = new ImportViewModel(
+            importService,
+            executionCoordinator,
+            _settingsService,
+            capabilities,
+            dispatcherQueue,
+            _logger,
+            _activityCenter);
+        importViewModel.Execution.FileCommittedRatings = (paths, items) => FileCommittedRatingsAsync(cardStates, paths, items);
+
+        Services.Add(importService);
+        // Giving a library card its source later uses the import rules for
+        // where it goes, so it exists only when import does.
+        Services.Add(new LibraryCardReidentifier(
+            importService, settingsViewModel, _userCardRatings, cardStates, _logger));
+        // Moving the library to the three-level layout uses the import
+        // settings and plugins for its folder names, like the line above.
+        Services.Add(new LibraryLayoutMigrationService(
+            importService, cardStates, _userCardRatings, _characterAnnotations, _localSourceRegistry,
+            Services.GetRequiredService<LibraryRegistry>(),
+            _sceneCardService, _characterCardService, _coordinateCardService,
+            () => importViewModel is { IsImporting: true } or { Intake.IsAnalyzing: true } || localImportViewModel.IsImporting,
+            _logger,
+            _activityCenter));
+        Services.Add(importViewModel);
+
+        if (authorSources.Count == 0) return;
+        var authorPostService = new AuthorPostService(
+            artworkSources,
+            authorSources,
+            _settingsService,
+            _logger);
+        Services.Add(authorPostService);
+        Services.Add(new ArtworkRefetchService(
+            authorPostService,
+            dispatcherQueue,
+            _logger,
+            // The tag cloud is read from the sidecars this rewrites.
+            () => Services.GetRequiredService<TagCloudService>().BuildAsync(forceRefresh: true)
+                .Observe(_logger, "ArtworkRefetch.RebuildTagCloud"),
+            activities: _activityCenter));
+    }
+
+    /// <summary>
+    /// A rating that could not be recorded leaves an R-18 card reading as G, which
+    /// nothing on screen would otherwise show; the toast stays until dismissed.
+    /// </summary>
+    private static async Task FileCommittedRatingsAsync(
+        CardStateService cardStates, IReadOnlyList<string> paths, IEnumerable<Models.ImportItem> items)
+    {
+        var failed = await cardStates.FileImportedRatingsAsync(paths, items);
+        if (failed > 0)
+            AppToast.Show(string.Format(UiText.Get("Import_RatingsNotSaved"), failed),
+                InfoBarSeverity.Warning, key: "import-ratings", sticky: true);
     }
 
     /// <summary>
     /// Reads the mods folders once the start-up work has had its turn, so the first card shown
     /// already has an answer instead of "checking". Does nothing with the check turned off.
+    /// The last step of the staggered warm-up, which also does the waiting.
     /// </summary>
-    private async Task WarmUpInstalledModsAsync()
+    private static async Task WarmUpInstalledModsAsync(CancellationToken ct)
     {
-        await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         if (Services.GetService<InstalledModService>() is { IsEnabled: true } installed)
-            await installed.EnsureScannedAsync().ConfigureAwait(false);
+            await installed.EnsureScannedAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -374,6 +574,28 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Builds the launcher and starts reading its installs at once, off the UI thread,
+    /// with the game folders straight from the config, before the settings view model
+    /// that used to supply them is built. The launcher
+    /// keeps its installs in its own file; the first run seeds them from the mod
+    /// settings' game folders, which it only reads.
+    /// </summary>
+    private void StartLauncher(SettingsService.ConfigData? config)
+    {
+        _launcher = new LauncherService(
+            new LauncherStateStore(Path.Combine(AppPaths.LocalFolder, AppFiles.LauncherState)),
+            _logger,
+            LauncherPlatform.CurrentUserRegistry,
+            LauncherPlatform.DisplaySize,
+            LauncherService.IsAnyGameRunning,
+            () => LauncherPlatform.RunsAtLowIntegrity,
+            activities: _activityCenter,
+            gameRunningTitle: () => UiText.Get("Activity_LauncherRunning"));
+        _launcher.LoadAsync(config?.KoikatsuGameFolder, config?.KoikatsuSunshineGameFolder, AppShutdownToken)
+            .Observe(_logger, "Launcher.Load");
+    }
+
     private void RegisterServices(
         AuthorInfoService authorInfoService,
         SettingsViewModel settingsViewModel,
@@ -383,18 +605,25 @@ public partial class App : Application
         AuthorsViewModel authorsViewModel,
         LocalImportViewModel localImportViewModel,
         AuthorSourceCoordinator authorSourceCoordinator,
-        ImportService? importService,
-        ImportViewModel? importViewModel,
-        AuthorPostService? authorPostService)
+        PostSidecarCache postSidecarCache,
+        ThumbnailBitmapCache thumbnailBitmapCache)
     {
         Services.Add(_logger);
+        // The services built on plugins are added later (AddPluginServices); this says when.
+        Services.Add(new PluginServicesReadiness());
+        Services.Add(_appLifetime);
+        Services.Add<IBackgroundActivityCenter>(_activityCenter);
+        Services.Add<IDialogService>(_dialogService);
         Services.Add(_settingsService);
         Services.Add(_sceneCardService);
         Services.Add(_characterCardService);
         Services.Add(_coordinateCardService);
         Services.Add(_thumbnailCacheService);
+        Services.Add(thumbnailBitmapCache);
         Services.Add(_thumbnailScheduler);
         Services.Add(_sceneCardCacheService);
+        Services.Add(_characterCardCacheService);
+        Services.Add(_coordinateCardCacheService);
         Services.Add(_sceneMetadataService);
         Services.Add(_characterMetadataService);
         Services.Add(_characterAnnotations);
@@ -406,16 +635,35 @@ public partial class App : Application
         Services.Add(galleryViewModel);
         Services.Add(characterGalleryViewModel);
         Services.Add(coordinateGalleryViewModel);
-        Services.Add(LibraryRegistry.Create(settingsViewModel, galleryViewModel,
-            characterGalleryViewModel, coordinateGalleryViewModel));
+        var libraryRegistry = LibraryRegistry.Create(settingsViewModel, galleryViewModel,
+            characterGalleryViewModel, coordinateGalleryViewModel);
+        foreach (var library in libraryRegistry.All)
+        {
+            var target = library;
+            target.ViewModel.ConfigureScanActivity(
+                _activityCenter,
+                $"scan:{target.Kind}",
+                () => UiText.Format("Activity_LibraryScan", target.Title));
+        }
+        Services.Add(libraryRegistry);
         // Resolved lazily through the registry rather than captured here: the
         // card collections are rebuilt by every scan, so the lookup has to be
         // taken fresh at the moment a card is dragged out.
+        Services.Add(postSidecarCache);
         Services.Add(new TagCloudService(
-            Services.GetRequiredService<LibraryRegistry>(), _pluginService.Capabilities, _logger));
+            Services.GetRequiredService<LibraryRegistry>(), _pluginService.Capabilities, _logger, postSidecarCache));
         Services.Add(new TagDictionaryService(_pluginService.Capabilities, _logger));
         Services.Add(_userCardRatings);
         Services.Add(new InstalledModService(_settingsService.LoadConfigAsync, _logger, () => settingsViewModel.ModAnalysisEnabled));
+        // Built and already loading since the config was read (StartLauncher).
+        var launcher = _launcher ?? throw new InvalidOperationException("The launcher starts before the services are registered.");
+        Services.Add(launcher);
+        Services.Add(new LauncherViewModel(
+            launcher,
+            _logger,
+            activities: _activityCenter,
+            healthCheckTitle: () => UiText.Get("Activity_LauncherHealthCheck")));
+        LauncherJumpList.Attach(launcher, _logger);
         var cardStates = new CardStateService(new CardStateStore(), settingsViewModel, _logger);
         Services.Add(cardStates);
         // The galleries hide "not for me" cards themselves; they only need to
@@ -431,67 +679,33 @@ public partial class App : Application
         // files can load after the cards, and a filed rating can be written
         // while the gallery is open, so both refresh it.
         galleryViewModel.FiledRatingOf = cardStates.FiledRatingOf;
-        // A rating that could not be recorded leaves an R-18 card reading as G,
-        // which nothing on screen would otherwise show; the toast stays until dismissed.
-        async Task FileCommittedRatings(IReadOnlyList<string> paths, IEnumerable<Models.ImportItem> items)
-        {
-            var failed = await cardStates.FileImportedRatingsAsync(paths, items);
-            if (failed > 0)
-                AppToast.Show(string.Format(UiText.Get("Import_RatingsNotSaved"), failed),
-                    InfoBarSeverity.Warning, key: "import-ratings", sticky: true);
-        }
-        localImportViewModel.FileCommittedRatings = FileCommittedRatings;
-        if (importViewModel is not null) importViewModel.Execution.FileCommittedRatings = FileCommittedRatings;
+        localImportViewModel.FileCommittedRatings = (paths, items) => FileCommittedRatingsAsync(cardStates, paths, items);
         cardStates.StateChanged += galleryViewModel.RefreshFiledRatings;
-        _ = cardStates.EnsureLoadedAsync().ContinueWith(_ =>
-        {
-            foreach (var library in Services.GetRequiredService<LibraryRegistry>().All)
-                library.ViewModel.RefreshHiddenCards();
-            galleryViewModel.RefreshFiledRatings();
-        }, TaskScheduler.Default);
+        LoadInitialCardStatesAsync(cardStates, galleryViewModel, AppShutdownToken)
+            .Observe(_logger, "CardState.InitialLoad");
+        var usageRecordService = new UsageRecordService(settingsViewModel, _logger);
+        Services.Add(usageRecordService);
         // Titles and tags come from the sidecars the scene ratings already read;
         // author counts from the author index. Neither reads a file per tile.
         // The gallery also brings the app-wide rating filter and the rule it applies.
         Services.Add(new HomeViewModel(Services.GetRequiredService<LibraryRegistry>(), cardStates,
-            galleryViewModel.RatingResolver, authorInfoService, galleryViewModel));
-        Services.Add(new UsageRecordService(
-            settingsViewModel,
-            () => Services.GetRequiredService<LibraryRegistry>().All
-                .SelectMany(library => library.Cards)
-                .DistinctBy(card => card.FilePath, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(card => card.FilePath, StringComparer.OrdinalIgnoreCase),
-            _logger));
+            galleryViewModel.RatingResolver, authorInfoService, galleryViewModel, usageRecordService));
         Services.Add(authorsViewModel);
         Services.Add(localImportViewModel);
         Services.Add(authorSourceCoordinator);
-        if (importService is not null)
-        {
-            Services.Add(importService);
-            // Giving a library card its source later uses the import rules for
-            // where it goes, so it exists only when import does.
-            Services.Add(new LibraryCardReidentifier(
-                importService, settingsViewModel, _userCardRatings, cardStates, _logger));
-            // Moving the library to the three-level layout uses the import
-            // settings and plugins for its folder names, like the line above.
-            Services.Add(new LibraryLayoutMigrationService(
-                importService, cardStates, _userCardRatings, _characterAnnotations, _localSourceRegistry,
-                Services.GetRequiredService<LibraryRegistry>(),
-                _sceneCardService, _characterCardService, _coordinateCardService,
-                () => importViewModel is { IsImporting: true } or { Intake.IsAnalyzing: true } || localImportViewModel.IsImporting,
-                _logger));
-        }
-        if (importViewModel is not null) Services.Add(importViewModel);
-        if (authorPostService is not null)
-        {
-            Services.Add(authorPostService);
-            Services.Add(new ArtworkRefetchService(
-                authorPostService,
-                DispatcherQueue.GetForCurrentThread(),
-                _logger,
-                // The tag cloud is read from the sidecars this rewrites.
-                () => Services.GetRequiredService<TagCloudService>().BuildAsync()
-                    .Observe(_logger, "ArtworkRefetch.RebuildTagCloud")));
-        }
+    }
+
+    private async Task LoadInitialCardStatesAsync(
+        CardStateService cardStates,
+        GalleryViewModel galleryViewModel,
+        CancellationToken ct)
+    {
+        await cardStates.EnsureLoadedAsync();
+        if (ct.IsCancellationRequested) return;
+
+        foreach (var library in Services.GetRequiredService<LibraryRegistry>().All)
+            library.ViewModel.RefreshHiddenCards();
+        galleryViewModel.RefreshFiledRatings();
     }
 
     private Task<string?> ShowInputDialogAsync(
@@ -543,7 +757,7 @@ public partial class App : Application
                     DefaultButton = ContentDialogButton.Primary,
                 };
 
-                var result = await dialog.ShowAsync();
+                var result = await _dialogService.ShowAsync(dialog, "Plugin.TextInput", ct);
                 var value = result == ContentDialogResult.Primary
                     ? textBox.Text?.Trim()
                     : null;
@@ -551,7 +765,7 @@ public partial class App : Application
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"ShowInputDialogAsync failed: {ex.Message}");
+                _logger.LogError("Plugin.TextInput", ex);
                 tcs.TrySetResult(null);
             }
             finally

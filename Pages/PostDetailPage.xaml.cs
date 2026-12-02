@@ -43,8 +43,12 @@ public sealed partial class PostDetailPage : Page
         };
         if (post is not null)
         {
-            if (ViewModel.Post != post) ViewModel.Load(post);
+            var isNewPost = ViewModel.Post != post;
+            if (isNewPost) ViewModel.Load(post);
             RenderDescription();
+            if (isNewPost)
+                VisualTreeSearch.FindDescendant<ScrollViewer>(LocalImagesGrid)?.ChangeView(null, 0, null, true);
+            UpdateLayoutForWidth();
             if (!post.IsDetailLoaded && App.Services.GetService<AuthorPostService>() is { } postService)
             {
                 _cts = new CancellationTokenSource();
@@ -88,6 +92,8 @@ public sealed partial class PostDetailPage : Page
 
     private void UpdateLayoutForWidth()
     {
+        if (ContentGrid.ActualWidth <= 0 || ActualHeight <= 0)
+            return;
         MainImageFrame.MaxHeight = Math.Clamp(ActualHeight - 270, 200, 640);
         bool wide = ContentGrid.ActualWidth >= UiMetrics.WideLayoutWidth && ViewModel.HasLocalImages;
         ContentGrid.ColumnDefinitions[1].Width = wide ? new GridLength(340) : new GridLength(0);
@@ -99,6 +105,11 @@ public sealed partial class PostDetailPage : Page
     public static BitmapImage? CreateMainImage(LocalImagePreview? preview) => preview is null
         ? null
         : new BitmapImage { DecodePixelWidth = 1200, UriSource = preview.ImageUri };
+
+    public static BitmapImage? CreatePreviewThumbnail(Uri? uri) => uri is null
+        ? null
+        : App.Services.GetService<ThumbnailBitmapCache>()?.GetOrCreate(uri, 240)
+          ?? new BitmapImage { DecodePixelWidth = 240, UriSource = uri };
 
     private AuthorPost SetPostScope(AuthorPostNavigationParameter scoped)
     {

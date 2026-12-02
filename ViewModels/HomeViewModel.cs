@@ -68,6 +68,7 @@ internal sealed class HomeViewModel
     private readonly CardStateService _states;
     private readonly SceneRatingResolver? _posts;
     private readonly AuthorInfoService? _authors;
+    private readonly UsageRecordService? _usage;
     private readonly HomeDeal _dealer = new(Random.Shared);
     private string[] _dealt = [];
 
@@ -81,13 +82,15 @@ internal sealed class HomeViewModel
     private HomeCardCounts _counts = HomeCardCounts.Empty;
 
     public HomeViewModel(LibraryRegistry libraries, CardStateService states,
-        SceneRatingResolver? posts = null, AuthorInfoService? authors = null, GalleryViewModel? gallery = null)
+        SceneRatingResolver? posts = null, AuthorInfoService? authors = null, GalleryViewModel? gallery = null,
+        UsageRecordService? usage = null)
     {
         _scenes = libraries.Get(LibraryKind.Scenes);
         _states = states;
         _posts = posts;
         _authors = authors;
         _gallery = gallery;
+        _usage = usage;
         // Themes are chosen again when the library or the sidecars change, never
         // on a state change: flagging a card must not reshuffle the page.
         _scenes.CardsChanged += (_, _) =>
@@ -307,8 +310,10 @@ internal sealed class HomeViewModel
             .Where(entry => entry.State.Queued)
             .OrderByDescending(entry => entry.State.UpdatedAt)
             .Select(entry => live[entry.FullPath]));
+        var clearedAt = _usage?.ClearedAt;
         Replace(Recent, states
-            .Where(entry => entry.State is { LastUsedAt: not null, Hidden: false })
+            .Where(entry => entry.State is { LastUsedAt: { } usedAt, Hidden: false }
+                && (clearedAt is null || usedAt > clearedAt.Value))
             .OrderByDescending(entry => entry.State.LastUsedAt)
             .Select(entry => live[entry.FullPath]));
         Replace(Liked, states

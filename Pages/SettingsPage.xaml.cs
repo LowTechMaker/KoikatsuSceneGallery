@@ -50,6 +50,8 @@ public sealed partial class SettingsPage : Page
 {
     public SettingsViewModel ViewModel { get; }
 
+    public SettingsTabLoadState TabLoad { get; } = new();
+
     public GalleryViewModel GalleryViewModel => App.Services.GetRequiredService<GalleryViewModel>();
 
     public ObservableCollection<PluginListItem> PluginItems { get; } = [];
@@ -86,6 +88,11 @@ public sealed partial class SettingsPage : Page
             App.Services.GetRequiredService<PluginService>().PluginsChanged -= OnPluginsChanged;
             App.Services.GetRequiredService<PluginService>().PluginsChanged += OnPluginsChanged;
             RefreshPluginItems();
+            if (_pendingTarget is { } pending)
+            {
+                _pendingTarget = null;
+                ShowTarget(pending);
+            }
         };
         Unloaded += (_, _) => App.Services.GetRequiredService<PluginService>().PluginsChanged -= OnPluginsChanged;
     }
@@ -305,7 +312,7 @@ public sealed partial class SettingsPage : Page
 
         try
         {
-            await dialog.ShowAsync();
+            await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Settings.PluginSettings");
         }
         finally
         {
@@ -618,14 +625,18 @@ public sealed partial class SettingsPage : Page
     }
 
     private bool _isLoaded;
+    private SettingsTarget? _pendingTarget;
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         EnsureCategories();
-        if (e.Parameter is "filters") SelectTab(2);
-        else if (e.Parameter is "plugins") SelectTab(4);
+        AttachLauncherSettings();
+        if (e.Parameter is "filters") SelectTab(SettingsSearchIndex.Filters);
+        else if (e.Parameter is "plugins") SelectTab(SettingsSearchIndex.Plugins);
+        else if (e.Parameter is "launcher") SelectTab(SettingsSearchIndex.Launcher);
         else if (e.Parameter is SettingsTarget target) ShowTarget(target);
+        else if (_shownTab < 0) SelectTab(SettingsSearchIndex.General);
 
         if (!_isLoaded)
         {
@@ -669,7 +680,6 @@ public sealed partial class SettingsPage : Page
             });
             SettingsCategoryPicker.Items.Add(tab.Header);
         }
-        SelectTab(0);
     }
 
     private int _shownTab = -1;
@@ -678,6 +688,7 @@ public sealed partial class SettingsPage : Page
     {
         var tabs = Tabs;
         if (index < 0 || index >= tabs.Count) return;
+        TabLoad.MarkLoaded(index);
         _syncingCategory = true;
         SettingsCategories.SelectedIndex = index;
         SettingsCategoryPicker.SelectedIndex = index;
@@ -690,6 +701,8 @@ public sealed partial class SettingsPage : Page
         for (var i = 0; i < tabs.Count; i++)
             tabs[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
         KoikatsuSceneGallery.Controls.CardMotion.SwitchTab(tabs[index], step, vertical: true);
+        if (index == SettingsSearchIndex.Launcher)
+            FillLauncherSettings();
     }
 
     private void SettingsCategories_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -784,6 +797,10 @@ public sealed partial class SettingsPage : Page
             }
 
             content.Loaded += OnLoaded;
+        }
+        else
+        {
+            _pendingTarget = target;
         }
     }
 

@@ -44,6 +44,7 @@
      </StackPanel>
      <DropDownButton.Flyout>
       <MenuFlyout Placement="BottomEdgeAlignedRight">
+       <RadioMenuFlyoutItem x:Name="SortByLastUsed" x:Uid="Gallery_SortLastUsed" Tag="LastUsed" GroupName="sort" Click="SortField_Click" Visibility="Collapsed"/>
        <RadioMenuFlyoutItem x:Name="SortByName" x:Uid="Gallery_SortName" Tag="Name" GroupName="sort" Click="SortField_Click"/>
        <RadioMenuFlyoutItem x:Name="SortByDateModified" x:Uid="Gallery_SortDateModified" Tag="DateModified" GroupName="sort" Click="SortField_Click"/>
        <RadioMenuFlyoutItem x:Name="SortByDateAdded" x:Uid="Gallery_SortDateAdded" Tag="DateAdded" GroupName="sort" Click="SortField_Click"/>
@@ -113,7 +114,7 @@
    <!-- A size from the start (GalleryLayoutEngine fits it to the width at once): without one,
         a tab opened for the first time laid out its ~1,800 cards at the size of their loading
         placeholders, a field of tiny icons for seconds (user report, four times). -->
-   <GridView.ItemsPanel><ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" CacheLength="4" ItemWidth="248" ItemHeight="248"/></ItemsPanelTemplate></GridView.ItemsPanel>
+   <GridView.ItemsPanel><ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" CacheLength="1.5" ItemWidth="248" ItemHeight="248"/></ItemsPanelTemplate></GridView.ItemsPanel>
    <GridView.ItemContainerStyle><Style TargetType="GridViewItem">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Stretch"/>
     <Setter Property="Margin" Value="0"/><Setter Property="Padding" Value="0"/><Setter Property="MinWidth" Value="0"/><Setter Property="MinHeight" Value="0"/>
@@ -141,17 +142,17 @@
       <Border Margin="{x:Bind FaceMargin}" Visibility="{x:Bind HasThirdLayer}" RenderTransformOrigin="0.5,0.5" Opacity="{x:Bind local:UiMetrics.StackFarOpacity}"
               CornerRadius="{x:Bind PictureCorners}" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
        <Border.RenderTransform><CompositeTransform Rotation="{x:Bind local:UiMetrics.StackFarTurn}" TranslateX="{x:Bind local:UiMetrics.StackFarShiftX}" TranslateY="{x:Bind local:UiMetrics.StackFarShiftY}"/></Border.RenderTransform>
-       <Image Stretch="UniformToFill" Source="{x:Bind local:LibraryBrowser.StackThumbnail(ThirdCard.ThumbnailUri), Mode=OneWay}"/>
+       <Image x:Phase="2" Stretch="UniformToFill" Source="{x:Bind local:LibraryBrowser.StackThumbnail(ThirdCard.ThumbnailUri), Mode=OneWay}"/>
       </Border>
       <Border Margin="{x:Bind FaceMargin}" Visibility="{x:Bind IsGroup}" RenderTransformOrigin="0.5,0.5" Opacity="{x:Bind local:UiMetrics.StackNearOpacity}"
               CornerRadius="{x:Bind PictureCorners}" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}">
        <Border.RenderTransform><CompositeTransform Rotation="{x:Bind local:UiMetrics.StackNearTurn}" TranslateX="{x:Bind local:UiMetrics.StackNearShiftX}" TranslateY="{x:Bind local:UiMetrics.StackNearShiftY}"/></Border.RenderTransform>
-       <Image Stretch="UniformToFill" Source="{x:Bind local:LibraryBrowser.StackThumbnail(SecondCard.ThumbnailUri), Mode=OneWay}"/>
+       <Image x:Phase="2" Stretch="UniformToFill" Source="{x:Bind local:LibraryBrowser.StackThumbnail(SecondCard.ThumbnailUri), Mode=OneWay}"/>
       </Border>
       <!-- The cover. Its picture is a brush so its corners follow PictureCorners. -->
       <Grid Margin="{x:Bind FaceMargin}">
        <Border CornerRadius="{x:Bind PictureCorners}" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-       <Border CornerRadius="{x:Bind PictureCorners}">
+       <Border x:Phase="1" CornerRadius="{x:Bind PictureCorners}">
         <Border.Background><ImageBrush Stretch="UniformToFill" ImageSource="{x:Bind local:LibraryBrowser.Thumbnail(Card.ThumbnailUri), Mode=OneWay}"/></Border.Background>
        </Border>
        <!-- Until the thumbnail exists: a pulse that says "loading" rather than a flat
@@ -160,14 +161,14 @@
         <FontIcon Glyph="{StaticResource GlyphThumbnail}" FontSize="20" Foreground="{ThemeResource TextFillColorDisabledBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <!-- Photo mode: the badges on the picture. -->
-       <local:RatingBadge HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Text="{x:Bind RatingText, Mode=OneWay}" Visibility="{x:Bind BadgesOnPicture}" />
-       <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource MediaOverlayBadgeStyle}" Visibility="{x:Bind VersionBadgeOnPicture, Mode=OneWay}">
+       <local:RatingBadge x:Phase="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Text="{x:Bind RatingText, Mode=OneWay}" Visibility="{x:Bind local:LibraryBrowser.PictureBadgeVisibility(BadgesOnPicture, Card.ThumbnailUri), Mode=OneWay}" />
+       <Border x:Phase="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource MediaOverlayBadgeStyle}" Visibility="{x:Bind VersionBadgeOnPicture, Mode=OneWay}">
         <StackPanel Orientation="Horizontal" Spacing="5">
          <TextBlock Text="{x:Bind AlternateText, Mode=OneWay}" Foreground="{ThemeResource AccentTextFillColorTertiaryBrush}" FontSize="11" FontWeight="SemiBold" Visibility="{x:Bind HasAlternateVersions, Mode=OneWay}"/>
          <TextBlock Text="{x:Bind VersionText, Mode=OneWay}" Foreground="{ThemeResource MediaOverlayForegroundBrush}" FontSize="11" Visibility="{x:Bind HasVersions, Mode=OneWay}"/>
         </StackPanel>
        </Border>
-       <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" MinWidth="26" Height="26" Padding="8,0" CornerRadius="13"
+       <Border x:Phase="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" MinWidth="26" Height="26" Padding="8,0" CornerRadius="13"
                Background="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind IsGroup}"
                AutomationProperties.Name="{x:Bind CountText}">
         <TextBlock Text="{x:Bind MemberCountText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -175,7 +176,7 @@
        </Border>
        <!-- The selection mark (GalleryEntry.IsSelected): an accent frame inside the picture,
             a light accent wash and a check in the corner. -->
-       <Grid IsHitTestVisible="False" Visibility="{x:Bind IsSelected, Mode=OneWay}">
+       <Grid x:Phase="1" IsHitTestVisible="False" Visibility="{x:Bind IsSelected, Mode=OneWay}">
         <Border CornerRadius="{x:Bind PictureCorners}" Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.2"/>
         <Border CornerRadius="{x:Bind PictureCorners}" BorderThickness="3" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"/>
         <Border Width="24" Height="24" Margin="8" CornerRadius="12" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="{ThemeResource AccentFillColorDefaultBrush}">
@@ -187,7 +188,7 @@
 
      <!-- Card mode: the caption. Title on the first line; the author (or a quiet "no author")
           on the second, with the version, the group's count and the rating as chips beside it. -->
-     <Grid Grid.Row="1" Height="{x:Bind MetadataHeight}" Margin="{x:Bind CardFrameMargin}" Padding="10,8,10,8" RowSpacing="{StaticResource Space4}" Visibility="{x:Bind ShowTitle}">
+     <Grid x:Phase="2" Grid.Row="1" Height="{x:Bind MetadataHeight}" Margin="{x:Bind CardFrameMargin}" Padding="10,8,10,8" RowSpacing="{StaticResource Space4}" Visibility="{x:Bind ShowTitle}">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" MaxLines="1" FontWeight="SemiBold"/>
       <Grid Grid.Row="1" ColumnSpacing="6">

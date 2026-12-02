@@ -43,6 +43,11 @@ public sealed class XamlCollectionHostTests
             Assert.Contains("PASS: gallery load failure cleanup and retry", output);
             Assert.Contains("PASS: gallery scanned cards preserve order duplicates and cancellation", output);
             Assert.Contains("PASS: gallery disposal cancels sources and permits load cleanup", output);
+            Assert.Contains("PASS: cache-only probe applies an existing cache file", output);
+            Assert.Contains("PASS: cache-only miss waits for the settled generation pass", output);
+            Assert.Contains("PASS: recycled container cancels its cache-only probe", output);
+            Assert.Contains("PASS: failed thumbnail file self-heals its cards", output);
+            Assert.Contains("PASS: cleared thumbnail cache self-heals its cards", output);
             Assert.Contains("PASS: detail view navigation follows visible order", output);
             Assert.Contains("PASS: detail view random and removal candidates", output);
             Assert.Contains("PASS: detail view empty single and mismatched type", output);

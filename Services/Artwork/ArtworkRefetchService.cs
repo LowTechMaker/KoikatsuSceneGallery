@@ -46,17 +46,21 @@ public sealed record ArtworkRestoreReport(DateTimeOffset BackupCreatedAt, int Re
 /// the author pages, so the run touches exactly the artworks those pages show
 /// and names the same files in each sidecar.
 /// </remarks>
-public sealed partial class ArtworkRefetchService : ObservableObject
+public sealed partial class ArtworkRefetchService : ObservableObject, IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly TimeSpan DefaultSaveDebounce = TimeSpan.FromMilliseconds(250);
 
     private readonly AuthorPostService _posts;
     private readonly SidecarBackupStore _backups;
     private readonly DispatcherQueue _dispatcher;
     private readonly IAppLogger _logger;
     private readonly Action _onCompleted;
+    private readonly IBackgroundActivityCenter _activities;
     private readonly string _statePath;
     private readonly string _gonePath;
+    private readonly AsyncDebouncedSaver _runsSaver;
+    private readonly AsyncDebouncedSaver _goneSaver;
     private readonly object _gate = new();
     private Dictionary<string, RunRecord> _runs;
     // Artworks the platform has said are not there, per platform. Kept across
@@ -65,6 +69,10 @@ public sealed partial class ArtworkRefetchService : ObservableObject
     // and the first real run stopped itself on a streak of them.
     private Dictionary<string, HashSet<string>> _gone;
     private CancellationTokenSource? _cts;
+    private TaskCompletionSource? _activeDone;
+    private Task? _stopTask;
+    private IBackgroundActivityScope? _activity;
+    private bool _stopping;
     private AuthorPostScanResult? _scan;
     // Which kind of run the scan was counted for. Kept here, not in the
     // dialog: a scan made in one opening of it is started from the next,
@@ -77,15 +85,25 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         IAppLogger logger,
         Action onCompleted,
         string? statePath = null,
-        string? backupRoot = null)
+        string? backupRoot = null,
+        IBackgroundActivityCenter? activities = null)
     {
         _posts = posts;
         _backups = new SidecarBackupStore(backupRoot ?? Path.Combine(AppPaths.LocalFolder, AppFiles.RefetchBackupsFolder));
         _dispatcher = dispatcher;
         _logger = logger;
         _onCompleted = onCompleted;
+        _activities = activities ?? NullBackgroundActivityCenter.Instance;
         _statePath = statePath ?? Path.Combine(AppPaths.LocalFolder, AppFiles.ArtworkRefetchState);
         _gonePath = Path.Combine(Path.GetDirectoryName(_statePath)!, AppFiles.ArtworkRefetchGone);
+        _runsSaver = new AsyncDebouncedSaver(
+            SaveRunsAsync,
+            DefaultSaveDebounce,
+            ex => _logger.LogError("ArtworkRefetch.SaveState", ex, _statePath));
+        _goneSaver = new AsyncDebouncedSaver(
+            SaveGoneAsync,
+            DefaultSaveDebounce,
+            ex => _logger.LogError("ArtworkRefetch.SaveGone", ex, _gonePath));
         _runs = LoadRuns();
         _gone = LoadGone();
     }
@@ -235,6 +253,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         {
             _logger.LogError("ArtworkRefetch.Scan", ex, providerId);
             Publish(() => { StopReason = ArtworkRefetchStopReason.Error; Phase = ArtworkRefetchPhase.Stopped; });
+            ShowEndingToast(providerId, ArtworkRefetchPhase.Stopped, ArtworkRefetchStopReason.Error, 0, 0, 0);
         }
         finally
         {
@@ -258,41 +277,49 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         if (scan is null || !string.Equals(ProviderId, providerId, StringComparison.OrdinalIgnoreCase)) return;
         if (!TryBegin(providerId, ArtworkRefetchPhase.BackingUp, out var cts)) return;
 
-        DateTimeOffset? resumeFrom;
-        lock (_gate)
+        try
         {
-            if (resume && _runs.TryGetValue(providerId, out var run) && run.CompletedAt is null)
+            DateTimeOffset? resumeFrom;
+            lock (_gate)
             {
-                resumeFrom = run.StartedAt;
-                scope = run.Scope;
+                if (resume && _runs.TryGetValue(providerId, out var run) && run.CompletedAt is null)
+                {
+                    resumeFrom = run.StartedAt;
+                    scope = run.Scope;
+                }
+                else
+                {
+                    resumeFrom = null;
+                    // Recorded before the first request, so a run cut off by closing
+                    // the app can still be resumed from the next launch.
+                    _runs[providerId] = new RunRecord(DateTimeOffset.UtcNow, null, BackupId: null, scope);
+                }
             }
-            else
+            _runsSaver.Schedule();
+
+            var gone = GoneSnapshot(providerId);
+            var pending = scan.Posts
+                .Where(post => !gone.Contains(post.ArtworkId.Id)
+                    && ArtworkRefetchPolicy.NeedsFetch(post.MetadataFetchedAt, resumeFrom, scope))
+                .ToList();
+            var skipped = scan.Posts.Count - pending.Count;
+            Publish(() =>
             {
-                resumeFrom = null;
-                // Recorded before the first request, so a run cut off by closing
-                // the app can still be resumed from the next launch.
-                _runs[providerId] = new RunRecord(DateTimeOffset.UtcNow, null, BackupId: null, scope);
-            }
+                Total = scan.Posts.Count;
+                Skipped = skipped;
+                Processed = skipped;
+                Updated = 0;
+                Gone = 0;
+                Failed = 0;
+            });
+
+            Task.Run(() => RunAsync(providerId, pending, cts)).Observe(_logger, "ArtworkRefetch.Run");
         }
-        SaveRuns();
-
-        var gone = GoneSnapshot(providerId);
-        var pending = scan.Posts
-            .Where(post => !gone.Contains(post.ArtworkId.Id)
-                && ArtworkRefetchPolicy.NeedsFetch(post.MetadataFetchedAt, resumeFrom, scope))
-            .ToList();
-        var skipped = scan.Posts.Count - pending.Count;
-        Publish(() =>
+        catch
         {
-            Total = scan.Posts.Count;
-            Skipped = skipped;
-            Processed = skipped;
-            Updated = 0;
-            Gone = 0;
-            Failed = 0;
-        });
-
-        _ = Task.Run(() => RunAsync(providerId, pending, cts));
+            End(cts);
+            throw;
+        }
     }
 
     /// <summary>The platform's backups taken before earlier runs, newest first.</summary>
@@ -326,19 +353,21 @@ public sealed partial class ArtworkRefetchService : ObservableObject
             var result = await Task.Run(() => _backups.RestoreAsync(backup, CancellationToken.None)).ConfigureAwait(false);
             lock (_gate)
                 _runs.Remove(backup.ProviderId);
-            SaveRuns();
+            _runsSaver.Schedule();
+            await _runsSaver.FlushAsync().ConfigureAwait(false);
             _scan = null;
             Publish(() =>
             {
                 LastRestore = new ArtworkRestoreReport(backup.CreatedAt, result.Restored, result.Removed, result.Failed);
                 Phase = ArtworkRefetchPhase.Idle;
             });
-            Publish(_onCompleted);
+            if (!IsStopping()) Publish(_onCompleted);
         }
         catch (Exception ex)
         {
             _logger.LogError("ArtworkRefetch.Restore", ex, backup.Id);
             Publish(() => { StopReason = ArtworkRefetchStopReason.Error; Phase = ArtworkRefetchPhase.Stopped; });
+            ShowEndingToast(backup.ProviderId, ArtworkRefetchPhase.Stopped, ArtworkRefetchStopReason.Error, 0, 0, 0);
         }
         finally
         {
@@ -349,21 +378,82 @@ public sealed partial class ArtworkRefetchService : ObservableObject
     /// <summary>Stops the scan or run in progress; a stopped run can be resumed.</summary>
     public void Stop()
     {
+        CancellationTokenSource? cts;
         lock (_gate)
-            _cts?.Cancel();
+            cts = _cts;
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
+    }
+
+    public Task StopAsync()
+    {
+        CancellationTokenSource? cts;
+        Task stopTask;
+        lock (_gate)
+        {
+            if (_stopTask is not null) return _stopTask;
+            _stopping = true;
+            cts = _cts;
+            var active = _activeDone?.Task;
+            _stopTask = StopCoreAsync(active);
+            stopTask = _stopTask;
+        }
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
+        return stopTask;
+    }
+
+    private async Task StopCoreAsync(Task? active)
+    {
+        if (active is not null)
+            await active.ConfigureAwait(false);
+        await FlushPersistenceAsync().ConfigureAwait(false);
+    }
+
+    public void Dispose()
+    {
+        CancellationTokenSource? cts;
+        lock (_gate)
+        {
+            _stopping = true;
+            cts = _cts;
+        }
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
+        Interlocked.Exchange(ref _activity, null)?.Dispose();
+        _runsSaver.Dispose();
+        _goneSaver.Dispose();
     }
 
     private async Task RunAsync(string providerId, IReadOnlyList<AuthorPost> pending, CancellationTokenSource cts)
     {
         var consecutiveFailures = 0;
+        var done = 0;
         var updated = 0;
         var gone = 0;
         var failed = 0;
+        var finalPhase = ArtworkRefetchPhase.Stopped;
+        var finalReason = ArtworkRefetchStopReason.None;
+        var publishFinal = false;
         try
         {
             if (!await BackUpAsync(providerId, pending, cts.Token).ConfigureAwait(false))
+            {
+                finalPhase = ArtworkRefetchPhase.Stopped;
+                finalReason = ArtworkRefetchStopReason.BackupFailed;
+                publishFinal = true;
                 return;
+            }
             Publish(() => Phase = ArtworkRefetchPhase.Running);
+            _activity?.Report(
+                UiText.Format("Refetch_Progress", 0, pending.Count, 0, 0, 0),
+                pending.Count > 0 ? 0.0 : null);
 
             foreach (var post in pending)
             {
@@ -393,13 +483,13 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                         consecutiveFailures = 0;
                         // A run lasts hours; what it has written so far should
                         // not wait for the end to reach the tag cloud.
-                        if (updated % ArtworkRefetchPolicy.TagCloudRefreshEvery == 0)
+                        if (updated % ArtworkRefetchPolicy.TagCloudRefreshEvery == 0 && !IsStopping())
                             Publish(_onCompleted);
                         break;
                     case ArtworkFetchStatus.Gone:
                         gone++;
                         consecutiveFailures = 0;
-                        MarkGone(providerId, post.ArtworkId.Id, save: gone % 25 == 0);
+                        MarkGone(providerId, post.ArtworkId.Id);
                         break;
                     default:
                         failed++;
@@ -407,12 +497,18 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                         break;
                 }
 
+                done++;
                 var (u, g, f) = (updated, gone, failed);
                 Publish(() => { Processed++; Updated = u; Gone = g; Failed = f; });
+                _activity?.Report(
+                    UiText.Format("Refetch_Progress", done, pending.Count, u, g, f),
+                    pending.Count > 0 ? (double)done / pending.Count : null);
 
                 if (consecutiveFailures >= ArtworkRefetchPolicy.MaxConsecutiveFailures)
                 {
-                    Publish(() => { StopReason = ArtworkRefetchStopReason.TooManyFailures; Phase = ArtworkRefetchPhase.Stopped; });
+                    finalPhase = ArtworkRefetchPhase.Stopped;
+                    finalReason = ArtworkRefetchStopReason.TooManyFailures;
+                    publishFinal = true;
                     return;
                 }
             }
@@ -422,26 +518,44 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                 if (_runs.TryGetValue(providerId, out var run))
                     _runs[providerId] = run with { CompletedAt = DateTimeOffset.UtcNow };
             }
-            SaveRuns();
+            _runsSaver.Schedule();
+            await FlushPersistenceAsync().ConfigureAwait(false);
             _scan = null;
-            Publish(() => Phase = ArtworkRefetchPhase.Completed);
+            finalPhase = ArtworkRefetchPhase.Completed;
+            finalReason = ArtworkRefetchStopReason.None;
+            publishFinal = true;
         }
         catch (OperationCanceledException)
         {
-            Publish(() => { StopReason = ArtworkRefetchStopReason.UserStopped; Phase = ArtworkRefetchPhase.Stopped; });
+            finalPhase = ArtworkRefetchPhase.Stopped;
+            finalReason = ArtworkRefetchStopReason.UserStopped;
+            publishFinal = true;
         }
         catch (Exception ex)
         {
             _logger.LogError("ArtworkRefetch.Run", ex, providerId);
-            Publish(() => { StopReason = ArtworkRefetchStopReason.Error; Phase = ArtworkRefetchPhase.Stopped; });
+            finalPhase = ArtworkRefetchPhase.Stopped;
+            finalReason = ArtworkRefetchStopReason.Error;
+            publishFinal = true;
         }
         finally
         {
-            if (gone > 0) SaveGone();
+            await FlushPersistenceAsync().ConfigureAwait(false);
             End(cts);
+            if (publishFinal)
+            {
+                var phase = finalPhase;
+                var reason = finalReason;
+                Publish(() =>
+                {
+                    if (phase == ArtworkRefetchPhase.Stopped) StopReason = reason;
+                    Phase = phase;
+                });
+                ShowEndingToast(providerId, phase, reason, updated, gone, failed);
+            }
             // Whatever was written is on disk now, finished or not; the pages
-            // that read sidecars are told either way.
-            if (updated > 0)
+            // that read sidecars are told either way, unless the app is closing.
+            if (updated > 0 && !IsStopping())
                 Publish(_onCompleted);
         }
     }
@@ -476,7 +590,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                 if (_runs.TryGetValue(providerId, out var run))
                     _runs[providerId] = run with { BackupId = backup.Id };
             }
-            SaveRuns();
+            _runsSaver.Schedule();
             return true;
         }
         catch (OperationCanceledException)
@@ -486,22 +600,34 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError("ArtworkRefetch.Backup", ex, providerId);
-            Publish(() => { StopReason = ArtworkRefetchStopReason.BackupFailed; Phase = ArtworkRefetchPhase.Stopped; });
             return false;
         }
+    }
+
+    private bool IsStopping()
+    {
+        lock (_gate) return _stopping;
     }
 
     private bool TryBegin(string providerId, ArtworkRefetchPhase phase, out CancellationTokenSource cts)
     {
         lock (_gate)
         {
-            if (_cts is not null)
+            if (_stopping || _cts is not null)
             {
                 cts = null!;
                 return false;
             }
             cts = _cts = new CancellationTokenSource();
+            _activeDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
+        var scope = _activities.Begin(
+            "refetch",
+            RefetchTitle(providerId),
+            // Restoring puts files back; stopping halfway would leave a mix.
+            cancel: phase == ArtworkRefetchPhase.Restoring ? null : Stop,
+            detail: RefetchPhaseDetail(phase));
+        Interlocked.Exchange(ref _activity, scope)?.Dispose();
         Publish(() =>
         {
             ProviderId = providerId;
@@ -514,11 +640,60 @@ public sealed partial class ArtworkRefetchService : ObservableObject
 
     private void End(CancellationTokenSource cts)
     {
+        TaskCompletionSource? done = null;
+        var cleared = false;
         lock (_gate)
         {
-            if (ReferenceEquals(_cts, cts)) _cts = null;
+            if (ReferenceEquals(_cts, cts))
+            {
+                _cts = null;
+                done = _activeDone;
+                _activeDone = null;
+                cleared = true;
+            }
         }
+        if (cleared)
+            Interlocked.Exchange(ref _activity, null)?.Dispose();
         cts.Dispose();
+        done?.TrySetResult();
+    }
+
+    private static string RefetchTitle(string providerId)
+        => UiText.Format("Refetch_BannerTitle", PlatformDisplayName.For(providerId));
+
+    private static string RefetchPhaseDetail(ArtworkRefetchPhase phase) => phase switch
+    {
+        ArtworkRefetchPhase.Scanning => UiText.Get("Refetch_Scanning"),
+        ArtworkRefetchPhase.BackingUp => UiText.Get("Refetch_BackingUp"),
+        ArtworkRefetchPhase.Restoring => UiText.Get("Refetch_Restoring"),
+        _ => string.Empty,
+    };
+
+    private void ShowEndingToast(
+        string providerId,
+        ArtworkRefetchPhase phase,
+        ArtworkRefetchStopReason reason,
+        int updated,
+        int gone,
+        int failed)
+    {
+        if (IsStopping()) return;
+
+        (Microsoft.UI.Xaml.Controls.InfoBarSeverity Severity, string Message)? ending = phase switch
+        {
+            ArtworkRefetchPhase.Completed => (Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success,
+                UiText.Format("Refetch_Completed", updated, gone, failed)),
+            ArtworkRefetchPhase.Stopped when reason == ArtworkRefetchStopReason.TooManyFailures =>
+                (Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning,
+                    UiText.Format("Refetch_TooManyFailures", ArtworkRefetchPolicy.MaxConsecutiveFailures)),
+            ArtworkRefetchPhase.Stopped when reason == ArtworkRefetchStopReason.BackupFailed =>
+                (Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error, UiText.Get("Refetch_BackupFailed")),
+            ArtworkRefetchPhase.Stopped when reason == ArtworkRefetchStopReason.Error =>
+                (Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error, UiText.Get("Refetch_Error")),
+            _ => null,
+        };
+        if (ending is { } end)
+            AppToast.Show(end.Message, end.Severity, RefetchTitle(providerId), key: "refetch", sticky: true);
     }
 
     private DateTimeOffset? RunStartedAt(string providerId)
@@ -533,7 +708,7 @@ public sealed partial class ArtworkRefetchService : ObservableObject
             return _gone.TryGetValue(providerId, out var ids) ? [.. ids] : [];
     }
 
-    private void MarkGone(string providerId, string artworkId, bool save)
+    private void MarkGone(string providerId, string artworkId)
     {
         lock (_gate)
         {
@@ -541,8 +716,11 @@ public sealed partial class ArtworkRefetchService : ObservableObject
                 _gone[providerId] = ids = new HashSet<string>(StringComparer.Ordinal);
             ids.Add(artworkId);
         }
-        if (save) SaveGone();
+        _goneSaver.Schedule();
     }
+
+    private Task FlushPersistenceAsync()
+        => Task.WhenAll(_runsSaver.FlushAsync(), _goneSaver.FlushAsync());
 
     private Dictionary<string, HashSet<string>> LoadGone()
     {
@@ -565,15 +743,14 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         return new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private void SaveGone()
+    private async Task SaveGoneAsync(CancellationToken ct)
     {
         Dictionary<string, string[]> snapshot;
         lock (_gate)
             snapshot = _gone.ToDictionary(pair => pair.Key, pair => pair.Value.Order(StringComparer.Ordinal).ToArray());
         try
         {
-            AtomicJsonFile.WriteAsync(_gonePath, snapshot, JsonOptions, CancellationToken.None)
-                .GetAwaiter().GetResult();
+            await AtomicJsonFile.WriteAsync(_gonePath, snapshot, JsonOptions, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -606,15 +783,14 @@ public sealed partial class ArtworkRefetchService : ObservableObject
         return new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private void SaveRuns()
+    private async Task SaveRunsAsync(CancellationToken ct)
     {
         Dictionary<string, RunRecord> snapshot;
         lock (_gate)
             snapshot = new(_runs, StringComparer.OrdinalIgnoreCase);
         try
         {
-            AtomicJsonFile.WriteAsync(_statePath, snapshot, JsonOptions, CancellationToken.None)
-                .GetAwaiter().GetResult();
+            await AtomicJsonFile.WriteAsync(_statePath, snapshot, JsonOptions, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

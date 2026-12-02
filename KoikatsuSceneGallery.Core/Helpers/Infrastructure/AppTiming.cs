@@ -17,6 +17,8 @@ internal static class AppTiming
     public static readonly TimeSpan PaletteDebounce = TimeSpan.FromMilliseconds(120);
     /// <summary>Coalesces a burst of library changes into one refresh of a grid.</summary>
     public static readonly TimeSpan ViewRefreshDebounce = TimeSpan.FromMilliseconds(80);
+    /// <summary>Delay after scrolling or jumping stops before dispatching disk-backed thumbnail generation.</summary>
+    public static readonly TimeSpan ScrollSettleDebounce = TimeSpan.FromMilliseconds(140);
     /// <summary>Random discovery's refresh after a change; slower while the library is still loading.</summary>
     public static readonly TimeSpan DiscoveryRefresh = TimeSpan.FromMilliseconds(150);
     public static readonly TimeSpan DiscoveryRefreshWhileLoading = TimeSpan.FromMilliseconds(400);

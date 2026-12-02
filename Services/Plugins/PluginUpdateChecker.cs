@@ -73,6 +73,10 @@ internal sealed class PluginUpdateChecker
                 return (plugin.Id, info);
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return (plugin.Id, null);
+        }
         catch (Exception ex) { _logger.LogError("PluginUpdate.Check", ex, plugin.UpdateUrl); }
         return (plugin.Id, null);
     }

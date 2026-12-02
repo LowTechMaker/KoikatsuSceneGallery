@@ -45,6 +45,10 @@
     <Compile Include="..\ViewModels\Import\ImportBoard.cs" Link="ViewModels\Import\ImportBoard.cs" />
     <Compile Include="..\ViewModels\ModReviewItem.cs" Link="ViewModels\ModReviewItem.cs" />
     <Compile Include="..\Services\Thumbnails\ThumbnailPriorityScheduler.cs" Link="Services\ThumbnailPriorityScheduler.cs" />
+    <Compile Include="..\Services\Infrastructure\IAppLogger.cs" Link="Services\IAppLogger.cs" />
+    <Compile Include="..\Services\Infrastructure\DialogGate.cs" Link="Services\DialogGate.cs" />
+    <Compile Include="..\Services\Launcher\LauncherService.cs" Link="Services\LauncherService.cs" />
+    <Compile Include="..\ViewModels\LauncherViewModel.cs" Link="ViewModels\LauncherViewModel.cs" />
   </ItemGroup>
 
 </Project>

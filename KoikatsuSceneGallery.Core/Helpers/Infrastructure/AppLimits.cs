@@ -24,9 +24,18 @@ internal static class AppLimits
     /// It was written five ways, and the import had no cap at all.
     /// </summary>
     public static int IoWorkers => Math.Clamp(Environment.ProcessorCount - 1, 1, 4);
-    /// <summary>Thumbnail decoding: a small pool and a bounded queue, so the UI stays first.</summary>
+    /// <summary>Thumbnail decoding: capped at 2 workers to prevent HDD random-seek queue saturation while keeping UI responsive.</summary>
     public const int ThumbnailWorkers = 2;
     public const int ThumbnailQueue = 128;
+    /// <summary>
+    /// Cache-only thumbnail probes while scrolling: each reads one small 300px JPG and never
+    /// the source card, so a few more run at once than generation workers do.
+    /// </summary>
+    public const int ThumbnailCacheProbeWorkers = 4;
+    /// <summary>Pending cache probes; the oldest (scrolled past) are evicted first when full.</summary>
+    public const int ThumbnailCacheProbeQueue = 96;
+    /// <summary>Shared in-memory LRU capacity for decoded thumbnail BitmapImages across UI surfaces.</summary>
+    public const int ThumbnailBitmapCacheCapacity = 512;
 
     // ------------------------------------------------------------ batches
 
@@ -34,6 +43,8 @@ internal static class AppLimits
     public const int ScanBatchSize = 200;
     /// <summary>Cached cards put on screen first, before the rest, at start.</summary>
     public const int FirstScreenCards = 200;
+    /// <summary>Cached cards added per UI slice after the first screen, keeping input responsive.</summary>
+    public const int BulkCardUiChunkSize = 1000;
 
     // ------------------------------------------------------------ lists
 
@@ -44,7 +55,7 @@ internal static class AppLimits
     /// <summary>Random cards kept ready for the shuffle sort.</summary>
     public const int ShufflePool = 20;
     /// <summary>The gallery's container cache length (how many screens ahead and behind are realised).</summary>
-    public const int DefaultCacheLength = 4;
+    public const double DefaultCacheLength = 1.5;
 
     // ------------------------------------------------------------ files
 

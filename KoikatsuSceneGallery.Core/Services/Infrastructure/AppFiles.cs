@@ -24,6 +24,8 @@ internal static class AppFiles
 
     public const string Settings = "config.json";
     public const string SceneCardCache = "scene_cards.json";
+    public const string CharacterCardCache = "character_cards.json";
+    public const string CoordinateCardCache = "coordinate_cards.json";
     public const string ScenePostsSnapshot = "scene_posts.json";
     public const string SceneMetadataCache = "scene_metadata.json";
     public const string CharacterMetadataCache = "chara_metadata.v2.json";
@@ -32,6 +34,8 @@ internal static class AppFiles
     public const string ArtworkRefetchGone = "artwork-refetch-gone.json";
     /// <summary>The zipmods found in the game folders' mods folders, so a start opens no archive.</summary>
     public const string InstalledModsIndex = "installed_mods.v1.json";
+    /// <summary>The launcher's game installs; kept apart from <see cref="Settings"/> (see LauncherStateStore).</summary>
+    public const string LauncherState = "launcher.json";
 
     public const string CrashLog = "crash.log";
     public const string PluginsLog = "plugins.log";
@@ -61,8 +65,9 @@ internal static class AppFiles
     public static IReadOnlyList<string> All { get; } =
     [
         DataFolderName, PluginsFolder, ThumbnailCacheFolder, ImportStagingFolder, ImportOverwrittenFolder,
-        RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, ScenePostsSnapshot, SceneMetadataCache,
-        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, CrashLog,
+        RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, CharacterCardCache, CoordinateCardCache,
+        ScenePostsSnapshot, SceneMetadataCache,
+        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, LauncherState, CrashLog,
         PluginsLog, StartupTimingLog, UsageLog, ModInstallLog, LibraryMetadataFolder, PostSidecarFolder,
         CardStates, UserRatings, CharacterAnnotations, LocalSource, DefaultImportSubfolder,
     ];

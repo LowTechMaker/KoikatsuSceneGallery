@@ -266,18 +266,19 @@ internal sealed class CharacterVersionsPanel : StackPanel
             CloseButtonText = UiText.Get("LocalSources_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        var dialogs = App.Services.GetRequiredService<IDialogService>();
+        if (await dialogs.ShowAsync(confirm, "Detail.DeleteVersionConfirm") != ContentDialogResult.Primary) return;
 
         var path = version.FilePath;
         if (!await Task.Run(() => RecycleBin.TryDelete(path)))
         {
-            await new ContentDialog
+            await dialogs.ShowAsync(new ContentDialog
             {
                 XamlRoot = XamlRoot,
                 Title = UiText.Get("Detail_DeleteVersion_FailedTitle"),
                 Content = new TextBlock { Text = UiText.Format("Detail_DeleteVersion_Failed", version.FileName), TextWrapping = TextWrapping.Wrap },
                 CloseButtonText = UiText.Get("LocalSources_Edit_Close"),
-            }.ShowAsync();
+            }, "Detail.DeleteVersionFailed");
             return;
         }
 

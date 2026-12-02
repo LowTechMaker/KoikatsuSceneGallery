@@ -1581,6 +1581,9 @@
   <data name="Gallery_SortFileSize.Text" xml:space="preserve">
     <value>文件大小</value>
   </data>
+  <data name="Gallery_SortLastUsed.Text" xml:space="preserve">
+    <value>最近使用</value>
+  </data>
   <data name="Gallery_SortName.Text" xml:space="preserve">
     <value>名称</value>
   </data>
@@ -1596,7 +1599,7 @@
   <data name="Nav_Usage.AutomationProperties.Name" xml:space="preserve">
     <value>使用记录</value>
   </data>
-  <data name="Nav_Usage_Label.Text" xml:space="preserve">
+  <data name="Nav_Usage.Content" xml:space="preserve">
     <value>使用记录</value>
   </data>
   <data name="Origin_SelectorBar.AutomationProperties.Name" xml:space="preserve">
@@ -1619,12 +1622,6 @@
   </data>
   <data name="Platform_patreon" xml:space="preserve">
     <value>Patreon</value>
-  </data>
-  <data name="Record_NavToggle.AutomationProperties.Name" xml:space="preserve">
-    <value>记录模式</value>
-  </data>
-  <data name="Record_NavToggle.ToolTipService.ToolTip" xml:space="preserve">
-    <value>记录每张拖出或复制出去的卡片的原网址</value>
   </data>
   <data name="SC_DiscoverySpread.Description" xml:space="preserve">
     <value>让看起来相似的卡片在随机网格中错开。仅调换位置，不会隐藏任何卡片</value>
@@ -1723,7 +1720,7 @@
     <value>清空</value>
   </data>
   <data name="Usage_ClearConfirmBody" xml:space="preserve">
-    <value>所有已记录的项目都会被删除，且无法恢复</value>
+    <value>将清空使用记录与“最近玩过”列表，但会保留卡片的使用次数等统计信息，且无法恢复</value>
   </data>
   <data name="Usage_ClearConfirmNo" xml:space="preserve">
     <value>取消</value>
@@ -1738,16 +1735,37 @@
     <value>共 {0} 条</value>
   </data>
   <data name="Usage_EmptyDescription.Text" xml:space="preserve">
-    <value>打开侧边栏「使用记录」右边的开关，然后拖出或复制一张卡片，它的原网址就会记在这里</value>
+    <value>拖出或复制一张卡片，它就会自动记在这里；如果卡片带有原网址，也会一并记下</value>
   </data>
   <data name="Usage_EmptyTitle.Text" xml:space="preserve">
     <value>还没有任何记录</value>
   </data>
   <data name="Usage_Export.Content" xml:space="preserve">
-    <value>全部复制</value>
+    <value>复制链接</value>
+  </data>
+  <data name="Usage_GridUnavailableDescription.Text" xml:space="preserve">
+    <value>过去的记录里有些卡片已不在磁盘上，或所在的文件夹尚未加载。你可以切换到“时间线”查看完整记录。</value>
+  </data>
+  <data name="Usage_GridUnavailableTitle.Text" xml:space="preserve">
+    <value>这些卡片目前都不在收藏库中</value>
+  </data>
+  <data name="Usage_KindTabFormat" xml:space="preserve">
+    <value>{0} ({1})</value>
   </data>
   <data name="Usage_NoOrigin" xml:space="preserve">
     <value>没有原始页面</value>
+  </data>
+  <data name="Usage_OnlyWithOrigin.Content" xml:space="preserve">
+    <value>仅显示有原网址</value>
+  </data>
+  <data name="Usage_SubtitleSummary" xml:space="preserve">
+    <value>{0} 张卡片 · {1} 条记录</value>
+  </data>
+  <data name="Usage_ViewGrid.Text" xml:space="preserve">
+    <value>卡片</value>
+  </data>
+  <data name="Usage_ViewTimeline.Text" xml:space="preserve">
+    <value>时间线</value>
   </data>
   <data name="Usage_Header.Title" xml:space="preserve">
     <value>使用记录</value>
@@ -2101,12 +2119,6 @@
   <data name="Nav_Explore.Content" xml:space="preserve">
     <value>探索</value>
   </data>
-  <data name="Record_NavToggleOn" xml:space="preserve">
-    <value>记录模式已开启：每张拖出或复制出去的卡片都会记到“使用记录”。</value>
-  </data>
-  <data name="Record_NavToggleOff" xml:space="preserve">
-    <value>记录模式已关闭。开启后会记录每张拖出或复制出去的卡片。</value>
-  </data>
   <data name="FeatureUnavailable_PluginHint.Text" xml:space="preserve">
     <value>插件是放在 Plugins 文件夹里的 DLL 文件。插件页会列出已安装的插件，并说明如何加入新的插件。</value>
   </data>
@@ -2167,12 +2179,6 @@
   <data name="Palette_Settings" xml:space="preserve">
     <value>设置</value>
   </data>
-  <data name="Palette_RecordOn" xml:space="preserve">
-    <value>开启记录模式</value>
-  </data>
-  <data name="Palette_RecordOff" xml:space="preserve">
-    <value>关闭记录模式</value>
-  </data>
   <data name="Palette_SwitchPlatform" xml:space="preserve">
     <value>切换平台：{0}</value>
   </data>
@@ -2199,6 +2205,42 @@
   </data>
   <data name="Activity_ImportAnalysis" xml:space="preserve">
     <value>正在查询待导入文件的来源</value>
+  </data>
+  <data name="Activity_LauncherRunning" xml:space="preserve">
+    <value>游戏运行中</value>
+  </data>
+  <data name="Activity_LauncherHealthCheck" xml:space="preserve">
+    <value>正在检查游戏安装与插件</value>
+  </data>
+  <data name="Activity_ImportExtract" xml:space="preserve">
+    <value>正在解压压缩包</value>
+  </data>
+  <data name="Activity_ModPlan" xml:space="preserve">
+    <value>正在规划 Zipmod 安装</value>
+  </data>
+  <data name="Activity_ModInstall" xml:space="preserve">
+    <value>正在安装 Zipmod</value>
+  </data>
+  <data name="Activity_LocalImportStage" xml:space="preserve">
+    <value>正在检查本地卡片</value>
+  </data>
+  <data name="Activity_LocalImport" xml:space="preserve">
+    <value>正在导入本地收藏</value>
+  </data>
+  <data name="Activity_LayoutMigrationPlan" xml:space="preserve">
+    <value>正在规划图库结构迁移</value>
+  </data>
+  <data name="Activity_LayoutMigration" xml:space="preserve">
+    <value>正在迁移图库结构</value>
+  </data>
+  <data name="Activity_LayoutMigrationUndo" xml:space="preserve">
+    <value>正在还原图库结构迁移</value>
+  </data>
+  <data name="Activity_LayoutMigrationRefreshing" xml:space="preserve">
+    <value>正在刷新图库</value>
+  </data>
+  <data name="LocalSources_ImportCanceled" xml:space="preserve">
+    <value>已取消导入。</value>
   </data>
   <data name="Drop_Caption" xml:space="preserve">
     <value>导入</value>
@@ -2362,7 +2404,7 @@
   <data name="Settings_CategoryPicker.AutomationProperties.Name" xml:space="preserve">
     <value>设置分类</value>
   </data>
-  <data name="Nav_Home.Content" xml:space="preserve"><value>首页</value></data>
+  <data name="Nav_Home.Content" xml:space="preserve"><value>启动器</value></data>
   <data name="Home_Header.Title" xml:space="preserve"><value>今天玩什么</value></data>
   <data name="Home_Header.Subtitle" xml:space="preserve"><value>想试的、随手翻到的、最近玩过的和喜欢的场景。</value></data>
   <data name="Home_Queued" xml:space="preserve"><value>想试</value></data>
@@ -2490,11 +2532,9 @@
   <data name="Loupe_Fit" xml:space="preserve"><value>适合</value></data>
   <data name="Loupe_Hint" xml:space="preserve"><value>← → 换卡 · 滚轮缩放 · 拖拽平移 · 双击特写 · Esc 返回</value></data>
   <data name="Loupe_BackLabel" xml:space="preserve"><value>返回</value></data>
-  <data name="Record_TitleBarLabel.Text" xml:space="preserve"><value>记录中</value></data>
   <data name="Browser_More" xml:space="preserve"><value>更多</value></data>
   <data name="Authors_LocalSources" xml:space="preserve"><value>本地收藏</value></data>
   <data name="Authors_LocalSourcesLabel.Text" xml:space="preserve"><value>本地收藏</value></data>
-  <data name="Record_MenuToggle" xml:space="preserve"><value>记录模式</value></data>
   <data name="Home_TileSelected" xml:space="preserve"><value>已选择</value></data>
   <data name="TitleBar_RatingFilter" xml:space="preserve"><value>分级筛选</value></data>
   <data name="SC_RatingFilterEnabled.Header" xml:space="preserve"><value>启用分级筛选</value></data>
@@ -2524,4 +2564,155 @@
   <data name="Home_ShelfCount" xml:space="preserve"><value>{0} 张卡片</value></data>
   <data name="Home_NewThisWeek" xml:space="preserve"><value>本周新增</value></data>
   <data name="Home_ThemesRerollLabel.Text" xml:space="preserve"><value>换一批主题</value></data>
+  <data name="Nav_Recommended.Content" xml:space="preserve"><value>推荐</value></data>
+  <data name="Settings_LauncherHeader.Text" xml:space="preserve"><value>启动器</value></data>
+  <data name="SC_LauncherInstalls.Header" xml:space="preserve"><value>游戏安装</value></data>
+  <data name="SC_LauncherInstalls.Description" xml:space="preserve"><value>启动器可以启动的游戏文件夹，每个插件分支一份。与“文件夹”分类里的 Mod 文件夹分开。</value></data>
+  <data name="SC_LauncherInstallsButton.Content" xml:space="preserve"><value>管理…</value></data>
+  <data name="SC_LauncherHideVr.Header" xml:space="preserve"><value>隐藏 VR 选项</value></data>
+  <data name="SC_LauncherHideVr.Description" xml:space="preserve"><value>开始按钮的菜单不列出任何 VR 项目，即使游戏有 VR。</value></data>
+  <data name="LauncherInstalls_Title" xml:space="preserve"><value>游戏安装</value></data>
+  <data name="LauncherInstalls_Intro" xml:space="preserve"><value>每份安装是一个带有自己插件的游戏文件夹。启动器会启动当前选中的那份，不会在它们之间搬移文件。</value></data>
+  <data name="LauncherInstalls_Empty" xml:space="preserve"><value>还没有安装。添加一个游戏文件夹即可开始。</value></data>
+  <data name="LauncherInstalls_Add" xml:space="preserve"><value>添加游戏文件夹…</value></data>
+  <data name="LauncherInstalls_Save" xml:space="preserve"><value>保存</value></data>
+  <data name="LauncherInstalls_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="LauncherInstalls_Name" xml:space="preserve"><value>名称</value></data>
+  <data name="LauncherInstalls_Game" xml:space="preserve"><value>游戏</value></data>
+  <data name="LauncherInstalls_PickFolder" xml:space="preserve"><value>选择文件夹…</value></data>
+  <data name="LauncherInstalls_Remove" xml:space="preserve"><value>移除</value></data>
+  <data name="LauncherInstalls_NoGameExe" xml:space="preserve"><value>此文件夹中找不到游戏程序（Koikatu.exe 或 KoikatsuSunshine.exe）。</value></data>
+  <data name="LauncherInstalls_PathTooLong" xml:space="preserve"><value>路径较长，游戏在长路径下可能出问题。</value></data>
+  <data name="Launcher_Game_Koikatsu" xml:space="preserve"><value>恋活</value></data>
+  <data name="Launcher_Game_KoikatsuSunshine" xml:space="preserve"><value>恋活 Sunshine</value></data>
+  <data name="Launcher_LowIntegrity.Title" xml:space="preserve"><value>以低完整性级别运行</value></data>
+  <data name="Launcher_LowIntegrity.Message" xml:space="preserve"><value>此程序以低完整性级别运行，由它启动的游戏可能无法写入 UserData。请从游戏文件夹启动，或使用打包版本。</value></data>
+  <data name="Launcher_Recommended.Text" xml:space="preserve"><value>推荐</value></data>
+  <data name="Launcher_SeeMore.Content" xml:space="preserve"><value>查看更多</value></data>
+  <data name="Launcher_Folders.Text" xml:space="preserve"><value>文件夹</value></data>
+  <data name="Launcher_GameSettings.Text" xml:space="preserve"><value>游戏设置</value></data>
+  <data name="Launcher_NoInstall" xml:space="preserve"><value>没有游戏安装</value></data>
+  <data name="Launcher_NoInstallHint" xml:space="preserve"><value>添加一份即可从这里启动游戏</value></data>
+  <data name="Launcher_SetUp" xml:space="preserve"><value>设置</value></data>
+  <data name="Launcher_Running" xml:space="preserve"><value>运行中</value></data>
+  <data name="Launcher_Start" xml:space="preserve"><value>开始游戏</value></data>
+  <data name="Launcher_ManageInstalls" xml:space="preserve"><value>管理安装…</value></data>
+  <data name="Launcher_NothingElse" xml:space="preserve"><value>没有其他可启动的程序</value></data>
+  <data name="Launcher_KKManager" xml:space="preserve"><value>KKManager</value></data>
+  <data name="Launcher_Section_Launch" xml:space="preserve">
+    <value>启动</value>
+  </data>
+  <data name="Launcher_Section_Tools" xml:space="preserve">
+    <value>工具</value>
+  </data>
+  <data name="Launcher_StartFailed" xml:space="preserve"><value>无法启动 {0}。</value></data>
+  <data name="Launcher_Target_Game" xml:space="preserve"><value>游戏</value></data>
+  <data name="Launcher_Target_Studio" xml:space="preserve"><value>Studio</value></data>
+  <data name="Launcher_Target_GameVr" xml:space="preserve"><value>VR</value></data>
+  <data name="Launcher_Target_StudioVr" xml:space="preserve"><value>Studio VR</value></data>
+  <data name="Launcher_Target_OfficialVr" xml:space="preserve"><value>官方 VR（Free H）</value></data>
+  <data name="Launcher_Target_VrTheater" xml:space="preserve"><value>VR Theater</value></data>
+  <data name="Launcher_Folder_Root" xml:space="preserve"><value>游戏文件夹</value></data>
+  <data name="Launcher_Folder_UserData" xml:space="preserve"><value>UserData</value></data>
+  <data name="Launcher_Folder_StudioScenes" xml:space="preserve"><value>Studio 场景</value></data>
+  <data name="Launcher_Folder_FemaleCharacters" xml:space="preserve"><value>女性角色</value></data>
+  <data name="Launcher_Folder_MaleCharacters" xml:space="preserve"><value>男性角色</value></data>
+  <data name="Launcher_Folder_Screenshots" xml:space="preserve"><value>截图</value></data>
+  <data name="Launcher_Folder_Housing" xml:space="preserve"><value>房屋</value></data>
+  <data name="Launcher_Folder_Mods" xml:space="preserve"><value>mods</value></data>
+  <data name="Launcher_Folder_BepInEx" xml:space="preserve"><value>BepInEx</value></data>
+  <data name="Launcher_Folder_Manual" xml:space="preserve"><value>说明书</value></data>
+  <data name="GameSettings_Title" xml:space="preserve"><value>游戏设置</value></data>
+  <data name="GameSettings_DisplayHeader" xml:space="preserve"><value>显示</value></data>
+  <data name="GameSettings_Resolution" xml:space="preserve"><value>分辨率</value></data>
+  <data name="GameSettings_ResolutionMatch" xml:space="preserve"><value>跟随显示器（{0}）</value></data>
+  <data name="GameSettings_ResolutionMatchUnknown" xml:space="preserve"><value>跟随显示器</value></data>
+  <data name="GameSettings_Quality" xml:space="preserve"><value>画质</value></data>
+  <data name="GameSettings_QualityPerformance" xml:space="preserve"><value>性能</value></data>
+  <data name="GameSettings_QualityNormal" xml:space="preserve"><value>普通</value></data>
+  <data name="GameSettings_QualityHigh" xml:space="preserve"><value>高画质</value></data>
+  <data name="GameSettings_Display" xml:space="preserve"><value>显示器</value></data>
+  <data name="GameSettings_DisplayN" xml:space="preserve"><value>显示器 {0}</value></data>
+  <data name="GameSettings_FullScreen" xml:space="preserve"><value>全屏</value></data>
+  <data name="GameSettings_Corrupted" xml:space="preserve"><value>无法读取 UserData/setup.xml，显示的是默认值。保存会写入新文件。</value></data>
+  <data name="GameSettings_BepInExHeader" xml:space="preserve"><value>BepInEx</value></data>
+  <data name="GameSettings_Console" xml:space="preserve"><value>控制台窗口</value></data>
+  <data name="GameSettings_ConsoleUnknown" xml:space="preserve"><value>BepInEx.cfg 尚无控制台设置，请先启动一次游戏。</value></data>
+  <data name="GameSettings_Plugins" xml:space="preserve"><value>插件</value></data>
+  <data name="GameSettings_Saved" xml:space="preserve"><value>游戏设置已保存。</value></data>
+  <data name="GameSettings_SaveFailed" xml:space="preserve"><value>无法保存：{0}</value></data>
+  <data name="Launcher_More.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多</value></data>
+  <data name="Launcher_More.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多</value></data>
+  <data name="Launcher_HealthCheck" xml:space="preserve"><value>健康检查</value></data>
+  <data name="Launcher_MinimizeWhileRunning" xml:space="preserve"><value>游戏运行时最小化</value></data>
+  <data name="Launcher_PlayedTotal" xml:space="preserve"><value>已游玩 {0}</value></data>
+  <data name="Launcher_LastPlayed" xml:space="preserve"><value>上次 {0}</value></data>
+  <data name="Launcher_DurationHours" xml:space="preserve"><value>{0} 小时 {1} 分</value></data>
+  <data name="Launcher_DurationMinutes" xml:space="preserve"><value>{0} 分钟</value></data>
+  <data name="Launcher_Today" xml:space="preserve"><value>今天</value></data>
+  <data name="Launcher_Yesterday" xml:space="preserve"><value>昨天</value></data>
+  <data name="Launcher_DaysAgo" xml:space="preserve"><value>{0} 天前</value></data>
+  <data name="Launcher_MadeScenes" xml:space="preserve"><value>{0} 个场景</value></data>
+  <data name="Launcher_MadeCharacters" xml:space="preserve"><value>{0} 个角色</value></data>
+  <data name="Launcher_MadeOutfits" xml:space="preserve"><value>{0} 套服装</value></data>
+  <data name="Launcher_MadeScreenshots" xml:space="preserve"><value>{0} 张截图</value></data>
+  <data name="Launcher_MadeList" xml:space="preserve"><value>新增了 {0}。</value></data>
+  <data name="Launcher_ListSeparator" xml:space="preserve"><value>、</value></data>
+  <data name="Launcher_MadeNothing" xml:space="preserve"><value>这次没有新存档。</value></data>
+  <data name="Launcher_CrashedWithCode" xml:space="preserve"><value>游戏异常结束（结束代码 {0}）</value></data>
+  <data name="Launcher_Crashed" xml:space="preserve"><value>游戏异常结束</value></data>
+  <data name="Launcher_SessionEnded" xml:space="preserve"><value>本次游玩 {0}</value></data>
+  <data name="Launcher_LogErrors" xml:space="preserve"><value>BepInEx 日志有 {0} 个错误，主要来自 {1}。</value></data>
+  <data name="Launcher_LogDetails" xml:space="preserve"><value>查看摘要</value></data>
+  <data name="Launcher_LogCounts" xml:space="preserve"><value>{0} 个致命错误、{1} 个错误、{2} 个警告。</value></data>
+  <data name="Launcher_LogSources" xml:space="preserve"><value>主要来源</value></data>
+  <data name="Launcher_LogFirstErrors" xml:space="preserve"><value>最先出现的错误</value></data>
+  <data name="Launcher_LogTail" xml:space="preserve"><value>日志最后几行</value></data>
+  <data name="Launcher_LogTitle" xml:space="preserve"><value>BepInEx 日志摘要</value></data>
+  <data name="Launcher_OpenLog" xml:space="preserve"><value>打开日志</value></data>
+  <data name="Launcher_Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="Health_FolderMissing" xml:space="preserve"><value>找不到游戏文件夹：{0}</value></data>
+  <data name="Health_ExeMissing" xml:space="preserve"><value>文件夹里没有游戏执行档。</value></data>
+  <data name="Health_PathTooLong" xml:space="preserve"><value>文件夹路径较长（{0} 个字符），游戏在长路径下可能出问题。</value></data>
+  <data name="Health_LowDiskSpace" xml:space="preserve"><value>游戏所在磁盘只剩 {0}。</value></data>
+  <data name="Health_NoBepInEx" xml:space="preserve"><value>没有安装 BepInEx，插件不会加载。</value></data>
+  <data name="Health_SetupCorrupted" xml:space="preserve"><value>无法读取 UserData/setup.xml；在游戏设置里保存一次即可修复。</value></data>
+  <data name="Health_PluginConflict" xml:space="preserve"><value>插件冲突：{0}</value></data>
+  <data name="Health_UserDataNotWritable" xml:space="preserve"><value>无法写入 UserData，游戏将无法保存角色卡或场景。</value></data>
+  <data name="Health_AlreadyRunning" xml:space="preserve"><value>游戏或 Studio 已在运行。</value></data>
+  <data name="Health_LowIntegrity" xml:space="preserve"><value>本应用以低完整性级别运行，由它启动的游戏可能无法保存。</value></data>
+  <data name="Health_BarTitle" xml:space="preserve"><value>{0} 项需要注意</value></data>
+  <data name="Health_ConfirmTitle" xml:space="preserve"><value>启动前发现问题</value></data>
+  <data name="Health_StartAnyway" xml:space="preserve"><value>仍要启动</value></data>
+  <data name="Health_DialogTitle" xml:space="preserve"><value>健康检查</value></data>
+  <data name="Health_AllGood" xml:space="preserve"><value>一切正常。</value></data>
+  <data name="JumpList_Start" xml:space="preserve"><value>启动 {0}</value></data>
+  <data name="JumpList_Studio" xml:space="preserve"><value>{0} Studio</value></data>
+  <data name="JumpList_Group" xml:space="preserve"><value>游戏</value></data>
+  <data name="Health_BarFirstAndMore" xml:space="preserve"><value>{0}（另有 {1} 项）</value></data>
+  <data name="Health_ShowAll" xml:space="preserve"><value>查看全部</value></data>
+  <data name="Settings_TabLauncher.Header" xml:space="preserve"><value>启动器</value></data>
+  <data name="SC_LauncherMinimize.Header" xml:space="preserve"><value>游戏时最小化</value></data>
+  <data name="SC_LauncherMinimize.Description" xml:space="preserve"><value>由本程序启动的游戏运行时最小化，游戏结束后恢复窗口。</value></data>
+  <data name="Settings_LauncherAppearanceHeader.Text" xml:space="preserve"><value>外观</value></data>
+  <data name="SC_LauncherAppearanceInstall.Header" xml:space="preserve"><value>安装</value></data>
+  <data name="SC_LauncherAppearanceInstall.Description" xml:space="preserve"><value>每份安装各有自己的背景和角色，下方设置会修改这里选中的那份。</value></data>
+  <data name="SC_LauncherBackground.Header" xml:space="preserve"><value>背景</value></data>
+  <data name="SC_LauncherBackground.Description" xml:space="preserve"><value>一张图片，或每次进入时从该安装的 UserData\cap 随机挑选的截图。想看场景卡请开启场景卡墙。</value></data>
+  <data name="SC_LauncherBackground_Picture" xml:space="preserve"><value>图片</value></data>
+  <data name="SC_LauncherBackground_RandomScreenshot" xml:space="preserve"><value>随机截图</value></data>
+  <data name="SC_LauncherBackgroundImage.Header" xml:space="preserve"><value>背景图片</value></data>
+  <data name="SC_LauncherBackgroundImage.Description" xml:space="preserve"><value>替换该安装的 LauncherBG.png，游戏里的文件不会被修改。</value></data>
+  <data name="SC_LauncherDefaultBackground" xml:space="preserve"><value>游戏的 LauncherBG.png</value></data>
+  <data name="SC_LauncherPickImage.Content" xml:space="preserve"><value>选择…</value></data>
+  <data name="SC_LauncherResetBackground.Content" xml:space="preserve"><value>改回 LauncherBG.png</value></data>
+  <data name="SC_LauncherSceneWall.Header" xml:space="preserve"><value>场景卡墙</value></data>
+  <data name="SC_LauncherSceneWall.Description" xml:space="preserve"><value>在启动器后方铺满图库里的场景卡，取代背景。</value></data>
+  <data name="SC_LauncherChara.Header" xml:space="preserve"><value>角色</value></data>
+  <data name="SC_LauncherChara.Description" xml:space="preserve"><value>替换该安装的 Chara.png，游戏里的文件不会被修改。</value></data>
+  <data name="SC_LauncherDefaultChara" xml:space="preserve"><value>游戏的 Chara.png</value></data>
+  <data name="SC_LauncherResetChara.Content" xml:space="preserve"><value>改回 Chara.png</value></data>
+  <data name="SC_LauncherHideChara.Header" xml:space="preserve"><value>隐藏角色</value></data>
+  <data name="SC_LauncherHideChara.Description" xml:space="preserve"><value>启动器上不显示任何角色，包括游戏的 Chara.png。</value></data>
+  <data name="Launcher_Appearance" xml:space="preserve"><value>外观设置…</value></data>
 </root>

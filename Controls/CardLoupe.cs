@@ -131,6 +131,9 @@ internal sealed class CardLoupe : Grid
     private uint? _panPointer;
     private Point _panFrom;
     private double _panOffsetX, _panOffsetY;
+    // A 1000 Hz mouse moves several times per display frame; the scroll viewer is
+    // moved once per frame, to the newest point. Made on the first pan.
+    private RenderingFrameCoalescer<Point>? _panFrames;
 
     /// <summary>The card on show changed (stepping, or the filmstrip); the host moves its selection.</summary>
     public event Action<CardBase>? CurrentChanged;
@@ -291,7 +294,9 @@ internal sealed class CardLoupe : Grid
         _canvas.PointerPressed += Canvas_PointerPressed;
         _canvas.PointerMoved += Canvas_PointerMoved;
         _canvas.PointerReleased += Canvas_PointerReleased;
-        _canvas.PointerCaptureLost += (_, _) => _panPointer = null;
+        _canvas.PointerCaptureLost += (_, _) => EndPan();
+        // Rendering is a static event: never leave the loupe subscribed once it is gone.
+        Unloaded += (_, _) => EndPan();
         _canvas.DoubleTapped += (_, e) =>
         {
             e.Handled = true;
@@ -379,6 +384,7 @@ internal sealed class CardLoupe : Grid
         if (!IsOpen || _closing) return;
         var current = Current;
         _hintTimer.Stop();
+        EndPan();
         if (_scroll.ZoomFactor > 1.01f) Fit(); // the fly-back starts from the fitted picture
         Closing?.Invoke();
         UpdateLayout();
@@ -543,17 +549,31 @@ internal sealed class CardLoupe : Grid
     private void Canvas_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         if (_panPointer != e.Pointer.PointerId) return;
-        var at = e.GetCurrentPoint(_scroll).Position;
-        _scroll.ChangeView(_panOffsetX - (at.X - _panFrom.X), _panOffsetY - (at.Y - _panFrom.Y), null, disableAnimation: true);
+        // Only remember where the pointer is; the next frame moves the view once.
+        (_panFrames ??= new RenderingFrameCoalescer<Point>(ApplyPan)).Post(e.GetCurrentPoint(_scroll).Position);
         e.Handled = true;
+    }
+
+    private void ApplyPan(Point at)
+    {
+        if (_panPointer is null) return;
+        _scroll.ChangeView(_panOffsetX - (at.X - _panFrom.X), _panOffsetY - (at.Y - _panFrom.Y), null, disableAnimation: true);
     }
 
     private void Canvas_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
         if (_panPointer != e.Pointer.PointerId) return;
-        _panPointer = null;
+        // The last move may not have had its frame yet: land exactly where released.
+        _panFrames?.Flush();
+        EndPan();
         _canvas.ReleasePointerCapture(e.Pointer);
         e.Handled = true;
+    }
+
+    private void EndPan()
+    {
+        _panPointer = null;
+        _panFrames?.Stop();
     }
 
     // ------------------------------------------------------------ keys

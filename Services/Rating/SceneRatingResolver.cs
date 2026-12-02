@@ -1,13 +1,9 @@
-using System.Text.Json;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services.Plugins;
 using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.Services;
-
-/// <summary>What a post sidecar says about the post, beyond its rating: for the home page's tiles.</summary>
-internal sealed record ScenePostInfo(string? Title, IReadOnlyList<(string Name, string? Translated)> Tags);
 
 /// <summary>
 /// Works out each scene card's rating from the source chosen in settings:
@@ -26,11 +22,32 @@ internal sealed record ScenePostInfo(string? Title, IReadOnlyList<(string Name, 
 /// instead of file names: one pass over the sidecars per load, off the UI
 /// thread, and a dictionary lookup per tile afterwards.
 /// </remarks>
-internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRatingStore userRatings, IAppLogger logger)
+internal sealed class SceneRatingResolver(
+    CapabilityRegistry plugins,
+    UserCardRatingStore userRatings,
+    IAppLogger logger,
+    PostSidecarCache? sidecarCache = null,
+    CancellationToken shutdownToken = default)
 {
     private readonly PostMetadataStore _store = new();
-    private IReadOnlyDictionary<string, int> _platform = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyDictionary<string, ScenePostInfo> _posts = new Dictionary<string, ScenePostInfo>(StringComparer.OrdinalIgnoreCase);
+    private readonly PostSidecarCache _sidecarCache = sidecarCache ?? new PostSidecarCache();
+    private readonly Lock _snapshotLock = new();
+    // Each save takes a number when it is asked for; only the newest may write.
+    private long _saveSequence;
+    private (IReadOnlyDictionary<string, int> Ratings, IReadOnlyDictionary<string, ScenePostInfo> Posts)? _persistedSnapshot;
+    // Ratings and post info travel together, so a reader never sees the ratings of
+    // one read with the titles of another. The start snapshot may fill the slot only
+    // while it is empty; a live read replaces it unless a later read has started.
+    private sealed record PostsState(
+        IReadOnlyDictionary<string, int> Platform,
+        IReadOnlyDictionary<string, ScenePostInfo> Posts);
+
+    private static readonly PostsState NoPosts = new(
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
+        new Dictionary<string, ScenePostInfo>(StringComparer.OrdinalIgnoreCase));
+
+    private readonly SnapshotThenLiveSlot<PostsState> _postsState = new();
+    private PostsState CurrentPosts => _postsState.Value ?? NoPosts;
 
     public bool UseUserRatings { get; set; }
 
@@ -51,34 +68,44 @@ internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRa
     public async Task<int?> ReloadAsync(IReadOnlyList<SceneCard> cards, IReadOnlyList<string> roots, CancellationToken token)
     {
         var generation = Interlocked.Increment(ref _generation);
-        var (ratings, posts) = await Task.Run(() =>
+        var directories = await Task.Run(() =>
         {
             userRatings.EnsureLoaded(roots);
-            var directories = PostSidecarLocator.AuthorDirectories(cards, logger);
-            var documents = PostSidecarLocator.ReadAll(_store, directories, logger, "SceneRating.ReadSidecars", token);
-            var newest = new Dictionary<string, PostMetadataDocument>(StringComparer.OrdinalIgnoreCase);
-            foreach (var document in documents)
+            return PostSidecarLocator.AuthorDirectories(cards, logger);
+        }, token);
+        var summaries = await _sidecarCache.RefreshDirectoriesAsync(
+            _store,
+            directories,
+            (dir, ex) => logger.LogError("SceneRating.ReadSidecars", ex, dir),
+            token,
+            AppLimits.IoWorkers);
+        var (ratings, posts) = await Task.Run(() =>
+        {
+            var newest = new Dictionary<string, PostSidecarSummary>(StringComparer.OrdinalIgnoreCase);
+            foreach (var summary in summaries)
             {
+                token.ThrowIfCancellationRequested();
                 // A post can have a sidecar in several author folders (one per
                 // rating folder); the newest fetch speaks for the platform.
-                var key = GalleryGrouping.GetKey(string.Empty, document.ProviderId, document.ArtworkId);
-                if (!newest.TryGetValue(key, out var known) || document.FetchedAt > known.FetchedAt)
-                    newest[key] = document;
+                var key = GalleryGrouping.GetKey(string.Empty, summary.ProviderId, summary.ArtworkId);
+                if (!newest.TryGetValue(key, out var known) || summary.FetchedAt > known.FetchedAt)
+                    newest[key] = summary;
             }
             return (
                 newest.ToDictionary(p => p.Key, p => p.Value.Rating, StringComparer.OrdinalIgnoreCase),
                 newest.ToDictionary(p => p.Key,
-                    p => new ScenePostInfo(p.Value.Title,
-                        [.. (p.Value.Tags ?? []).Select(t => (t.Name, t.TranslatedName))]),
+                    p => new ScenePostInfo(p.Value.Title, p.Value.Tags),
                     StringComparer.OrdinalIgnoreCase));
         }, token);
-        if (generation != Volatile.Read(ref _generation)) return null;
-        _platform = ratings;
-        _posts = posts;
-        HasPosts = true;
+        if (!_postsState.TryPublishLive(
+                new PostsState(ratings, posts),
+                () => generation == Volatile.Read(ref _generation)))
+        {
+            return null;
+        }
         PostsReloaded?.Invoke();
-        // For the next start (LoadSnapshot): written off the caller's thread.
-        _ = Task.Run(() => SaveSnapshot(ratings, posts));
+        // For the next start (LoadSnapshot): written off the caller's thread only when changed.
+        SaveSnapshotAsync(ratings, posts).Observe(logger, "SceneRating.SaveSnapshot");
         return posts.Count;
     }
 
@@ -88,14 +115,10 @@ internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRa
     /// Whether ratings, titles and tags are known: from this run's read of the
     /// sidecars or from the snapshot of the last one.
     /// </summary>
-    public bool HasPosts { get; private set; }
+    public bool HasPosts => _postsState.HasValue;
 
     private const string SnapshotFileName = AppFiles.ScenePostsSnapshot;
-    private const int SnapshotVersion = 1;
     private static string SnapshotPath => Path.Combine(AppPaths.LocalFolder, SnapshotFileName);
-
-    private sealed record SnapshotPost(int R, string? T, List<string?[]>? G);
-    private sealed record Snapshot(int V, Dictionary<string, SnapshotPost> Posts);
 
     /// <summary>
     /// Takes the ratings, titles and tags the last run read from the sidecars,
@@ -110,23 +133,14 @@ internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRa
         try
         {
             userRatings.EnsureLoaded(roots);
-            if (!File.Exists(SnapshotPath)) return false;
-            using var stream = File.OpenRead(SnapshotPath);
-            var snapshot = JsonSerializer.Deserialize<Snapshot>(stream);
-            if (snapshot is not { V: SnapshotVersion, Posts: { } stored }) return false;
-            var ratings = new Dictionary<string, int>(stored.Count, StringComparer.OrdinalIgnoreCase);
-            var posts = new Dictionary<string, ScenePostInfo>(stored.Count, StringComparer.OrdinalIgnoreCase);
-            foreach (var (key, post) in stored)
-            {
-                ratings[key] = post.R;
-                posts[key] = new ScenePostInfo(post.T,
-                    [.. (post.G ?? []).Where(tag => tag.Length > 0 && tag[0] is not null).Select(tag => (tag[0]!, tag.Length > 1 ? tag[1] : null))]);
-            }
-            // A read that already finished this run is newer; keep it.
-            if (HasPosts) return true;
-            _platform = ratings;
-            _posts = posts;
-            HasPosts = true;
+            if (ScenePostsSnapshotStore.Load(SnapshotPath) is not var (ratings, posts))
+                return false;
+            lock (_snapshotLock)
+                _persistedSnapshot = (ratings, posts);
+            // A read that already finished this run is newer; keep it. Checked and
+            // written under the slot's lock, so a read finishing right now cannot
+            // slip between the check and the write.
+            if (!_postsState.TryPublishSnapshot(new PostsState(ratings, posts))) return true;
             PostsReloaded?.Invoke();
             return true;
         }
@@ -138,21 +152,35 @@ internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRa
         }
     }
 
-    private void SaveSnapshot(IReadOnlyDictionary<string, int> ratings, IReadOnlyDictionary<string, ScenePostInfo> posts)
+    private async Task SaveSnapshotAsync(
+        IReadOnlyDictionary<string, int> ratings,
+        IReadOnlyDictionary<string, ScenePostInfo> posts)
     {
+        // Taken before the first await, so the order of the calls is the order of the numbers.
+        var sequence = Interlocked.Increment(ref _saveSequence);
         try
         {
-            var stored = new Dictionary<string, SnapshotPost>(ratings.Count, StringComparer.OrdinalIgnoreCase);
-            foreach (var (key, rating) in ratings)
+            (IReadOnlyDictionary<string, int> Ratings, IReadOnlyDictionary<string, ScenePostInfo> Posts)? previous;
+            lock (_snapshotLock)
+                previous = _persistedSnapshot;
+
+            var written = await ScenePostsSnapshotStore.SaveIfChangedAsync(
+                SnapshotPath,
+                ratings,
+                posts,
+                previous?.Ratings,
+                previous?.Posts,
+                shutdownToken,
+                stillCurrent: () => Volatile.Read(ref _saveSequence) == sequence).ConfigureAwait(false);
+            if (written)
             {
-                var info = posts.GetValueOrDefault(key);
-                stored[key] = new SnapshotPost(rating, info?.Title,
-                    info is null ? null : [.. info.Tags.Select(tag => new[] { tag.Name, tag.Translated })]);
+                lock (_snapshotLock)
+                    _persistedSnapshot = (ratings, posts);
             }
-            var temp = SnapshotPath + ".tmp";
-            using (var stream = File.Create(temp))
-                JsonSerializer.Serialize(stream, new Snapshot(SnapshotVersion, stored));
-            File.Move(temp, SnapshotPath, overwrite: true);
+        }
+        catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
+        {
+            // Closing: the last snapshot on disk stays; the next start reads the sidecars anyway.
         }
         catch (Exception ex)
         {
@@ -162,7 +190,8 @@ internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRa
 
     public int Resolve(SceneCard card)
     {
-        int? platform = _platform.Count > 0 && _platform.TryGetValue(CardGroupKey.For(card, plugins, logger), out var rating)
+        var known = CurrentPosts.Platform;
+        int? platform = known.Count > 0 && known.TryGetValue(CardGroupKey.For(card, plugins, logger), out var rating)
             ? rating
             : null;
         int? user = UseUserRatings ? userRatings.TryGetByPath(card.FilePath) : null;
@@ -173,7 +202,7 @@ internal sealed class SceneRatingResolver(CapabilityRegistry plugins, UserCardRa
     public string PostKeyOf(CardBase card) => CardGroupKey.For(card, plugins, logger);
 
     /// <summary>The title and tags of the card's post, when a sidecar has them.</summary>
-    public ScenePostInfo? PostInfo(string postKey) => _posts.GetValueOrDefault(postKey);
+    public ScenePostInfo? PostInfo(string postKey) => CurrentPosts.Posts.GetValueOrDefault(postKey);
 
     /// <summary>
     /// The artwork id the card's folder name parses to through its author's

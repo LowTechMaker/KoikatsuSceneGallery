@@ -107,7 +107,10 @@ public sealed partial class CardActionBar : StackPanel
             Icon = new FontIcon { Glyph = Glyphs.CopyLink },
         };
         AutomationProperties.SetAutomationId(addSource, "CardAction_AddSource");
-        addSource.Click += (_, _) => _ = ReidentifyDialog.ShowAsync(XamlRoot, path);
+        addSource.Click += (_, _) => UiEventGuard.Run(
+            App.Services.GetRequiredService<IAppLogger>(),
+            "Detail.AddSource",
+            () => ReidentifyDialog.ShowAsync(XamlRoot, path));
         menu.Items.Add(addSource);
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, Glyphs.CopyLink, "CardAction_CopyPath", () => CardFileActions.CopyPath(path, "Detail.CopyFilePath"));
