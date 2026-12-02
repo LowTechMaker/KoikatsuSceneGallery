@@ -76,6 +76,16 @@ public partial class App : Application
 
     private async Task OnLaunchedAsync(LaunchActivatedEventArgs args)
     {
+        // A start from the taskbar's jump list: start the game and quit, no window.
+        if (await LauncherJumpList.TryQuickLaunchAsync(
+                LauncherJumpList.LaunchArguments(args.Arguments),
+                Path.Combine(AppPaths.LocalFolder, AppFiles.LauncherState),
+                _logger))
+        {
+            Exit();
+            return;
+        }
+
         SettingsService.ConfigData? config = null;
         try
         {
@@ -287,6 +297,8 @@ public partial class App : Application
 
         ApplyCornerStyle(settingsViewModel.SquareCorners);
         _mainWindow = new MainWindow();
+        var launcher = Services.GetRequiredService<LauncherService>();
+        var launcherViewModel = Services.GetRequiredService<LauncherViewModel>();
         var metadataShutdown = new ShutdownCoordinator(
         [
             new(() => Task.WhenAll(characterGalleryViewModel.StopMetadataAsync(), _characterMetadataService.StopAsync()),
@@ -295,7 +307,8 @@ public partial class App : Application
                 _coordinateMetadataService.DisposePersistence),
             new(() => Task.WhenAll(galleryViewModel.StopMetadataAsync(), _sceneMetadataService.StopAsync()),
                 _sceneMetadataService.DisposePersistence),
-            new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose)
+            new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose),
+            new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); })
         ], ex => _logger.LogError("App.MetadataShutdown", ex));
         var closing = false;
         var closeAllowed = false;
@@ -416,6 +429,20 @@ public partial class App : Application
         Services.Add(new TagDictionaryService(_pluginService.Capabilities, _logger));
         Services.Add(_userCardRatings);
         Services.Add(new InstalledModService(_settingsService.LoadConfigAsync, _logger, () => settingsViewModel.ModAnalysisEnabled));
+        // The launcher keeps its installs in its own file; the first run seeds them
+        // from the mod settings' game folders, which it only reads.
+        var launcher = new LauncherService(
+            new LauncherStateStore(Path.Combine(AppPaths.LocalFolder, AppFiles.LauncherState)),
+            _logger,
+            LauncherPlatform.CurrentUserRegistry,
+            LauncherPlatform.DisplaySize,
+            LauncherService.IsAnyGameRunning,
+            () => LauncherPlatform.RunsAtLowIntegrity);
+        Services.Add(launcher);
+        Services.Add(new LauncherViewModel(launcher, _logger));
+        _ = launcher.LoadAsync(settingsViewModel.KoikatsuGameFolder, settingsViewModel.KoikatsuSunshineGameFolder)
+            .ContinueWith(task => _logger.LogError("Launcher.Load", task.Exception!), TaskContinuationOptions.OnlyOnFaulted);
+        LauncherJumpList.Attach(launcher, _logger);
         var cardStates = new CardStateService(new CardStateStore(), settingsViewModel, _logger);
         Services.Add(cardStates);
         // The galleries hide "not for me" cards themselves; they only need to

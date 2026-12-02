@@ -78,11 +78,16 @@ internal sealed class HomeFeatured : UserControl
     private readonly Grid _content = new();
     private int _index;
     private CardBase? _card;
+    private readonly bool _compact;
 
     /// <summary>Open was clicked (or the picture): the card, among the dealt hand.</summary>
     public event Action<HomeShelf, CardBase>? CardInvoked;
 
-    public HomeFeatured(HomeViewModel home)
+    /// <param name="compact">
+    /// The launcher's news panel: one narrow column, the picture over the title and
+    /// author; rating, tags and the queue button left to the recommended page.
+    /// </param>
+    public HomeFeatured(HomeViewModel home, bool compact = false)
     {
         _home = home;
         AutomationProperties.SetAutomationId(this, "HomeFeatured");
@@ -121,9 +126,22 @@ internal sealed class HomeFeatured : UserControl
         info.Children.Add(actions);
         info.Children.Add(_strip);
 
-        _content.ColumnSpacing = 20;
-        _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MaxWidth = UiMetrics.HomeFeaturedMaxPictureWidth });
-        _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        if (compact)
+        {
+            _content.RowSpacing = 10;
+            _content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _rating.Visibility = Visibility.Collapsed;
+            _tags.Visibility = Visibility.Collapsed;
+            actions.Visibility = Visibility.Collapsed;
+            _title.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+        }
+        else
+        {
+            _content.ColumnSpacing = 20;
+            _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MaxWidth = UiMetrics.HomeFeaturedMaxPictureWidth });
+            _content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        }
         // Under the picture, a thin bar filling up to the next turn (CardMotion.Countdown):
         // it says the card changes by itself, and when; empty while held still.
         var countdownTrack = new Grid
@@ -137,8 +155,10 @@ internal sealed class HomeFeatured : UserControl
         pictureColumn.Children.Add(pictureButton);
         pictureColumn.Children.Add(countdownTrack);
         _content.Children.Add(pictureColumn);
-        Grid.SetColumn(info, 1);
+        if (compact) Grid.SetRow(info, 1);
+        else Grid.SetColumn(info, 1);
         _content.Children.Add(info);
+        _compact = compact;
         // The picture at the cards' own shape, as wide as its column lets it be.
         // Its height from the width the column really gives it (never more than
         // the maximum): measured before the column's cap applied, it came out
@@ -270,7 +290,7 @@ internal sealed class HomeFeatured : UserControl
             ? scene.Rating switch { SceneRating.R18G => RatingLabels.R18G, SceneRating.R18 => RatingLabels.R18, _ => RatingLabels.General }
             : "";
         _tags.Text = string.Join("  ·  ", info.Tags.Take(UiMetrics.HomeFeaturedTags));
-        _tags.Visibility = info.Tags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _tags.Visibility = !_compact && info.Tags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var source = new BitmapImage { DecodePixelWidth = UiMetrics.HomeFeaturedDecodeWidth, UriSource = new Uri(card.FilePath) };
         _picture.Source = source;
         _backdrop.Source = source;

@@ -2206,6 +2206,12 @@
   <data name="Activity_ImportAnalysis" xml:space="preserve">
     <value>Looking up the files to import</value>
   </data>
+  <data name="Activity_LauncherRunning" xml:space="preserve">
+    <value>Game running</value>
+  </data>
+  <data name="Activity_LauncherHealthCheck" xml:space="preserve">
+    <value>Checking game installation</value>
+  </data>
   <data name="Drop_Caption" xml:space="preserve">
     <value>Import</value>
   </data>
@@ -2368,7 +2374,7 @@
   <data name="Settings_CategoryPicker.AutomationProperties.Name" xml:space="preserve">
     <value>Settings category</value>
   </data>
-  <data name="Nav_Home.Content" xml:space="preserve"><value>Home</value></data>
+  <data name="Nav_Home.Content" xml:space="preserve"><value>Launcher</value></data>
   <data name="Home_Header.Title" xml:space="preserve"><value>What to play</value></data>
   <data name="Home_Header.Subtitle" xml:space="preserve"><value>Scenes you queued, a few dealt at random, the ones you used lately and your favourites.</value></data>
   <data name="Home_Queued" xml:space="preserve"><value>Want to try</value></data>
@@ -2528,4 +2534,138 @@
   <data name="Home_ShelfCount" xml:space="preserve"><value>{0} cards</value></data>
   <data name="Home_NewThisWeek" xml:space="preserve"><value>New this week</value></data>
   <data name="Home_ThemesRerollLabel.Text" xml:space="preserve"><value>New themes</value></data>
+  <data name="Nav_Recommended.Content" xml:space="preserve"><value>Recommended</value></data>
+  <data name="Settings_LauncherHeader.Text" xml:space="preserve"><value>Launcher</value></data>
+  <data name="SC_LauncherInstalls.Header" xml:space="preserve"><value>Game installs</value></data>
+  <data name="SC_LauncherInstalls.Description" xml:space="preserve"><value>The game folders the launcher can start, one per plugin branch. Separate from the mod folders above.</value></data>
+  <data name="SC_LauncherInstallsButton.Content" xml:space="preserve"><value>Manage…</value></data>
+  <data name="SC_LauncherHideVr.Header" xml:space="preserve"><value>Hide VR options</value></data>
+  <data name="SC_LauncherHideVr.Description" xml:space="preserve"><value>The start button's menu leaves out every VR entry, even where the game has one.</value></data>
+  <data name="LauncherInstalls_Title" xml:space="preserve"><value>Game installs</value></data>
+  <data name="LauncherInstalls_Intro" xml:space="preserve"><value>Each install is one game folder with its own plugins. The launcher starts whichever one is active; no files are moved between them.</value></data>
+  <data name="LauncherInstalls_Empty" xml:space="preserve"><value>No installs yet. Add a game folder to start.</value></data>
+  <data name="LauncherInstalls_Add" xml:space="preserve"><value>Add game folder…</value></data>
+  <data name="LauncherInstalls_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="LauncherInstalls_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="LauncherInstalls_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="LauncherInstalls_Game" xml:space="preserve"><value>Game</value></data>
+  <data name="LauncherInstalls_Background" xml:space="preserve"><value>Background</value></data>
+  <data name="LauncherInstalls_BackgroundCustom" xml:space="preserve"><value>Chosen picture</value></data>
+  <data name="LauncherInstalls_BackgroundRandom" xml:space="preserve"><value>Random scene card</value></data>
+  <data name="LauncherInstalls_PickFolder" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="LauncherInstalls_PickImage" xml:space="preserve"><value>Choose picture…</value></data>
+  <data name="LauncherInstalls_ClearImage" xml:space="preserve"><value>Default picture</value></data>
+  <data name="LauncherInstalls_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="LauncherInstalls_NoGameExe" xml:space="preserve"><value>No game exe found in this folder (Koikatu.exe or KoikatsuSunshine.exe).</value></data>
+  <data name="LauncherInstalls_PathTooLong" xml:space="preserve"><value>The path is long; the game can misbehave in long paths.</value></data>
+  <data name="LauncherInstalls_ImageLabel" xml:space="preserve"><value>Picture: {0}</value></data>
+  <data name="LauncherInstalls_ImageDefault" xml:space="preserve"><value>the game's LauncherBG.png, if any</value></data>
+  <data name="Launcher_Game_Koikatsu" xml:space="preserve"><value>Koikatsu</value></data>
+  <data name="Launcher_Game_KoikatsuSunshine" xml:space="preserve"><value>Koikatsu Sunshine</value></data>
+  <data name="Launcher_LowIntegrity.Title" xml:space="preserve"><value>Running at low integrity</value></data>
+  <data name="Launcher_LowIntegrity.Message" xml:space="preserve"><value>This copy of the app runs at low integrity, and a game it starts may not be able to save into its UserData folder. Start the game from its own folder, or run a packaged build.</value></data>
+  <data name="Launcher_Recommended.Text" xml:space="preserve"><value>Recommended</value></data>
+  <data name="Launcher_SeeMore.Content" xml:space="preserve"><value>See more</value></data>
+  <data name="Launcher_Folders.Text" xml:space="preserve"><value>Folders</value></data>
+  <data name="Launcher_GameSettings.Text" xml:space="preserve"><value>Game settings</value></data>
+  <data name="Launcher_NoInstall" xml:space="preserve"><value>No game install</value></data>
+  <data name="Launcher_NoInstallHint" xml:space="preserve"><value>Add one to start the game from here</value></data>
+  <data name="Launcher_SetUp" xml:space="preserve"><value>Set up</value></data>
+  <data name="Launcher_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Launcher_Start" xml:space="preserve"><value>Start game</value></data>
+  <data name="Launcher_ManageInstalls" xml:space="preserve"><value>Manage installs…</value></data>
+  <data name="Launcher_NothingElse" xml:space="preserve"><value>Nothing else to start</value></data>
+  <data name="Launcher_KKManager" xml:space="preserve"><value>KKManager</value></data>
+  <data name="Launcher_Section_Launch" xml:space="preserve">
+    <value>Launch</value>
+  </data>
+  <data name="Launcher_Section_Tools" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="Launcher_StartFailed" xml:space="preserve"><value>Could not start {0}.</value></data>
+  <data name="Launcher_Target_Game" xml:space="preserve"><value>Game</value></data>
+  <data name="Launcher_Target_Studio" xml:space="preserve"><value>Studio</value></data>
+  <data name="Launcher_Target_GameVr" xml:space="preserve"><value>VR</value></data>
+  <data name="Launcher_Target_StudioVr" xml:space="preserve"><value>Studio VR</value></data>
+  <data name="Launcher_Target_OfficialVr" xml:space="preserve"><value>Official VR (Free H)</value></data>
+  <data name="Launcher_Target_VrTheater" xml:space="preserve"><value>VR Theater</value></data>
+  <data name="Launcher_Folder_Root" xml:space="preserve"><value>Game folder</value></data>
+  <data name="Launcher_Folder_UserData" xml:space="preserve"><value>UserData</value></data>
+  <data name="Launcher_Folder_StudioScenes" xml:space="preserve"><value>Studio scenes</value></data>
+  <data name="Launcher_Folder_FemaleCharacters" xml:space="preserve"><value>Female characters</value></data>
+  <data name="Launcher_Folder_MaleCharacters" xml:space="preserve"><value>Male characters</value></data>
+  <data name="Launcher_Folder_Screenshots" xml:space="preserve"><value>Screenshots</value></data>
+  <data name="Launcher_Folder_Housing" xml:space="preserve"><value>Housing</value></data>
+  <data name="Launcher_Folder_Mods" xml:space="preserve"><value>mods</value></data>
+  <data name="Launcher_Folder_BepInEx" xml:space="preserve"><value>BepInEx</value></data>
+  <data name="Launcher_Folder_Manual" xml:space="preserve"><value>Manual</value></data>
+  <data name="GameSettings_Title" xml:space="preserve"><value>Game settings</value></data>
+  <data name="GameSettings_DisplayHeader" xml:space="preserve"><value>Display</value></data>
+  <data name="GameSettings_Resolution" xml:space="preserve"><value>Resolution</value></data>
+  <data name="GameSettings_ResolutionMatch" xml:space="preserve"><value>Match monitor ({0})</value></data>
+  <data name="GameSettings_ResolutionMatchUnknown" xml:space="preserve"><value>Match monitor</value></data>
+  <data name="GameSettings_Quality" xml:space="preserve"><value>Quality</value></data>
+  <data name="GameSettings_QualityPerformance" xml:space="preserve"><value>Performance</value></data>
+  <data name="GameSettings_QualityNormal" xml:space="preserve"><value>Normal</value></data>
+  <data name="GameSettings_QualityHigh" xml:space="preserve"><value>Quality</value></data>
+  <data name="GameSettings_Display" xml:space="preserve"><value>Monitor</value></data>
+  <data name="GameSettings_DisplayN" xml:space="preserve"><value>Monitor {0}</value></data>
+  <data name="GameSettings_FullScreen" xml:space="preserve"><value>Full screen</value></data>
+  <data name="GameSettings_Corrupted" xml:space="preserve"><value>UserData/setup.xml could not be read; defaults are shown. Saving writes a new file.</value></data>
+  <data name="GameSettings_BepInExHeader" xml:space="preserve"><value>BepInEx</value></data>
+  <data name="GameSettings_Console" xml:space="preserve"><value>Console window</value></data>
+  <data name="GameSettings_ConsoleUnknown" xml:space="preserve"><value>BepInEx.cfg has no console setting yet; start the game once first.</value></data>
+  <data name="GameSettings_Plugins" xml:space="preserve"><value>Plugins</value></data>
+  <data name="GameSettings_Saved" xml:space="preserve"><value>Game settings saved.</value></data>
+  <data name="GameSettings_SaveFailed" xml:space="preserve"><value>Could not save: {0}</value></data>
+  <data name="Launcher_More.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>More</value></data>
+  <data name="Launcher_More.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>More</value></data>
+  <data name="Launcher_HealthCheck" xml:space="preserve"><value>Health check</value></data>
+  <data name="Launcher_MinimizeWhileRunning" xml:space="preserve"><value>Minimize while the game runs</value></data>
+  <data name="Launcher_PlayedTotal" xml:space="preserve"><value>Played {0}</value></data>
+  <data name="Launcher_LastPlayed" xml:space="preserve"><value>last played {0}</value></data>
+  <data name="Launcher_DurationHours" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="Launcher_DurationMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="Launcher_Today" xml:space="preserve"><value>today</value></data>
+  <data name="Launcher_Yesterday" xml:space="preserve"><value>yesterday</value></data>
+  <data name="Launcher_DaysAgo" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="Launcher_MadeScenes" xml:space="preserve"><value>{0} scenes</value></data>
+  <data name="Launcher_MadeCharacters" xml:space="preserve"><value>{0} characters</value></data>
+  <data name="Launcher_MadeOutfits" xml:space="preserve"><value>{0} outfits</value></data>
+  <data name="Launcher_MadeScreenshots" xml:space="preserve"><value>{0} screenshots</value></data>
+  <data name="Launcher_MadeList" xml:space="preserve"><value>Saved {0}.</value></data>
+  <data name="Launcher_ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="Launcher_MadeNothing" xml:space="preserve"><value>Nothing new was saved.</value></data>
+  <data name="Launcher_CrashedWithCode" xml:space="preserve"><value>The game ended abnormally (exit code {0})</value></data>
+  <data name="Launcher_Crashed" xml:space="preserve"><value>The game ended abnormally</value></data>
+  <data name="Launcher_SessionEnded" xml:space="preserve"><value>Played {0}</value></data>
+  <data name="Launcher_LogErrors" xml:space="preserve"><value>The BepInEx log has {0} errors, mostly from {1}.</value></data>
+  <data name="Launcher_LogDetails" xml:space="preserve"><value>Show summary</value></data>
+  <data name="Launcher_LogCounts" xml:space="preserve"><value>{0} fatal, {1} errors, {2} warnings.</value></data>
+  <data name="Launcher_LogSources" xml:space="preserve"><value>Where they come from</value></data>
+  <data name="Launcher_LogFirstErrors" xml:space="preserve"><value>First errors</value></data>
+  <data name="Launcher_LogTail" xml:space="preserve"><value>Last lines of the log</value></data>
+  <data name="Launcher_LogTitle" xml:space="preserve"><value>BepInEx log summary</value></data>
+  <data name="Launcher_OpenLog" xml:space="preserve"><value>Open log</value></data>
+  <data name="Launcher_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Health_FolderMissing" xml:space="preserve"><value>The game folder is missing: {0}</value></data>
+  <data name="Health_ExeMissing" xml:space="preserve"><value>The game's exe is not in the folder.</value></data>
+  <data name="Health_PathTooLong" xml:space="preserve"><value>The folder path is long ({0} characters); the game can misbehave on long paths.</value></data>
+  <data name="Health_LowDiskSpace" xml:space="preserve"><value>Only {0} free on the game's drive.</value></data>
+  <data name="Health_NoBepInEx" xml:space="preserve"><value>BepInEx is not installed; plugins will not load.</value></data>
+  <data name="Health_SetupCorrupted" xml:space="preserve"><value>UserData/setup.xml cannot be read; save the game settings once to fix it.</value></data>
+  <data name="Health_PluginConflict" xml:space="preserve"><value>Conflicting plugins: {0}</value></data>
+  <data name="Health_UserDataNotWritable" xml:space="preserve"><value>UserData cannot be written; the game cannot save cards or scenes.</value></data>
+  <data name="Health_AlreadyRunning" xml:space="preserve"><value>The game or Studio is already running.</value></data>
+  <data name="Health_LowIntegrity" xml:space="preserve"><value>This app runs at low integrity; a game it starts may not be able to save.</value></data>
+  <data name="Health_BarTitle" xml:space="preserve"><value>{0} things to check</value></data>
+  <data name="Health_ConfirmTitle" xml:space="preserve"><value>Problems found before starting</value></data>
+  <data name="Health_StartAnyway" xml:space="preserve"><value>Start anyway</value></data>
+  <data name="Health_DialogTitle" xml:space="preserve"><value>Health check</value></data>
+  <data name="Health_AllGood" xml:space="preserve"><value>Everything looks fine.</value></data>
+  <data name="JumpList_Start" xml:space="preserve"><value>Start {0}</value></data>
+  <data name="JumpList_Studio" xml:space="preserve"><value>{0} Studio</value></data>
+  <data name="JumpList_Group" xml:space="preserve"><value>Games</value></data>
+  <data name="Health_BarFirstAndMore" xml:space="preserve"><value>{0} (and {1} more)</value></data>
+  <data name="Health_ShowAll" xml:space="preserve"><value>Show all</value></data>
 </root>

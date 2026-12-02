@@ -917,6 +917,26 @@ public sealed partial class SettingsPage : Page
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LayoutMigration", async () =>
             await Controls.LayoutMigrationDialog.ShowAsync(XamlRoot));
 
+    private void LauncherInstalls_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherInstalls", async () =>
+            await LauncherInstallsDialog.ShowAsync(XamlRoot, App.Services.GetRequiredService<LauncherService>()));
+
+    private bool _settingHideVr;
+
+    private void LauncherHideVrToggle_Loaded(object sender, RoutedEventArgs e)
+    {
+        _settingHideVr = true;
+        LauncherHideVrToggle.IsOn = App.Services.GetRequiredService<LauncherService>().State.HideVr;
+        _settingHideVr = false;
+    }
+
+    private void LauncherHideVrToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_settingHideVr) return;
+        App.Services.GetRequiredService<LauncherService>().SetHideVrAsync(LauncherHideVrToggle.IsOn)
+            .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherHideVr");
+    }
+
     private void RestartApp_Click(object sender, RoutedEventArgs e)
     {
         Microsoft.Windows.AppLifecycle.AppInstance.Restart(string.Empty);

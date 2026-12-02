@@ -21,6 +21,28 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!--  The launcher's art, under the title bar and the pane as well as the
+              page (user request, after the CakePlease launcher). Filled and
+              shown only while the launcher page is (ShowLauncherChrome).  -->
+        <Grid
+            x:Name="LauncherBackdropHost"
+            Grid.RowSpan="2"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <Grid x:Name="LauncherBackdropSlot" />
+            <!--  A soft shade behind the pane's icons, fading into the art.  -->
+            <Rectangle Width="200" HorizontalAlignment="Left">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Offset="0" Color="#CC0C0C12" />
+                        <GradientStop Offset="0.3" Color="#800C0C12" />
+                        <GradientStop Offset="0.65" Color="#260C0C12" />
+                        <GradientStop Offset="1" Color="#000C0C12" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+        </Grid>
+
         <TitleBar
             x:Name="AppTitleBar"
             BackRequested="TitleBar_BackRequested"
@@ -335,6 +357,28 @@
             IsSettingsVisible="True"
             ItemInvoked="NavView_ItemInvoked"
             SelectionChanged="NavView_SelectionChanged">
+            <!--  The content area's fill and outline, as our own brushes so the
+                  launcher can fade them out and let its art show through
+                  (ShowLauncherChrome sets their opacity); the same colours as
+                  the defaults otherwise.  -->
+            <NavigationView.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource LayerFillColorDefault}" />
+                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="{ThemeResource CardStrokeColorDefault}" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource LayerFillColorDefault}" />
+                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="{ThemeResource CardStrokeColorDefault}" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <!--  The start page. First because it is where "what do I
                       play now" gets answered; the library below is where you
@@ -348,6 +392,17 @@
                     ToolTipService.ToolTip="{x:Null}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="{StaticResource GlyphHome}" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <!--  The former home page, now that the launcher is the start page.  -->
+                <NavigationViewItem
+                    x:Name="RecommendedNavItem"
+                    x:Uid="Nav_Recommended"
+                    AutomationProperties.AutomationId="RecommendedNavItem"
+                    Tag="recommended"
+                    ToolTipService.ToolTip="{x:Null}">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE734;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem

@@ -2206,6 +2206,12 @@
   <data name="Activity_ImportAnalysis" xml:space="preserve">
     <value>正在查詢待匯入檔案的來源</value>
   </data>
+  <data name="Activity_LauncherRunning" xml:space="preserve">
+    <value>遊戲執行中</value>
+  </data>
+  <data name="Activity_LauncherHealthCheck" xml:space="preserve">
+    <value>正在檢查遊戲安裝與外掛</value>
+  </data>
   <data name="Drop_Caption" xml:space="preserve">
     <value>匯入</value>
   </data>
@@ -2368,7 +2374,7 @@
   <data name="Settings_CategoryPicker.AutomationProperties.Name" xml:space="preserve">
     <value>設定分類</value>
   </data>
-  <data name="Nav_Home.Content" xml:space="preserve"><value>首頁</value></data>
+  <data name="Nav_Home.Content" xml:space="preserve"><value>啟動器</value></data>
   <data name="Home_Header.Title" xml:space="preserve"><value>今天玩什麼</value></data>
   <data name="Home_Header.Subtitle" xml:space="preserve"><value>想試的、隨手翻到的、最近玩過的和喜歡的場景。</value></data>
   <data name="Home_Queued" xml:space="preserve"><value>想試</value></data>
@@ -2528,4 +2534,138 @@
   <data name="Home_ShelfCount" xml:space="preserve"><value>{0} 張卡片</value></data>
   <data name="Home_NewThisWeek" xml:space="preserve"><value>本週新增</value></data>
   <data name="Home_ThemesRerollLabel.Text" xml:space="preserve"><value>換一批主題</value></data>
+  <data name="Nav_Recommended.Content" xml:space="preserve"><value>推薦</value></data>
+  <data name="Settings_LauncherHeader.Text" xml:space="preserve"><value>啟動器</value></data>
+  <data name="SC_LauncherInstalls.Header" xml:space="preserve"><value>遊戲安裝</value></data>
+  <data name="SC_LauncherInstalls.Description" xml:space="preserve"><value>啟動器可以啟動的遊戲資料夾，每個插件分支一份。與上方的 Mod 資料夾分開。</value></data>
+  <data name="SC_LauncherInstallsButton.Content" xml:space="preserve"><value>管理…</value></data>
+  <data name="SC_LauncherHideVr.Header" xml:space="preserve"><value>隱藏 VR 選項</value></data>
+  <data name="SC_LauncherHideVr.Description" xml:space="preserve"><value>開始按鈕的選單不列出任何 VR 項目，即使遊戲有 VR。</value></data>
+  <data name="LauncherInstalls_Title" xml:space="preserve"><value>遊戲安裝</value></data>
+  <data name="LauncherInstalls_Intro" xml:space="preserve"><value>每份安裝是一個帶有自己插件的遊戲資料夾。啟動器會啟動目前選定的那份，不會在它們之間搬移檔案。</value></data>
+  <data name="LauncherInstalls_Empty" xml:space="preserve"><value>還沒有安裝。新增一個遊戲資料夾即可開始。</value></data>
+  <data name="LauncherInstalls_Add" xml:space="preserve"><value>新增遊戲資料夾…</value></data>
+  <data name="LauncherInstalls_Save" xml:space="preserve"><value>儲存</value></data>
+  <data name="LauncherInstalls_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="LauncherInstalls_Name" xml:space="preserve"><value>名稱</value></data>
+  <data name="LauncherInstalls_Game" xml:space="preserve"><value>遊戲</value></data>
+  <data name="LauncherInstalls_Background" xml:space="preserve"><value>背景</value></data>
+  <data name="LauncherInstalls_BackgroundCustom" xml:space="preserve"><value>自選圖片</value></data>
+  <data name="LauncherInstalls_BackgroundRandom" xml:space="preserve"><value>隨機場景卡</value></data>
+  <data name="LauncherInstalls_PickFolder" xml:space="preserve"><value>選擇資料夾…</value></data>
+  <data name="LauncherInstalls_PickImage" xml:space="preserve"><value>選擇圖片…</value></data>
+  <data name="LauncherInstalls_ClearImage" xml:space="preserve"><value>預設圖片</value></data>
+  <data name="LauncherInstalls_Remove" xml:space="preserve"><value>移除</value></data>
+  <data name="LauncherInstalls_NoGameExe" xml:space="preserve"><value>此資料夾中找不到遊戲程式（Koikatu.exe 或 KoikatsuSunshine.exe）。</value></data>
+  <data name="LauncherInstalls_PathTooLong" xml:space="preserve"><value>路徑較長，遊戲在長路徑下可能出問題。</value></data>
+  <data name="LauncherInstalls_ImageLabel" xml:space="preserve"><value>圖片：{0}</value></data>
+  <data name="LauncherInstalls_ImageDefault" xml:space="preserve"><value>遊戲的 LauncherBG.png（如有）</value></data>
+  <data name="Launcher_Game_Koikatsu" xml:space="preserve"><value>戀活</value></data>
+  <data name="Launcher_Game_KoikatsuSunshine" xml:space="preserve"><value>戀活 Sunshine</value></data>
+  <data name="Launcher_LowIntegrity.Title" xml:space="preserve"><value>以低完整性層級執行</value></data>
+  <data name="Launcher_LowIntegrity.Message" xml:space="preserve"><value>此程式以低完整性層級執行，由它啟動的遊戲可能無法寫入 UserData。請從遊戲資料夾啟動，或使用打包版本。</value></data>
+  <data name="Launcher_Recommended.Text" xml:space="preserve"><value>推薦</value></data>
+  <data name="Launcher_SeeMore.Content" xml:space="preserve"><value>看更多</value></data>
+  <data name="Launcher_Folders.Text" xml:space="preserve"><value>資料夾</value></data>
+  <data name="Launcher_GameSettings.Text" xml:space="preserve"><value>遊戲設定</value></data>
+  <data name="Launcher_NoInstall" xml:space="preserve"><value>沒有遊戲安裝</value></data>
+  <data name="Launcher_NoInstallHint" xml:space="preserve"><value>新增一份即可從這裡啟動遊戲</value></data>
+  <data name="Launcher_SetUp" xml:space="preserve"><value>設定</value></data>
+  <data name="Launcher_Running" xml:space="preserve"><value>執行中</value></data>
+  <data name="Launcher_Start" xml:space="preserve"><value>開始遊戲</value></data>
+  <data name="Launcher_ManageInstalls" xml:space="preserve"><value>管理安裝…</value></data>
+  <data name="Launcher_NothingElse" xml:space="preserve"><value>沒有其他可啟動的程式</value></data>
+  <data name="Launcher_KKManager" xml:space="preserve"><value>KKManager</value></data>
+  <data name="Launcher_Section_Launch" xml:space="preserve">
+    <value>啟動</value>
+  </data>
+  <data name="Launcher_Section_Tools" xml:space="preserve">
+    <value>工具</value>
+  </data>
+  <data name="Launcher_StartFailed" xml:space="preserve"><value>無法啟動 {0}。</value></data>
+  <data name="Launcher_Target_Game" xml:space="preserve"><value>遊戲</value></data>
+  <data name="Launcher_Target_Studio" xml:space="preserve"><value>Studio</value></data>
+  <data name="Launcher_Target_GameVr" xml:space="preserve"><value>VR</value></data>
+  <data name="Launcher_Target_StudioVr" xml:space="preserve"><value>Studio VR</value></data>
+  <data name="Launcher_Target_OfficialVr" xml:space="preserve"><value>官方 VR（Free H）</value></data>
+  <data name="Launcher_Target_VrTheater" xml:space="preserve"><value>VR Theater</value></data>
+  <data name="Launcher_Folder_Root" xml:space="preserve"><value>遊戲資料夾</value></data>
+  <data name="Launcher_Folder_UserData" xml:space="preserve"><value>UserData</value></data>
+  <data name="Launcher_Folder_StudioScenes" xml:space="preserve"><value>Studio 場景</value></data>
+  <data name="Launcher_Folder_FemaleCharacters" xml:space="preserve"><value>女性角色</value></data>
+  <data name="Launcher_Folder_MaleCharacters" xml:space="preserve"><value>男性角色</value></data>
+  <data name="Launcher_Folder_Screenshots" xml:space="preserve"><value>截圖</value></data>
+  <data name="Launcher_Folder_Housing" xml:space="preserve"><value>房屋</value></data>
+  <data name="Launcher_Folder_Mods" xml:space="preserve"><value>mods</value></data>
+  <data name="Launcher_Folder_BepInEx" xml:space="preserve"><value>BepInEx</value></data>
+  <data name="Launcher_Folder_Manual" xml:space="preserve"><value>說明書</value></data>
+  <data name="GameSettings_Title" xml:space="preserve"><value>遊戲設定</value></data>
+  <data name="GameSettings_DisplayHeader" xml:space="preserve"><value>顯示</value></data>
+  <data name="GameSettings_Resolution" xml:space="preserve"><value>解析度</value></data>
+  <data name="GameSettings_ResolutionMatch" xml:space="preserve"><value>跟隨螢幕（{0}）</value></data>
+  <data name="GameSettings_ResolutionMatchUnknown" xml:space="preserve"><value>跟隨螢幕</value></data>
+  <data name="GameSettings_Quality" xml:space="preserve"><value>畫質</value></data>
+  <data name="GameSettings_QualityPerformance" xml:space="preserve"><value>效能</value></data>
+  <data name="GameSettings_QualityNormal" xml:space="preserve"><value>一般</value></data>
+  <data name="GameSettings_QualityHigh" xml:space="preserve"><value>高畫質</value></data>
+  <data name="GameSettings_Display" xml:space="preserve"><value>顯示器</value></data>
+  <data name="GameSettings_DisplayN" xml:space="preserve"><value>顯示器 {0}</value></data>
+  <data name="GameSettings_FullScreen" xml:space="preserve"><value>全螢幕</value></data>
+  <data name="GameSettings_Corrupted" xml:space="preserve"><value>無法讀取 UserData/setup.xml，顯示的是預設值。儲存會寫入新檔案。</value></data>
+  <data name="GameSettings_BepInExHeader" xml:space="preserve"><value>BepInEx</value></data>
+  <data name="GameSettings_Console" xml:space="preserve"><value>主控台視窗</value></data>
+  <data name="GameSettings_ConsoleUnknown" xml:space="preserve"><value>BepInEx.cfg 尚無主控台設定，請先啟動一次遊戲。</value></data>
+  <data name="GameSettings_Plugins" xml:space="preserve"><value>插件</value></data>
+  <data name="GameSettings_Saved" xml:space="preserve"><value>遊戲設定已儲存。</value></data>
+  <data name="GameSettings_SaveFailed" xml:space="preserve"><value>無法儲存：{0}</value></data>
+  <data name="Launcher_More.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多</value></data>
+  <data name="Launcher_More.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多</value></data>
+  <data name="Launcher_HealthCheck" xml:space="preserve"><value>健康檢查</value></data>
+  <data name="Launcher_MinimizeWhileRunning" xml:space="preserve"><value>遊戲執行時最小化</value></data>
+  <data name="Launcher_PlayedTotal" xml:space="preserve"><value>已遊玩 {0}</value></data>
+  <data name="Launcher_LastPlayed" xml:space="preserve"><value>上次 {0}</value></data>
+  <data name="Launcher_DurationHours" xml:space="preserve"><value>{0} 小時 {1} 分</value></data>
+  <data name="Launcher_DurationMinutes" xml:space="preserve"><value>{0} 分鐘</value></data>
+  <data name="Launcher_Today" xml:space="preserve"><value>今天</value></data>
+  <data name="Launcher_Yesterday" xml:space="preserve"><value>昨天</value></data>
+  <data name="Launcher_DaysAgo" xml:space="preserve"><value>{0} 天前</value></data>
+  <data name="Launcher_MadeScenes" xml:space="preserve"><value>{0} 個場景</value></data>
+  <data name="Launcher_MadeCharacters" xml:space="preserve"><value>{0} 個角色</value></data>
+  <data name="Launcher_MadeOutfits" xml:space="preserve"><value>{0} 套服裝</value></data>
+  <data name="Launcher_MadeScreenshots" xml:space="preserve"><value>{0} 張截圖</value></data>
+  <data name="Launcher_MadeList" xml:space="preserve"><value>新增了 {0}。</value></data>
+  <data name="Launcher_ListSeparator" xml:space="preserve"><value>、</value></data>
+  <data name="Launcher_MadeNothing" xml:space="preserve"><value>這次沒有新存檔。</value></data>
+  <data name="Launcher_CrashedWithCode" xml:space="preserve"><value>遊戲異常結束（結束代碼 {0}）</value></data>
+  <data name="Launcher_Crashed" xml:space="preserve"><value>遊戲異常結束</value></data>
+  <data name="Launcher_SessionEnded" xml:space="preserve"><value>本次遊玩 {0}</value></data>
+  <data name="Launcher_LogErrors" xml:space="preserve"><value>BepInEx 日誌有 {0} 個錯誤，主要來自 {1}。</value></data>
+  <data name="Launcher_LogDetails" xml:space="preserve"><value>查看摘要</value></data>
+  <data name="Launcher_LogCounts" xml:space="preserve"><value>{0} 個致命錯誤、{1} 個錯誤、{2} 個警告。</value></data>
+  <data name="Launcher_LogSources" xml:space="preserve"><value>主要來源</value></data>
+  <data name="Launcher_LogFirstErrors" xml:space="preserve"><value>最先出現的錯誤</value></data>
+  <data name="Launcher_LogTail" xml:space="preserve"><value>日誌最後幾行</value></data>
+  <data name="Launcher_LogTitle" xml:space="preserve"><value>BepInEx 日誌摘要</value></data>
+  <data name="Launcher_OpenLog" xml:space="preserve"><value>開啟日誌</value></data>
+  <data name="Launcher_Close" xml:space="preserve"><value>關閉</value></data>
+  <data name="Health_FolderMissing" xml:space="preserve"><value>找不到遊戲資料夾：{0}</value></data>
+  <data name="Health_ExeMissing" xml:space="preserve"><value>資料夾裡沒有遊戲執行檔。</value></data>
+  <data name="Health_PathTooLong" xml:space="preserve"><value>資料夾路徑較長（{0} 個字元），遊戲在長路徑下可能出問題。</value></data>
+  <data name="Health_LowDiskSpace" xml:space="preserve"><value>遊戲所在磁碟只剩 {0}。</value></data>
+  <data name="Health_NoBepInEx" xml:space="preserve"><value>沒有安裝 BepInEx，插件不會載入。</value></data>
+  <data name="Health_SetupCorrupted" xml:space="preserve"><value>無法讀取 UserData/setup.xml；在遊戲設定裡儲存一次即可修復。</value></data>
+  <data name="Health_PluginConflict" xml:space="preserve"><value>插件衝突：{0}</value></data>
+  <data name="Health_UserDataNotWritable" xml:space="preserve"><value>無法寫入 UserData，遊戲將無法儲存角色卡或場景。</value></data>
+  <data name="Health_AlreadyRunning" xml:space="preserve"><value>遊戲或 Studio 已在執行。</value></data>
+  <data name="Health_LowIntegrity" xml:space="preserve"><value>本應用以低完整性層級執行，由它啟動的遊戲可能無法存檔。</value></data>
+  <data name="Health_BarTitle" xml:space="preserve"><value>{0} 項需要注意</value></data>
+  <data name="Health_ConfirmTitle" xml:space="preserve"><value>啟動前發現問題</value></data>
+  <data name="Health_StartAnyway" xml:space="preserve"><value>仍要啟動</value></data>
+  <data name="Health_DialogTitle" xml:space="preserve"><value>健康檢查</value></data>
+  <data name="Health_AllGood" xml:space="preserve"><value>一切正常。</value></data>
+  <data name="JumpList_Start" xml:space="preserve"><value>啟動 {0}</value></data>
+  <data name="JumpList_Studio" xml:space="preserve"><value>{0} Studio</value></data>
+  <data name="JumpList_Group" xml:space="preserve"><value>遊戲</value></data>
+  <data name="Health_BarFirstAndMore" xml:space="preserve"><value>{0}（另有 {1} 項）</value></data>
+  <data name="Health_ShowAll" xml:space="preserve"><value>查看全部</value></data>
 </root>

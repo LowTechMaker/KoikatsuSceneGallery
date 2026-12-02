@@ -494,6 +494,27 @@
                             <Button x:Uid="SC_LayoutMigrationButton" AutomationProperties.AutomationId="SettingsLayoutMigrationButton" Click="LayoutMigration_Click" />
                         </controls:SettingsCard>
 
+                        <!-- Launcher: its own installs (launcher.json), apart from the mod folders above. -->
+                        <TextBlock
+                            x:Uid="Settings_LauncherHeader"
+                            Margin="1,20,0,4"
+                            Style="{StaticResource SectionTitleTextBlockStyle}" />
+
+                        <controls:SettingsCard x:Uid="SC_LauncherInstalls" AutomationProperties.AutomationId="SettingsLauncherInstallsCard">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7FC;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <Button x:Uid="SC_LauncherInstallsButton" AutomationProperties.AutomationId="SettingsLauncherInstallsButton" Click="LauncherInstalls_Click" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard x:Uid="SC_LauncherHideVr">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7B3;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch x:Name="LauncherHideVrToggle" AutomationProperties.AutomationId="SettingsLauncherHideVrToggle"
+                                          Loaded="LauncherHideVrToggle_Loaded" Toggled="LauncherHideVrToggle_Toggled" />
+                        </controls:SettingsCard>
+
 
                     </StackPanel>
                 </ScrollViewer>

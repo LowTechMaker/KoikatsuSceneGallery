@@ -97,8 +97,13 @@ public sealed partial class MainWindow : Window
         BuildRatingFilterMenu();
         ApplyRatingFilter();
         settings.RatingFilterChanged += () => DispatcherQueue.TryEnqueue(ApplyRatingFilter);
+        Closed += (_, _) =>
+        {
+            CleanupLauncherChrome();
+            CleanupActivity();
+        };
 
-        NavFrame.Navigate(typeof(HomePage));
+        NavFrame.Navigate(typeof(LauncherPage));
     }
 
     private void ImportViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -522,7 +527,8 @@ public sealed partial class MainWindow : Window
     {
         if (RatingFilterFrame is null) return;
         var enabled = App.Services.GetRequiredService<SettingsViewModel>().RatingFilterEnabled;
-        RatingFilterFrame.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        // The launcher has nothing to filter: the segments step aside there.
+        RatingFilterFrame.Visibility = enabled && !_launcherChrome ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -693,10 +699,14 @@ public sealed partial class MainWindow : Window
 
     private void NavFrame_Navigated(object sender, NavigationEventArgs e)
     {
+        ShowLauncherChrome(e.Content as LauncherPage);
+
         // Every page arrives the same way (CardMotion.Entrance). The home page
         // arrives panel by panel itself (CardMotion.EnterStaggered); a library
         // tab replacing another moves only its grid (LibraryBrowser.Activate).
-        if (e.SourcePageType != typeof(HomePage) && !(IsLibraryPage(e.SourcePageType) && ArrivingFromLibraryTab)
+        // The launcher brings its parts in one by one itself (LauncherPage.PlayEntrance).
+        if (e.SourcePageType != typeof(HomePage) && e.SourcePageType != typeof(LauncherPage)
+            && !(IsLibraryPage(e.SourcePageType) && ArrivingFromLibraryTab)
             && e.Content is UIElement page)
         {
             CardMotion.Entrance(page);
@@ -706,9 +716,11 @@ public sealed partial class MainWindow : Window
 
         if (e.SourcePageType == typeof(SettingsPage))
             NavView.SelectedItem = NavView.SettingsItem;
-        // A home page panel's "see all" belongs to the home page.
-        else if (e.SourcePageType == typeof(HomePage) || e.SourcePageType == typeof(ShelfPage))
+        else if (e.SourcePageType == typeof(LauncherPage))
             NavView.SelectedItem = HomeNavItem;
+        // A recommended page panel's "see all" belongs to the recommended page.
+        else if (e.SourcePageType == typeof(HomePage) || e.SourcePageType == typeof(ShelfPage))
+            NavView.SelectedItem = RecommendedNavItem;
         else if (e.SourcePageType == typeof(FeatureUnavailablePage))
             NavView.SelectedItem = e.Parameter switch
             {
@@ -827,6 +839,11 @@ public sealed partial class MainWindow : Window
         switch (tag)
         {
             case "home":
+                if (NavFrame.CurrentSourcePageType != typeof(LauncherPage))
+                    NavFrame.Navigate(typeof(LauncherPage));
+                break;
+            // The former home page: the launcher took its place (2026-12-01).
+            case "recommended":
                 if (NavFrame.CurrentSourcePageType != typeof(HomePage))
                     NavFrame.Navigate(typeof(HomePage));
                 break;

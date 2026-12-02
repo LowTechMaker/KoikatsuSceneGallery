@@ -28,6 +28,10 @@ namespace KoikatsuSceneGallery;
 public sealed partial class MainWindow
 {
     private readonly ObservableCollection<ActivityItem> _activities = [];
+    private LauncherService? _activityLauncher;
+    private Action? _onActivityLauncherChanged;
+    private LauncherViewModel? _activityLauncherViewModel;
+    private PropertyChangedEventHandler? _onActivityLauncherVmPropertyChanged;
 
     private void InitializeActivity()
     {
@@ -70,6 +74,38 @@ public sealed partial class MainWindow
             refetch.PropertyChanged += (_, _) => OnUi(() => TrackRefetch(refetch));
             TrackRefetch(refetch);
         }
+
+        if (App.Services.GetService<LauncherService>() is { } launcher)
+        {
+            _activityLauncher = launcher;
+            _onActivityLauncherChanged = () => OnUi(() => TrackLauncherGame(launcher));
+            launcher.Changed += _onActivityLauncherChanged;
+            TrackLauncherGame(launcher);
+        }
+
+        if (App.Services.GetService<LauncherViewModel>() is { } launcherViewModel)
+        {
+            _activityLauncherViewModel = launcherViewModel;
+            _onActivityLauncherVmPropertyChanged = (_, e) =>
+            {
+                if (e.PropertyName == nameof(LauncherViewModel.IsCheckingHealth))
+                    OnUi(() => TrackLauncherHealthCheck(launcherViewModel));
+            };
+            launcherViewModel.PropertyChanged += _onActivityLauncherVmPropertyChanged;
+            TrackLauncherHealthCheck(launcherViewModel);
+        }
+    }
+
+    internal void CleanupActivity()
+    {
+        if (_activityLauncher is not null && _onActivityLauncherChanged is not null)
+            _activityLauncher.Changed -= _onActivityLauncherChanged;
+        if (_activityLauncherViewModel is not null && _onActivityLauncherVmPropertyChanged is not null)
+            _activityLauncherViewModel.PropertyChanged -= _onActivityLauncherVmPropertyChanged;
+        _activityLauncher = null;
+        _onActivityLauncherChanged = null;
+        _activityLauncherViewModel = null;
+        _onActivityLauncherVmPropertyChanged = null;
     }
 
     private void OnUi(Action action)
@@ -229,6 +265,40 @@ public sealed partial class MainWindow
             _ => null,
         };
         if (ending is { } end) AppToast.Show(end.Message, end.Severity, title, key: id, sticky: true);
+    }
+
+    private void TrackLauncherGame(LauncherService launcher)
+    {
+        const string id = "launcher-game";
+        if (launcher.RunningInstallId is not { } runningId)
+        {
+            Remove(id);
+            return;
+        }
+
+        var item = Upsert(id);
+        item.Title = UiText.Get("Activity_LauncherRunning");
+        item.Detail = launcher.State.Installs.FirstOrDefault(install => install.Id == runningId)?.Name
+            ?? launcher.Active?.Name
+            ?? "";
+        item.Progress = null;
+        item.Cancel = null;
+    }
+
+    private void TrackLauncherHealthCheck(LauncherViewModel launcherViewModel)
+    {
+        const string id = "launcher-health";
+        if (!launcherViewModel.IsCheckingHealth)
+        {
+            Remove(id);
+            return;
+        }
+
+        var item = Upsert(id);
+        item.Title = UiText.Get("Activity_LauncherHealthCheck");
+        item.Detail = launcherViewModel.Active?.Name ?? "";
+        item.Progress = null;
+        item.Cancel = launcherViewModel.CancelHealthCheck;
     }
 
     private void ActivityCancel_Click(object sender, RoutedEventArgs e)

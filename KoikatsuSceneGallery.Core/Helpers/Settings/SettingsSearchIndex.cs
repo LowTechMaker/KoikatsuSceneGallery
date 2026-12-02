@@ -64,6 +64,9 @@ public static class SettingsSearchIndex
         Card("SC_KoikatsuSunshineGameFolder", Folders),
         Card("SC_ModInstallFolderName", Folders),
         Card("SC_LayoutMigration", Folders),
+        Heading("Settings_LauncherHeader", Folders),
+        Card("SC_LauncherInstalls", Folders),
+        Card("SC_LauncherHideVr", Folders),
 
         Heading("Settings_SizeFiltersHeader", Filters),
         Heading("Settings_SceneResolutionHeader", Filters),

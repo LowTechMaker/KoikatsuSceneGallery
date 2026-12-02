@@ -66,7 +66,8 @@ public sealed partial class MainWindow
 
         foreach (var (item, glyph, english) in new[]
         {
-            (HomeNavItem, Glyphs.Home, "home start shelves queue favourites"),
+            (HomeNavItem, Glyphs.Home, "home start launcher game play studio"),
+            (RecommendedNavItem, Glyphs.Home, "recommended shelves queue favourites featured"),
             (DiscoveryNavItem, Glyphs.Discovery, "random discovery shuffle explore"),
             (RatingNavItem, Glyphs.Rating, "rating rate explore"),
             (AuthorsNavItem, Glyphs.Authors, "authors artists creators"),
@@ -81,7 +82,7 @@ public sealed partial class MainWindow
             var tag = item.Tag as string ?? "";
             if (_simpleMode && IsSimpleModeHiddenTag(tag)) continue;
             if (tag == "tags" && !TagsOffered) continue;
-            if (tag is "home" or "authors" or "import" && item.Visibility != Visibility.Visible) continue;
+            if (tag is "home" or "recommended" or "authors" or "import" && item.Visibility != Visibility.Visible) continue;
             var target = item;
             var title = item.Content as string ?? "";
             list.Add(Candidate(PaletteCategory.Command, glyph, title, "", page, () => NavigateToSection(tag), english));
@@ -110,6 +111,7 @@ public sealed partial class MainWindow
     {
         var command = UiText.Get("Palette_CategoryCommand");
         var settings = App.Services.GetRequiredService<SettingsViewModel>();
+
         if (OriginSelectorBar.Visibility != Visibility.Visible && OriginSelectorPicker.Visibility != Visibility.Visible)
             return;
         var current = settings.EffectiveBrowseOrigin.ToConfigValue();
