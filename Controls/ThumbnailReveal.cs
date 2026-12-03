@@ -127,7 +127,9 @@ public static class ThumbnailReveal
         if (clearSource) border.ClearValue(SourceProperty);
         Detach(state);
         state.Tracker.Release();
-        state.FailedBitmap = null;
+        // An unload (a cached page left) keeps the bitmap that failed, so coming back
+        // does not wait on it again; a recycle moves the border to another card.
+        if (clearSource) state.FailedBitmap = null;
         if (border.Background is ImageBrush brush) brush.ImageSource = null;
         var visual = ElementCompositionPreview.GetElementVisual(border);
         visual.StopAnimation("Opacity");
@@ -230,6 +232,8 @@ public static class ThumbnailReveal
         completed = (_, _) =>
         {
             batch.Completed -= completed;
+            // Done with: let go of the batch now rather than at the next collection.
+            batch.Dispose();
             // A recycle, unload or new picture since: this fade no longer decides anything.
             if (!state.Tracker.FadeCompleted(generation)) return;
             if (PlaceholderOf(border) is { } placeholder) placeholder.Visibility = Visibility.Collapsed;
