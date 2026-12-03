@@ -205,6 +205,7 @@ public sealed partial class LauncherPage : Page
         // What the view model already holds (the page is cached between visits).
         ApplyChara();
         ApplyBackground();
+        PrepareSceneWallVisit();
         ApplySceneWall();
 
         _gallery.ActivateThumbnailRequests();
@@ -305,6 +306,9 @@ public sealed partial class LauncherPage : Page
                 break;
             case nameof(LauncherViewModel.SceneWallPaths):
                 ApplySceneWall();
+                break;
+            case nameof(LauncherViewModel.WallTuning):
+                ApplySceneWallTuning();
                 break;
             case nameof(LauncherViewModel.ActiveFolders):
                 BuildMorePanel(_viewModel.ActiveFolders);

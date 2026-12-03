@@ -2712,6 +2712,17 @@
   <data name="SC_LauncherDefaultScreenshotFolder" xml:space="preserve"><value>游戏的 UserData\cap</value></data>
   <data name="SC_LauncherPickFolder.Content" xml:space="preserve"><value>选择文件夹…</value></data>
   <data name="SC_LauncherResetScreenshotFolder.Content" xml:space="preserve"><value>改回 UserData\cap</value></data>
+  <data name="SC_LauncherWallStyle.Header" xml:space="preserve"><value>卡墙风格</value></data>
+  <data name="SC_LauncherWallStyle.Description" xml:space="preserve"><value>一键选择风格；展开可微调景深、律动和暗度。</value></data>
+  <data name="SC_LauncherWallPreset_Classic.Content" xml:space="preserve"><value>经典静态</value></data>
+  <data name="SC_LauncherWallPreset_DepthPulse.Content" xml:space="preserve"><value>PS2 景深律动</value></data>
+  <data name="SC_LauncherWallPreset_Immersive.Content" xml:space="preserve"><value>沉浸动态墙</value></data>
+  <data name="SC_LauncherWallDepth.Header" xml:space="preserve"><value>景深</value></data>
+  <data name="SC_LauncherWallDepth.Description" xml:space="preserve"><value>卡墙三层之间的距离。0 是一面平的墙。</value></data>
+  <data name="SC_LauncherWallMotion.Header" xml:space="preserve"><value>律动</value></data>
+  <data name="SC_LauncherWallMotion.Description" xml:space="preserve"><value>各层漂浮与跟随鼠标的幅度。0 让卡墙静止。</value></data>
+  <data name="SC_LauncherWallDim.Header" xml:space="preserve"><value>暗度</value></data>
+  <data name="SC_LauncherWallDim.Description" xml:space="preserve"><value>卡墙在标志和按钮下方的暗度。</value></data>
   <data name="SC_LauncherChara.Header" xml:space="preserve"><value>角色</value></data>
   <data name="SC_LauncherChara.Description" xml:space="preserve"><value>在启动器上显示角色：游戏的 Chara.png，或自选的图片。游戏里的文件不会被修改。</value></data>
   <data name="SC_LauncherDefaultChara" xml:space="preserve"><value>游戏的 Chara.png</value></data>

@@ -539,6 +539,27 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ChangingTheWallLookKeepsTheDealtCards()
+    {
+        var kk = CreateInstallFolder("KK");
+        string[] scenes = [.. Enumerable.Range(0, 4).Select(i => Touch($"scene{i}.png"))];
+        using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
+        await service.LoadAsync(kk, null);
+        using var vm = new LauncherViewModel(service, new NullLogger(), _ => 0);
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { BackgroundMode = LauncherBackgroundMode.SceneWall });
+        await vm.RefreshActiveAsync(scenes);
+        var wall = vm.SceneWallPaths;
+        Assert.Equal(new SceneWallTuning(), vm.WallTuning);
+
+        var look = SceneWallMotion.Preset(SceneWallPreset.Immersive);
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { WallTuning = look });
+        await vm.RefreshActiveAsync(scenes);
+
+        Assert.Equal(look, vm.WallTuning);
+        Assert.Same(wall, vm.SceneWallPaths);
+    }
+
+    [Fact]
     public async Task TheOldWallSwitchStillShowsTheWall()
     {
         var kk = CreateInstallFolder("KK");

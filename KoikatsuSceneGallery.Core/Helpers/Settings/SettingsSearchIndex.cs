@@ -73,6 +73,9 @@ public static class SettingsSearchIndex
         Card("SC_LauncherBackground", Launcher),
         Card("SC_LauncherBackgroundImage", Launcher),
         Card("SC_LauncherScreenshotFolder", Launcher),
+        Card("SC_LauncherWallDepth", Launcher),
+        Card("SC_LauncherWallMotion", Launcher),
+        Card("SC_LauncherWallDim", Launcher),
         Card("SC_LauncherChara", Launcher),
 
         Heading("Settings_SizeFiltersHeader", Filters),

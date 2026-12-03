@@ -75,20 +75,26 @@ public sealed class LauncherStateStore(string path) : IDisposable
 
     /// <summary>
     /// Older files kept the scene wall as a switch (<see cref="GameInstallation.SceneWall"/>)
-    /// or as the single random card mode; both are now the wall background mode.
+    /// or as the single random card mode; both are now the wall background mode. A
+    /// hand-edited <c>"WallTuning": null</c> becomes the default look, and stored
+    /// values out of range are brought back into 0 to 1.
     /// </summary>
     public static LauncherState Upgrade(LauncherState state)
     {
-        if (!state.Installs.Any(IsOldWall)) return state;
-        return state with
-        {
-            Installs = [.. state.Installs.Select(install => IsOldWall(install)
-                ? install with { BackgroundMode = LauncherBackgroundMode.SceneWall, SceneWall = false }
-                : install)],
-        };
+        if (!state.Installs.Any(NeedsUpgrade)) return state;
+        return state with { Installs = [.. state.Installs.Select(UpgradeInstall)] };
 
         static bool IsOldWall(GameInstallation install)
             => install.SceneWall || install.BackgroundMode == LauncherBackgroundMode.RandomScene;
+
+        static bool NeedsUpgrade(GameInstallation install)
+            => IsOldWall(install) || install.WallTuning is null || install.WallTuning != install.WallTuning.Clamped();
+
+        static GameInstallation UpgradeInstall(GameInstallation install)
+        {
+            if (IsOldWall(install)) install = install with { BackgroundMode = LauncherBackgroundMode.SceneWall, SceneWall = false };
+            return install with { WallTuning = (install.WallTuning ?? new SceneWallTuning()).Clamped() };
+        }
     }
 
     public static LauncherState Seed(string? koikatsuFolder, string? sunshineFolder)

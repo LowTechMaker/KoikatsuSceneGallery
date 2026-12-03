@@ -564,6 +564,16 @@
                                 CornerRadius="{StaticResource OverlayCornerRadius}">
                                 <StackPanel Spacing="{StaticResource Space8}">
 
+                                    <!-- What the launcher will look like for this install, live: follows the tab,
+                                         the background, the wall's look and the character (SettingsPage.Launcher.cs). -->
+                                    <appControls:LauncherMiniStage
+                                        x:Name="LauncherPreview"
+                                        Width="384"
+                                        Height="216"
+                                        Margin="0,4,0,4"
+                                        HorizontalAlignment="Center"
+                                        AutomationProperties.AutomationId="SettingsLauncherPreview" />
+
                                     <!-- The scene wall is one of the backgrounds (user decision 2026-12-03). -->
                                     <controls:SettingsCard x:Uid="SC_LauncherBackground">
                                         <controls:SettingsCard.HeaderIcon>
@@ -598,6 +608,49 @@
                                             <Button x:Name="LauncherResetScreenshotFolder" x:Uid="SC_LauncherResetScreenshotFolder" Click="LauncherResetScreenshotFolder_Click" />
                                         </StackPanel>
                                     </controls:SettingsCard>
+
+                                    <!-- Only with the scene wall: three one-click looks (user request), and the
+                                         sliders behind them folded away until wanted. -->
+                                    <controls:SettingsExpander x:Name="LauncherWallStyleExpander" x:Uid="SC_LauncherWallStyle" Visibility="Collapsed">
+                                        <controls:SettingsExpander.HeaderIcon>
+                                            <FontIcon Glyph="&#xE81E;" />
+                                        </controls:SettingsExpander.HeaderIcon>
+                                        <controls:Segmented
+                                            x:Name="LauncherWallPresetPicker"
+                                            AutomationProperties.AutomationId="SettingsLauncherWallPreset"
+                                            SelectionMode="Single"
+                                            SelectionChanged="LauncherWallPresetPicker_SelectionChanged">
+                                            <controls:SegmentedItem x:Uid="SC_LauncherWallPreset_Classic" Tag="Classic">
+                                                <controls:SegmentedItem.Icon>
+                                                    <FontIcon Glyph="&#xF0E2;" />
+                                                </controls:SegmentedItem.Icon>
+                                            </controls:SegmentedItem>
+                                            <controls:SegmentedItem x:Uid="SC_LauncherWallPreset_DepthPulse" Tag="DepthPulse">
+                                                <controls:SegmentedItem.Icon>
+                                                    <FontIcon Glyph="&#xE81E;" />
+                                                </controls:SegmentedItem.Icon>
+                                            </controls:SegmentedItem>
+                                            <controls:SegmentedItem x:Uid="SC_LauncherWallPreset_Immersive" Tag="Immersive">
+                                                <controls:SegmentedItem.Icon>
+                                                    <FontIcon Glyph="&#xE945;" />
+                                                </controls:SegmentedItem.Icon>
+                                            </controls:SegmentedItem>
+                                        </controls:Segmented>
+                                        <controls:SettingsExpander.Items>
+                                            <controls:SettingsCard x:Uid="SC_LauncherWallDepth">
+                                                <Slider x:Name="LauncherWallDepthSlider" MinWidth="220" Minimum="0" Maximum="100" StepFrequency="5"
+                                                        AutomationProperties.AutomationId="SettingsLauncherWallDepth" ValueChanged="LauncherWallTuning_ValueChanged" />
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard x:Uid="SC_LauncherWallMotion">
+                                                <Slider x:Name="LauncherWallMotionSlider" MinWidth="220" Minimum="0" Maximum="100" StepFrequency="5"
+                                                        AutomationProperties.AutomationId="SettingsLauncherWallMotion" ValueChanged="LauncherWallTuning_ValueChanged" />
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard x:Uid="SC_LauncherWallDim">
+                                                <Slider x:Name="LauncherWallDimSlider" MinWidth="220" Minimum="0" Maximum="100" StepFrequency="5"
+                                                        AutomationProperties.AutomationId="SettingsLauncherWallDim" ValueChanged="LauncherWallTuning_ValueChanged" />
+                                            </controls:SettingsCard>
+                                        </controls:SettingsExpander.Items>
+                                    </controls:SettingsExpander>
 
                                     <!-- The character: which picture and whether to show one, on one card
                                          (user request): the split button picks a file, its menu goes back to

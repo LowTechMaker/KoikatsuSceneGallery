@@ -215,6 +215,29 @@ public sealed class LauncherCoreTests : IDisposable
         Assert.True(loaded.HideVr);
     }
 
+    [Fact]
+    public async Task TheWallLookRoundTripsAndABrokenOneLoadsAsTheDefault()
+    {
+        var path = Path.Combine(_root, "launcher.json");
+        var store = new LauncherStateStore(path);
+        var tuned = new GameInstallation
+        {
+            Name = "tuned", Folder = @"D:\KK", BackgroundMode = LauncherBackgroundMode.SceneWall,
+            WallTuning = SceneWallMotion.Preset(SceneWallPreset.DepthPulse),
+        };
+        await store.SaveAsync(new LauncherState { Installs = [tuned], ActiveId = tuned.Id });
+        Assert.Equal(tuned, (await store.LoadAsync(null, null)).Active);
+
+        // Hand-edited: null and out of range.
+        var json = await File.ReadAllTextAsync(path);
+        json = System.Text.RegularExpressions.Regex.Replace(json, @"""WallTuning"":\s*\{[^}]*\}", @"""WallTuning"": null");
+        await File.WriteAllTextAsync(path, json);
+        Assert.Equal(new SceneWallTuning(), (await store.LoadAsync(null, null)).Active!.WallTuning);
+
+        await store.SaveAsync(new LauncherState { Installs = [tuned with { WallTuning = new SceneWallTuning { Depth = 3, Motion = -1 } }] });
+        Assert.Equal(new SceneWallTuning { Depth = 1, Motion = 0 }, (await store.LoadAsync(null, null)).Active!.WallTuning);
+    }
+
     [Theory]
     [InlineData(true, LauncherBackgroundMode.Custom)]
     [InlineData(true, LauncherBackgroundMode.RandomScreenshot)]

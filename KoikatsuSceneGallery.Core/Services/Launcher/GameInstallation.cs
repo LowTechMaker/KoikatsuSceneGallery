@@ -54,6 +54,11 @@ public sealed record GameInstallation
     /// <c>UserData/cap</c>.
     /// </summary>
     public string? ScreenshotFolder { get; init; }
+    /// <summary>
+    /// The scene wall's look (depth, drift, dim). The default is the flat, still wall
+    /// older files had, so they load looking as before.
+    /// </summary>
+    public SceneWallTuning WallTuning { get; init; } = new();
     /// <summary>A character picture the user chose in place of the game's <c>Chara.png</c>; null for the game's.</summary>
     public string? CharaImage { get; init; }
     /// <summary>No character at all, not even the game's <c>Chara.png</c>.</summary>

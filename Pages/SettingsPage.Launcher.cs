@@ -52,6 +52,7 @@ public sealed partial class SettingsPage
             _launcherSettings.Changed -= OnLauncherSettingsChanged;
             _launcherAttached = false;
         }
+        StopLauncherPreview();
         base.OnNavigatedFrom(e);
     }
 
@@ -123,6 +124,8 @@ public sealed partial class SettingsPage
         LauncherBackgroundModePicker.SelectedIndex = Math.Max(0, Array.FindIndex(BackgroundModes, choice => choice.Mode == mode));
         LauncherBackgroundImageCard.Visibility = mode == LauncherBackgroundMode.Custom ? Visibility.Visible : Visibility.Collapsed;
         LauncherScreenshotFolderCard.Visibility = mode == LauncherBackgroundMode.RandomScreenshot ? Visibility.Visible : Visibility.Collapsed;
+        LauncherWallStyleExpander.Visibility = wall ? Visibility.Visible : Visibility.Collapsed;
+        ShowWallTuning(install.WallTuning);
 
         var background = install.BackgroundImage;
         LauncherBackgroundImageName.Text = background is null ? UiText.Get("SC_LauncherDefaultBackground") : Path.GetFileName(background);
@@ -143,6 +146,8 @@ public sealed partial class SettingsPage
         LauncherPickChara.IsEnabled = charaShown;
         LauncherResetChara.IsEnabled = chara is not null;
         LauncherCharaToggle.IsOn = charaShown;
+
+        UpdateLauncherPreview(install);
     }
 
     /// <summary>Saves a change to the install the appearance cards show.</summary>
@@ -157,6 +162,9 @@ public sealed partial class SettingsPage
         if (_fillingLauncher || _launcherSettings is null) return;
         if (sender.SelectedItem?.Tag is not string id) return;
         if (_launcherSettings.State.Installs.FirstOrDefault(install => install.Id == id) is not { } install) return;
+        // A slider's look still waiting to be saved belongs to the tab being left.
+        _wallTuningTimer?.Stop();
+        SavePendingWallTuning();
         _appearanceId = id;
         _fillingLauncher = true;
         try { ShowAppearance(install); }

@@ -2712,6 +2712,17 @@
   <data name="SC_LauncherDefaultScreenshotFolder" xml:space="preserve"><value>The game's UserData\cap</value></data>
   <data name="SC_LauncherPickFolder.Content" xml:space="preserve"><value>Choose folder…</value></data>
   <data name="SC_LauncherResetScreenshotFolder.Content" xml:space="preserve"><value>Use UserData\cap</value></data>
+  <data name="SC_LauncherWallStyle.Header" xml:space="preserve"><value>Wall style</value></data>
+  <data name="SC_LauncherWallStyle.Description" xml:space="preserve"><value>Pick a look in one click. Open to fine-tune depth, motion and dim.</value></data>
+  <data name="SC_LauncherWallPreset_Classic.Content" xml:space="preserve"><value>Classic</value></data>
+  <data name="SC_LauncherWallPreset_DepthPulse.Content" xml:space="preserve"><value>PS2 depth</value></data>
+  <data name="SC_LauncherWallPreset_Immersive.Content" xml:space="preserve"><value>Immersive</value></data>
+  <data name="SC_LauncherWallDepth.Header" xml:space="preserve"><value>Depth</value></data>
+  <data name="SC_LauncherWallDepth.Description" xml:space="preserve"><value>How far apart the wall's three layers sit. 0 is one flat wall.</value></data>
+  <data name="SC_LauncherWallMotion.Header" xml:space="preserve"><value>Motion</value></data>
+  <data name="SC_LauncherWallMotion.Description" xml:space="preserve"><value>How much the layers float and follow the pointer. 0 keeps the wall still.</value></data>
+  <data name="SC_LauncherWallDim.Header" xml:space="preserve"><value>Dim</value></data>
+  <data name="SC_LauncherWallDim.Description" xml:space="preserve"><value>How dark the wall is under the logo and buttons.</value></data>
   <data name="SC_LauncherChara.Header" xml:space="preserve"><value>Character</value></data>
   <data name="SC_LauncherChara.Description" xml:space="preserve"><value>Show a character on the launcher: the game's Chara.png, or a picture you choose. The game's file is not changed.</value></data>
   <data name="SC_LauncherDefaultChara" xml:space="preserve"><value>The game's Chara.png</value></data>

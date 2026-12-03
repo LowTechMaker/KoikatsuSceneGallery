@@ -85,6 +85,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool UsePlainBackground { get; set; }
 
+    /// <summary>The active install's wall look (depth layers, drift, dim); changing it never re-deals the cards.</summary>
+    [ObservableProperty]
+    public partial SceneWallTuning WallTuning { get; set; } = new();
+
     /// <summary>The scene cards on the wall, in the order they are laid out; empty when the wall is off.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<string> SceneWallPaths { get; set; } = [];
@@ -170,6 +174,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             return;
         }
         if (_refreshedFor is { } done && done.Install == install && ReferenceEquals(done.Info, info)) return;
+        // Before the wall is dealt, so it comes up with its own look.
+        WallTuning = install.WallTuning;
 
         using var linked = ReplaceCts(ref _activeRefreshCts, ct);
         var token = linked.Token;
