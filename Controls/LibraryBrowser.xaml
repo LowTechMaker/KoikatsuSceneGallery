@@ -211,6 +211,9 @@
     </Grid>
    </DataTemplate></GridView.ItemTemplate>
   </GridView>
+  <!-- The library's first load: the album loader in the middle while there is no card to show yet
+       (the toolbar's small ring keeps saying what is going on). -->
+  <local:SwitchAlbumLoadingIndicator x:Name="FirstLoadIndicator" Grid.Row="2" Width="56" Height="56" HorizontalAlignment="Center" VerticalAlignment="Center" IsActive="False" Visibility="Collapsed" AutomationProperties.AutomationId="LibraryFirstLoad"/>
   <StackPanel x:Name="EmptyPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space12}" MaxWidth="{StaticResource EmptyStateMaxWidth}" Visibility="Collapsed">
    <TextBlock x:Name="EmptyTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextAlignment="Center" TextWrapping="Wrap"/>
    <TextBlock x:Name="EmptyDescription" TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>

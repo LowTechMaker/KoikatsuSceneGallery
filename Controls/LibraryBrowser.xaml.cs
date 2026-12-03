@@ -443,6 +443,10 @@ public sealed partial class LibraryBrowser : UserControl
         BusyRing.IsActive = busy;
         BusyText.Text = UiText.Get(VM.IsLoading ? "Browser_Loading" : _adapter.IsParsing ? "Gallery_AnalyzingLabel.Text" : "Gallery_GeneratingLabel.Text");
         EmptyPanel.Visibility = visibleCount == 0 && !VM.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+        // The first load: nothing to show yet, so the album loader fills the empty grid.
+        var firstLoad = VM.IsLoading && visibleCount == 0;
+        FirstLoadIndicator.Visibility = firstLoad ? Visibility.Visible : Visibility.Collapsed;
+        FirstLoadIndicator.IsActive = firstLoad;
         EmptyTitle.Text = UiText.Get(_adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryTitle" : "SceneGallery_NoResultsTitle");
         EmptyDescription.Text = UiText.Get(_groupKey is not null ? "SceneGallery_GroupEmpty.Text" : _adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryDescription" : "SceneGallery_NoResultsDescription");
         ClearButton.Content = UiText.Get(_groupKey is null ? "SceneGallery_ResetSearch.Content" : "Browser_ClearGroupSearch");

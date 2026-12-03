@@ -44,5 +44,16 @@
                 <Grid x:Name="PanelsGrid" />
             </StackPanel>
         </ScrollViewer>
+        <!--  The library's first load on a cold start: the panels have nothing to show yet.  -->
+        <controls:SwitchAlbumLoadingIndicator
+            x:Name="FirstLoadIndicator"
+            Grid.Row="1"
+            Width="56"
+            Height="56"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            AutomationProperties.AutomationId="HomeFirstLoad"
+            IsActive="False"
+            Visibility="Collapsed" />
     </Grid>
 </Page>

@@ -1305,6 +1305,7 @@
   <data name="Browser_GroupSearch" xml:space="preserve"><value>搜尋此群組…</value></data>
   <data name="Browser_ClearGroupSearch" xml:space="preserve"><value>清除群組搜尋</value></data>
   <data name="Browser_Loading" xml:space="preserve"><value>正在載入收藏庫…</value></data>
+  <data name="Loading_IndicatorName" xml:space="preserve"><value>載入中</value></data>
   <data name="Browser_Source" xml:space="preserve"><value>卡片來源</value></data>
   <data name="Viewer_Fit" xml:space="preserve"><value>適合視窗</value></data>
   <data name="Viewer_Original" xml:space="preserve"><value>原始大小</value></data>

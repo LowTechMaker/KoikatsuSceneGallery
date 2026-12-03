@@ -44,7 +44,7 @@
             <TextBlock x:Name="ProgressText" Style="{StaticResource CaptionTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
             <StackPanel x:Name="BusyPanel" Orientation="Horizontal" Spacing="{StaticResource Space8}" Visibility="Collapsed">
-                <ProgressRing x:Name="BusyRing" Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" IsActive="False" />
+                <controls:SwitchAlbumLoadingIndicator x:Name="BusyRing" Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" Rows="2" Columns="2" IsActive="False" />
                 <TextBlock x:Name="BusyText" Style="{StaticResource CaptionTextBlockStyle}" />
             </StackPanel>
             <InfoBar x:Name="ErrorBar" x:Uid="Discovery_Error" x:Load="False" Severity="Error" IsOpen="False" IsClosable="False">

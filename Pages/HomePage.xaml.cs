@@ -304,6 +304,7 @@ public sealed partial class HomePage : Page
             // shown, and leaving the gallery cancelled its thumbnail session.
             _gallery.ActivateThumbnailRequests();
             if (_gallery.Cards.Count == 0) _ = _gallery.LoadCardsCommand.ExecuteAsync(null);
+            UpdateFirstLoad();
             await _states.EnsureLoadedAsync();
             _viewModel.Refresh();
             _stats.Refresh();
@@ -350,6 +351,18 @@ public sealed partial class HomePage : Page
     private void Gallery_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GalleryViewModel.RatingFilter) or nameof(GalleryViewModel.ShowHiddenCards)) QueueRefresh();
+        if (e.PropertyName is nameof(GalleryViewModel.IsLoading)) DispatcherQueue.TryEnqueue(UpdateFirstLoad);
+    }
+
+    /// <summary>
+    /// A cold start: the library is still loading and has no card yet, so the panels are
+    /// empty; the album loader shows in their place until the first cards arrive.
+    /// </summary>
+    private void UpdateFirstLoad()
+    {
+        var firstLoad = _gallery.IsLoading && _gallery.Cards.Count == 0;
+        FirstLoadIndicator.Visibility = firstLoad ? Visibility.Visible : Visibility.Collapsed;
+        FirstLoadIndicator.IsActive = firstLoad;
     }
 
     private void QueueRefresh()
@@ -361,6 +374,8 @@ public sealed partial class HomePage : Page
             _refreshQueued = false;
             _viewModel.Refresh();
             _stats.Refresh();
+            // Cached cards can arrive while the scan still runs: the loader goes then.
+            UpdateFirstLoad();
         });
     }
 

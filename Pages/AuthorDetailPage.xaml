@@ -218,8 +218,10 @@
                             x:Uid="AuthorDetail_AssignUnclassified"
                             Click="AssignUnclassified_Click" />
                     </StackPanel>
-                    <ProgressRing
+                    <controls:SwitchAlbumLoadingIndicator
                         Grid.RowSpan="2"
+                        Width="48"
+                        Height="48"
                         IsActive="{x:Bind ViewModel.IsLoadingPosts, Mode=OneWay}"
                         Visibility="{x:Bind ViewModel.IsLoadingPosts, Mode=OneWay}"
                         HorizontalAlignment="Center"

@@ -310,7 +310,7 @@
                                                 Visibility="{x:Bind ViewModel.Presentation.ShowDropPrompt, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space16}"
                             Visibility="{x:Bind ViewModel.Presentation.ShowDropZoneAnalysisProgress, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <ProgressRing Width="56" Height="56" IsActive="True" HorizontalAlignment="Center" />
+                    <controls:SwitchAlbumLoadingIndicator Width="56" Height="56" HorizontalAlignment="Center" />
                     <TextBlock Text="{x:Bind ViewModel.Intake.AnalysisStatusText, Mode=OneWay}"
                                Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
                 </StackPanel>
