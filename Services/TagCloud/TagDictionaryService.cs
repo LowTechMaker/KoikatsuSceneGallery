@@ -9,7 +9,7 @@ namespace KoikatsuSceneGallery.Services;
 /// answers. No network access, no parsing and no cache live here — a platform
 /// without a plugin simply has no dictionary, and that is the whole rule.
 /// </summary>
-internal sealed class TagDictionaryService(CapabilityRegistry capabilities, IAppLogger logger)
+internal sealed class TagDictionaryService(CapabilityRegistry capabilities, IAppLogger logger) : ITagDictionaryLookup
 {
     /// <summary>
     /// Whether this platform can describe its own tags. False for every
