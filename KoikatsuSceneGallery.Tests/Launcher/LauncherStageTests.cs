@@ -142,13 +142,13 @@ public class LaunchTransitionCurveTests
         var flown = At(650);
         Assert.Equal(0, flown.ChromeOpacity);
         Assert.Equal(1, flown.Spread);
-        Assert.Equal(1.15, flown.LayerScale(0), 6);
-        Assert.Equal(1.4, flown.LayerScale(1), 6);
-        Assert.Equal(2.0, flown.LayerScale(2), 6);
-        // The nearest layer has faded as it rushed past; the others stay for the dark field.
-        Assert.Equal(0, flown.LayerOpacity(2), 6);
-        Assert.Equal(1, flown.LayerOpacity(1));
-        Assert.Equal(1, flown.LayerOpacity(0));
+        Assert.Equal(2.4, flown.LayerScale(0), 6);
+        Assert.Equal(3.4, flown.LayerScale(1), 6);
+        Assert.Equal(5.0, flown.LayerScale(2), 6);
+        // User report: cards were left behind. Every layer is gone by the end of the
+        // fly-through, so nothing waits under the dark field.
+        for (var layer = 0; layer < SceneWallMotion.LayerCount; layer++)
+            Assert.Equal(0, flown.LayerOpacity(layer), 6);
         Assert.True(flown.Glow > 0.99);
 
         // Everything in front is gone well inside the fly-through.
@@ -159,6 +159,10 @@ public class LaunchTransitionCurveTests
         Assert.True(middle.LayerScale(2) > middle.LayerScale(1));
         Assert.True(middle.LayerScale(1) > middle.LayerScale(0));
         Assert.True(middle.LayerScale(0) > 1);
+        // The nearest goes first: it fades faster than the ones behind it.
+        Assert.True(middle.LayerOpacity(2) < middle.LayerOpacity(1));
+        Assert.True(middle.LayerOpacity(1) < middle.LayerOpacity(0));
+        Assert.True(middle.LayerOpacity(0) > 0);
         Assert.Equal(1, LaunchTransitionFrame.Rest.LayerScale(2));
         Assert.Equal(1, LaunchTransitionFrame.Rest.LayerOpacity(2));
     }

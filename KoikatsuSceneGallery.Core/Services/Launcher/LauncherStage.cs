@@ -5,7 +5,7 @@ public enum LauncherStagePhase
 {
     /// <summary>The launcher as usual: the scene wall up and moving.</summary>
     Idle,
-    /// <summary>The PS2-style launch transition is playing (about 1.15 s).</summary>
+    /// <summary>The PS2-style launch transition is playing (about 1.55 s); the game is started after it.</summary>
     LaunchingTransition,
     /// <summary>The game runs: the wall is down and nothing is drawn every frame.</summary>
     GameRunningHidden,
@@ -128,16 +128,33 @@ public readonly record struct LaunchTransitionFrame(
     /// <summary>No transition: everything where it rests.</summary>
     public static LaunchTransitionFrame Rest { get; } = new(1, 0, 0, 0, 0, 0, false);
 
-    /// <summary>How big each layer is at the end of the fly-through, back to front (user request: 1.15x, 1.4x, 2.0x).</summary>
-    public static IReadOnlyList<double> LayerEndScales { get; } = [1.15, 1.4, 2.0];
+    /// <summary>
+    /// How big each layer is at the end of the fly-through, back to front. Large enough
+    /// that every card leaves the window (user report: at 1.15x / 1.4x / 2.0x the cards
+    /// near the middle stayed on screen, since the layers grow about the middle).
+    /// </summary>
+    public static IReadOnlyList<double> LayerEndScales { get; } = [2.4, 3.4, 5.0];
+
+    /// <summary>
+    /// Of the fly-through's spread, how much has passed when each layer is gone, back to
+    /// front: the nearest goes first, and all three are gone by its end (user report:
+    /// cards were left behind), so no card is waiting under the dark field.
+    /// </summary>
+    private static readonly double[] LayerGoneAt = [1.0, 0.8, 0.6];
+
+    private static int ClampLayer(int layer) => Math.Clamp(layer, 0, LayerEndScales.Count - 1);
 
     /// <summary>How much bigger <paramref name="layer"/> is drawn: the layers fly out past the viewer, the nearest fastest (0 back, 2 front).</summary>
     public double LayerScale(int layer)
-        => 1 + Spread * (LayerEndScales[Math.Clamp(layer, 0, LayerEndScales.Count - 1)] - 1);
+        => 1 + Spread * (LayerEndScales[ClampLayer(layer)] - 1);
 
-    /// <summary>The nearest layer fades out as it rushes past; the others stay until the dark field covers them.</summary>
+    /// <summary>Each layer fades as it rushes past, the nearest first; none is left when the fly-through ends.</summary>
     public double LayerOpacity(int layer)
-        => Math.Clamp(layer, 0, LayerEndScales.Count - 1) == LayerEndScales.Count - 1 ? 1 - Spread : 1;
+    {
+        var t = Math.Clamp(Spread / LayerGoneAt[ClampLayer(layer)], 0, 1);
+        // Holds at first, then goes quickly, as a card passes the viewer.
+        return 1 - t * t;
+    }
 }
 
 /// <summary>
@@ -146,7 +163,8 @@ public readonly record struct LaunchTransitionFrame(
 /// is started only after its last frame. Parts:
 /// <list type="bullet">
 /// <item>0–0.65 s, the fly-through: everything in front fades out, the wall's three
-/// layers fly outward at their own speeds (the nearest to 2x, fading), and the light
+/// layers fly outward at their own speeds and fade, the nearest first, until no card
+/// is left (2.4x / 3.4x / 5x, back to front), and the light
 /// comes up in the middle.</item>
 /// <item>0.45–1.25 s, the title: the install's name and subtitle come up and stay.</item>
 /// <item>1.25–1.55 s, the close: title and light settle into a clean dark field.</item>

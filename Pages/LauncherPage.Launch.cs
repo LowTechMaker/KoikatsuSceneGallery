@@ -161,6 +161,7 @@ public sealed partial class LauncherPage
         // A picture behind the launcher flies out as the middle layer would.
         _backgroundLaunchScale.ScaleX = frame.LayerScale(1);
         _backgroundLaunchScale.ScaleY = frame.LayerScale(1);
+        BackgroundImage.Opacity = frame.LayerOpacity(1);
         ApplyWallPoses(now);
     }
 
@@ -182,6 +183,7 @@ public sealed partial class LauncherPage
         _launchFrame = LaunchTransitionFrame.Rest;
         _backgroundLaunchScale.ScaleX = 1;
         _backgroundLaunchScale.ScaleY = 1;
+        BackgroundImage.Opacity = 1;
 
         LauncherContent.Opacity = 1;
         LauncherContent.IsHitTestVisible = true;
@@ -208,6 +210,7 @@ public sealed partial class LauncherPage
         _launchFrame = LaunchTransitionFrame.Rest;
         _backgroundLaunchScale.ScaleX = 1;
         _backgroundLaunchScale.ScaleY = 1;
+        BackgroundImage.Opacity = 1;
         LaunchStage.Visibility = Visibility.Collapsed;
         LaunchDark.Opacity = 0;
         LauncherContent.Opacity = 1;
