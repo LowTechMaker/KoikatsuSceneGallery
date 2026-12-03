@@ -819,9 +819,17 @@ public sealed partial class LibraryBrowser : UserControl
         // While the viewport is moving, only an existing cache JPG may be read (a
         // bounded probe a recycle cancels). Reading source PNGs stays behind the
         // settle debounce, where RequestVisible dispatches them in path order.
-        RequestEntryThumbnails(item, _scrollGate.IsScrolling
-            ? ThumbnailWorkPriority.CachedOnly
-            : ThumbnailWorkPriority.Visible);
+        // Viewport first: the grid also realizes rows above and below the screen, and
+        // the visible lane runs in path order, so those ask as prefetch and never get
+        // ahead of a tile on screen.
+        var (first, last) = _scrollGate.IsScrolling ? (-1, -1) : ResolveVisibleRange();
+        var lane = ViewportThumbnailPolicy.Lane(args.ItemIndex, first, last, _scrollGate.IsScrolling);
+        RequestEntryThumbnails(item, lane switch
+        {
+            ViewportThumbnailLane.CachedOnly => ThumbnailWorkPriority.CachedOnly,
+            ViewportThumbnailLane.Prefetch => ThumbnailWorkPriority.Prefetch,
+            _ => ThumbnailWorkPriority.Visible,
+        });
     }
     private void Settings_Click(object sender, RoutedEventArgs e) => _frame?.Navigate(typeof(SettingsPage), "filters");
     private void Drag_Starting(object sender, DragItemsStartingEventArgs e)

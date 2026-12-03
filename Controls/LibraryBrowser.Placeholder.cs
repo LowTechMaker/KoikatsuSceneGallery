@@ -6,7 +6,8 @@ using Microsoft.UI.Xaml.Hosting;
 namespace KoikatsuSceneGallery.Controls;
 
 /// <summary>
-/// The pulse on a tile whose thumbnail does not exist yet.
+/// The pulse on a tile's skeleton, shown while its thumbnail does not exist yet or is
+/// still being decoded (<see cref="ThumbnailReveal"/> shows and hides the skeleton).
 /// </summary>
 /// <remarks>
 /// <para>Runs on the compositor: the scan's bottleneck is the UI thread, and a
@@ -23,9 +24,6 @@ public sealed partial class LibraryBrowser
     private const int PlaceholderPulses = 5;
     private static ScalarKeyFrameAnimation? _placeholderPulse;
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, object> WatchedPlaceholders = new();
-
-    public static Visibility PlaceholderVisibility(Uri? thumbnail) =>
-        thumbnail is null ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
     /// The rating badge on the picture appears with the picture: on a placeholder
