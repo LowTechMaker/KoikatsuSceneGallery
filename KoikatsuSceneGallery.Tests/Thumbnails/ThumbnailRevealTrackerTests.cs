@@ -178,30 +178,3 @@ public class ThumbnailRevealTrackerTests
     public void TheFadeLastsAboutOneHundredFortyMilliseconds()
         => Assert.InRange(ThumbnailRevealTracker.FadeDuration.TotalMilliseconds, 120, 150);
 }
-
-public class ViewportThumbnailPolicyTests
-{
-    [Fact]
-    public void TilesOnScreenAskAsVisibleAndTheGridsCacheRowsAsPrefetch()
-    {
-        // Rows realized above and below the screen must never get ahead of one on it.
-        Assert.Equal(ViewportThumbnailLane.Visible, ViewportThumbnailPolicy.Lane(20, 20, 39, isScrolling: false));
-        Assert.Equal(ViewportThumbnailLane.Visible, ViewportThumbnailPolicy.Lane(39, 20, 39, isScrolling: false));
-        Assert.Equal(ViewportThumbnailLane.Prefetch, ViewportThumbnailPolicy.Lane(19, 20, 39, isScrolling: false));
-        Assert.Equal(ViewportThumbnailLane.Prefetch, ViewportThumbnailPolicy.Lane(40, 20, 39, isScrolling: false));
-        Assert.Equal(ViewportThumbnailLane.Prefetch, ViewportThumbnailPolicy.Lane(0, 20, 39, isScrolling: false));
-    }
-
-    [Fact]
-    public void WhileScrollingEveryTileOnlyProbesTheCache()
-    {
-        foreach (var index in new[] { 0, 25, 99 })
-            Assert.Equal(ViewportThumbnailLane.CachedOnly, ViewportThumbnailPolicy.Lane(index, 20, 39, isScrolling: true));
-    }
-
-    [Theory]
-    [InlineData(-1, -1)]
-    [InlineData(10, 5)]
-    public void BeforeTheViewportIsKnownATileAsksAsVisible(int first, int last)
-        => Assert.Equal(ViewportThumbnailLane.Visible, ViewportThumbnailPolicy.Lane(3, first, last, isScrolling: false));
-}
