@@ -44,6 +44,28 @@ public sealed class ShutdownCoordinatorTests
     }
 
     [Fact]
+    public async Task ATimedOutWaitNamesWhatIsStillStopping()
+    {
+        // A slow close must say which service it waited on (user report: closing hung
+        // a few seconds, and the log only said "timed out").
+        var slow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var coordinator = new ShutdownCoordinator(
+        [
+            new(() => Task.CompletedTask, () => { }, "Quick"),
+            new(() => slow.Task, () => { }, "Slow"),
+            new(() => slow.Task, () => { }),
+        ], error => throw new Xunit.Sdk.XunitException(error.ToString()));
+
+        Assert.Empty(coordinator.PendingNames());
+        Assert.False(await coordinator.WaitAsync(TimeSpan.FromMilliseconds(50)).WaitAsync(TimeSpan.FromSeconds(15)));
+        Assert.Equal(["Slow", "#2"], coordinator.PendingNames());
+
+        slow.SetResult();
+        Assert.True(await coordinator.WaitAsync(TimeSpan.FromSeconds(15)));
+        Assert.Empty(coordinator.PendingNames());
+    }
+
+    [Fact]
     public async Task FailedDrainSkipsUnsafeDisposalButDoesNotSkipOtherOwners()
     {
         var failure = new IOException("cannot drain");
