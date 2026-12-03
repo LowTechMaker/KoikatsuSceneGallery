@@ -115,7 +115,6 @@ public class LaunchTransitionCurveTests
         var start = At(0);
         Assert.Equal(1, start.ChromeOpacity);
         Assert.Equal(0, start.Glow);
-        Assert.Equal(0, start.TitleOpacity);
         Assert.Equal(0, start.Darkness);
         Assert.Equal(0, start.Spread);
         Assert.False(start.Finished);
@@ -133,7 +132,17 @@ public class LaunchTransitionCurveTests
         Assert.Equal(0, end.ChromeOpacity);
         Assert.Equal(1, end.Darkness, 6);
         Assert.Equal(0, end.Glow, 6);
-        Assert.Equal(0, end.TitleOpacity, 6);
+    }
+
+    [Fact]
+    public void TheFrameHasNoTextAndNothingForTheLogo()
+    {
+        // User decision 2026-12-03: no centre title or subtitle, and the game's logo is
+        // never faded, so the frame carries neither (only what fades, the light, the
+        // dark field and the spread).
+        var members = typeof(LaunchTransitionFrame).GetProperties().Select(p => p.Name).ToHashSet();
+        Assert.DoesNotContain(members, name => name.Contains("Title", StringComparison.Ordinal));
+        Assert.DoesNotContain(members, name => name.Contains("Logo", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -168,30 +177,26 @@ public class LaunchTransitionCurveTests
     }
 
     [Fact]
-    public void TheTitleComesUpAfterPointFourFiveAndStaysUntilTheClose()
+    public void TheLightHoldsOverTheDarkenedFieldUntilTheClose()
     {
-        Assert.Equal(0, At(449).TitleOpacity);
-        var rising = At(550);
-        Assert.InRange(rising.TitleOpacity, 0.01, 0.99);
-        Assert.True(rising.TitleOffsetY > 0);
-        foreach (var ms in new[] { 800, 1000, 1250 })
+        foreach (var ms in new[] { 700, 1000, 1250 })
         {
-            var shown = At(ms);
-            Assert.Equal(1, shown.TitleOpacity);
-            Assert.Equal(0, shown.TitleOffsetY);
+            var held = At(ms);
+            Assert.True(held.Glow > 0.99);
+            Assert.Equal(0, held.ChromeOpacity);
         }
-        // Over the wall but not yet dark: the title reads, the wall still shows.
+        // Darkened, not yet dark: the light reads over what is behind it.
         Assert.InRange(At(1000).Darkness, 0.3, 0.8);
     }
 
     [Fact]
-    public void TheCloseFadesTitleAndLightIntoTheDarkAfterOnePointTwoFive()
+    public void TheCloseFadesTheLightIntoTheDarkAfterOnePointTwoFive()
     {
         var closing = At(1400);
-        Assert.InRange(closing.TitleOpacity, 0.01, 0.99);
+        Assert.InRange(closing.Glow, 0.01, 0.99);
         Assert.True(closing.Darkness > At(1250).Darkness);
-        Assert.True(At(1500).TitleOpacity < closing.TitleOpacity);
         Assert.True(At(1500).Glow < closing.Glow);
+        Assert.True(At(1500).Darkness > closing.Darkness);
     }
 
     [Fact]
@@ -203,7 +208,6 @@ public class LaunchTransitionCurveTests
             var frame = At(ms);
             Assert.InRange(frame.ChromeOpacity, 0, 1);
             Assert.InRange(frame.Glow, 0, 1);
-            Assert.InRange(frame.TitleOpacity, 0, 1);
             Assert.InRange(frame.Darkness, 0, 1);
             Assert.InRange(frame.Spread, 0, 1);
             Assert.True(frame.ChromeOpacity <= previous.ChromeOpacity);

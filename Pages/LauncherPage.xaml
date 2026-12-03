@@ -84,12 +84,13 @@
                   this layer, which reaches under the title bar and the pane, so the dim
                   has no edges (user report: the page-sized veil showed hard edges).  -->
             <Border x:Name="LoupeDim" Background="#A6000000" Opacity="0" />
-            <!--  The PS2-style launch transition (LauncherPage.Launch.cs): a light growing in
-                  the middle and the install's name coming up as the wall flies past; after
-                  it, while the game runs, the name stays as a quiet "running" note. In the
-                  backdrop layer, so it is centred on the whole window and never takes a click.  -->
+            <!--  The PS2-style launch transition (LauncherPage.Launch.cs): a soft light in the
+                  middle as the wall flies past, then the dark field the game is started on,
+                  which stays while it runs. No text (user decision 2026-12-03): the game's
+                  logo, in front, stays on throughout. In the backdrop layer, so it covers
+                  the whole window and never takes a click.  -->
             <Grid x:Name="LaunchStage" Visibility="Collapsed">
-                <!--  The dark field: deepens under the title, then covers everything; the game
+                <!--  The dark field: deepens under the light, then covers everything; the game
                       is started on it, and it stays while the game runs.  -->
                 <Border x:Name="LaunchDark" Background="#FF07070B" Opacity="0" />
                 <Border x:Name="LaunchGlow" Opacity="0">
@@ -102,31 +103,6 @@
                         </RadialGradientBrush>
                     </Border.Background>
                 </Border>
-                <StackPanel
-                    x:Name="LaunchTitlePanel"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Opacity="0"
-                    Spacing="8">
-                    <StackPanel.RenderTransform>
-                        <TranslateTransform x:Name="LaunchTitleShift" />
-                    </StackPanel.RenderTransform>
-                    <TextBlock
-                        x:Name="LaunchTitle"
-                        HorizontalAlignment="Center"
-                        CharacterSpacing="120"
-                        FontSize="40"
-                        FontWeight="SemiLight"
-                        Foreground="White"
-                        TextAlignment="Center" />
-                    <TextBlock
-                        x:Name="LaunchSubtitle"
-                        HorizontalAlignment="Center"
-                        CharacterSpacing="320"
-                        FontSize="13"
-                        Foreground="#E6B8CCFF"
-                        TextAlignment="Center" />
-                </StackPanel>
             </Grid>
         </Grid>
 
@@ -248,6 +224,7 @@
                   on the page (user request: they pushed the recommended panel off the
                   bottom): what the health check found, and the run that just ended.  -->
             <StackPanel
+                x:Name="NoticeStack"
                 Grid.Row="0"
                 Grid.RowSpan="4"
                 Width="380"

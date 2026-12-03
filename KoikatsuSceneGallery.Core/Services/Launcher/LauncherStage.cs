@@ -110,23 +110,22 @@ public sealed class LauncherStageMachine
 }
 
 /// <summary>One frame of the launch transition; the opacities run from 0 to 1.</summary>
-/// <param name="ChromeOpacity">Everything in front: the logo, the recommended panel, the character and the buttons.</param>
-/// <param name="Glow">The light in the middle.</param>
-/// <param name="TitleOpacity">The install's name and its subtitle.</param>
-/// <param name="TitleOffsetY">The title rises into place by this many pixels.</param>
+/// <param name="ChromeOpacity">
+/// What fades in front: the recommended panel, the character, the buttons and the notices.
+/// Never the game's logo, which stays on throughout (user decision 2026-12-03).
+/// </param>
+/// <param name="Glow">The soft light in the middle; no text over it (user decision 2026-12-03).</param>
 /// <param name="Darkness">The dark field over the wall and the picture; 1 at the end, the clean dark the game is handed over on.</param>
 /// <param name="Spread">How far the wall has flown outward (0 at rest, 1 at the end of the fly-through).</param>
 public readonly record struct LaunchTransitionFrame(
     double ChromeOpacity,
     double Glow,
-    double TitleOpacity,
-    double TitleOffsetY,
     double Darkness,
     double Spread,
     bool Finished)
 {
     /// <summary>No transition: everything where it rests.</summary>
-    public static LaunchTransitionFrame Rest { get; } = new(1, 0, 0, 0, 0, 0, false);
+    public static LaunchTransitionFrame Rest { get; } = new(1, 0, 0, 0, false);
 
     /// <summary>
     /// How big each layer is at the end of the fly-through, back to front. Large enough
@@ -159,31 +158,28 @@ public readonly record struct LaunchTransitionFrame(
 
 /// <summary>
 /// The PS2-style launch transition (user request 2026-12-03, lengthened after a
-/// recording showed it cut short), about 1.55 s in three overlapping parts. The game
-/// is started only after its last frame. Parts:
+/// recording showed it cut short), about 1.55 s. No text: only the wall, the light and
+/// the game's logo, which stays (user decision). The game is started only after its
+/// last frame. Parts:
 /// <list type="bullet">
-/// <item>0–0.65 s, the fly-through: everything in front fades out, the wall's three
-/// layers fly outward at their own speeds and fade, the nearest first, until no card
-/// is left (2.4x / 3.4x / 5x, back to front), and the light
-/// comes up in the middle.</item>
-/// <item>0.45–1.25 s, the title: the install's name and subtitle come up and stay.</item>
-/// <item>1.25–1.55 s, the close: title and light settle into a clean dark field.</item>
+/// <item>0–0.65 s, the fly-through: the panel, character and buttons fade out, the
+/// wall's three layers fly outward at their own speeds and fade, the nearest first,
+/// until no card is left (2.4x / 3.4x / 5x, back to front), and the light comes up
+/// in the middle.</item>
+/// <item>0.65–1.25 s, the hold: the light rests on the darkened field.</item>
+/// <item>1.25–1.55 s, the close: the light settles into a clean dark field.</item>
 /// </list>
 /// </summary>
 public static class LaunchTransitionCurve
 {
     public static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(1550);
     public static readonly TimeSpan FlyThroughEnd = TimeSpan.FromMilliseconds(650);
-    public static readonly TimeSpan TitleStart = TimeSpan.FromMilliseconds(450);
-    /// <summary>The close: the title and the light fade into the dark field from here.</summary>
+    /// <summary>The close: the light fades into the dark field from here.</summary>
     public static readonly TimeSpan CloseStart = TimeSpan.FromMilliseconds(1250);
 
     /// <summary>How long everything in front takes to fade out; well inside the fly-through.</summary>
     private static readonly TimeSpan ChromeFade = TimeSpan.FromMilliseconds(400);
-    /// <summary>How long the title takes to come up.</summary>
-    private static readonly TimeSpan TitleRise = TimeSpan.FromMilliseconds(350);
-    private const double TitleDrop = 18;
-    /// <summary>How dark the field is by the end of the fly-through, so the title reads over the wall.</summary>
+    /// <summary>How dark the field is by the end of the fly-through, so the light reads over what is behind.</summary>
     private const double FlyThroughDarkness = 0.55;
 
     public static LaunchTransitionFrame Sample(TimeSpan elapsed)
@@ -196,14 +192,11 @@ public static class LaunchTransitionCurve
         // Accelerating outward: slow at first, then rushing past.
         var spread = EaseIn(Part(ms, 0, flyEnd));
         var glow = EaseOut(Part(ms, 0, flyEnd)) * (1 - close);
-        var rise = EaseOut(Part(ms, TitleStart.TotalMilliseconds, TitleStart.TotalMilliseconds + TitleRise.TotalMilliseconds));
         var darkness = FlyThroughDarkness * EaseOut(Part(ms, 0, flyEnd));
         darkness += (1 - darkness) * close;
         return new LaunchTransitionFrame(
             ChromeOpacity: chrome,
             Glow: glow,
-            TitleOpacity: rise * (1 - close),
-            TitleOffsetY: (1 - rise) * TitleDrop,
             Darkness: darkness,
             Spread: spread,
             Finished: ms >= Duration.TotalMilliseconds);
