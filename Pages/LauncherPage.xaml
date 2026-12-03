@@ -90,9 +90,11 @@
                   logo, in front, stays on throughout. In the backdrop layer, so it covers
                   the whole window and never takes a click.  -->
             <Grid x:Name="LaunchStage" Visibility="Collapsed">
-                <!--  The dark field: deepens under the light, then covers everything; the game
-                      is started on it, and it stays while the game runs.  -->
-                <Border x:Name="LaunchDark" Background="#FF07070B" Opacity="0" />
+                <!--  The field: deepens under the light, then covers everything; the game is
+                      started on it, and it stays while the game runs. The theme's own plain
+                      background (user request: WinUI grey, not black); dark here, since the
+                      window is dark while the launcher shows.  -->
+                <Border x:Name="LaunchDark" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Opacity="0" />
                 <Border x:Name="LaunchGlow" Opacity="0">
                     <Border.Background>
                         <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.45" RadiusY="0.6">

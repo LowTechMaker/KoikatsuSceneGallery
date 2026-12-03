@@ -214,17 +214,31 @@ public sealed partial class LauncherPage
     /// <paramref name="opacity"/>, the button row at <paramref name="buttons"/>. By
     /// opacity, so hiding them never moves the layout.
     /// </summary>
+    /// <remarks>
+    /// Set on each element's composition visual, not its XAML <c>Opacity</c>: the page's
+    /// entrance (<see cref="CardMotion.Entrance(UIElement, float, TimeSpan)"/>) animates
+    /// the visual's opacity, and an animated visual property keeps its value over the XAML
+    /// one (user report: the recommended panel stayed on while the game ran).
+    /// </remarks>
     private void SetFrontOpacity(double opacity, double buttons)
     {
         var shown = opacity > 0.5;
-        NewsPanel.Opacity = opacity;
+        SetVisualOpacity(NewsPanel, opacity);
         NewsPanel.IsHitTestVisible = shown;
-        NoticeStack.Opacity = opacity;
+        SetVisualOpacity(NoticeStack, opacity);
         NoticeStack.IsHitTestVisible = shown;
-        LowIntegrityBar.Opacity = opacity;
-        CharaHost.Opacity = opacity;
-        StartArea.Opacity = buttons;
+        SetVisualOpacity(LowIntegrityBar, opacity);
+        SetVisualOpacity(CharaHost, opacity);
+        SetVisualOpacity(StartArea, buttons);
         StartArea.IsHitTestVisible = buttons > 0.5;
+    }
+
+    /// <summary>The element's composition opacity, any running opacity animation on it stopped first.</summary>
+    private static void SetVisualOpacity(UIElement element, double opacity)
+    {
+        var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(element);
+        visual.StopAnimation("Opacity");
+        visual.Opacity = (float)opacity;
     }
 
     /// <summary>Leaving the page during the transition: it ends where it would have, and the game is started.</summary>

@@ -208,8 +208,13 @@ public sealed partial class LauncherPage : Page
         ApplyBackground();
         // The game may have started or ended while the page was away.
         if (_viewModel.IsLoaded) SyncStageWithGame();
-        // Still running from before: the recommended cards keep resting.
-        if (_stage.Phase == LauncherStagePhase.GameRunningHidden) _featured.Suspend();
+        // Still running from before: the recommended cards keep resting, and what the
+        // entrance just faded in (panel, character) goes back out.
+        if (_stage.Phase == LauncherStagePhase.GameRunningHidden)
+        {
+            _featured.Suspend();
+            SetFrontOpacity(0, buttons: 1);
+        }
         PrepareSceneWallVisit();
         ApplySceneWall();
 
