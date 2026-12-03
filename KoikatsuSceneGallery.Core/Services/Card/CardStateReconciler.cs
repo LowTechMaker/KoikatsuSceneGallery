@@ -84,7 +84,9 @@ internal sealed class CardStateReconciler(CardStateStore store, Func<string, Can
             // another root's file when needed) and raises StateChanged. It
             // leaves the path alone when the card is outside every loaded root
             // or a root is read-only, so count only what now resolves here.
-            await store.ResolveAsync(path, hash, cancellationToken).ConfigureAwait(false);
+            // Not cancelled: the card in hand is hashed already, and its write is small.
+            // Cancelling stops before the next card, so a stopping app never loses this one.
+            await store.ResolveAsync(path, hash, CancellationToken.None).ConfigureAwait(false);
             if (store.TryGetByPath(path) is not null) reattached++;
             if (orphans.Count == 0) break;
         }
