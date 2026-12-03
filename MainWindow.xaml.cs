@@ -40,6 +40,8 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        // The frame is worked out again after a scale or resolution change (MainWindow.Frame.cs).
+        InitializeFrameRefresh();
         AppWindow.SetIcon("Assets/AppIcon.ico");
         AppToast.Attach(ToastHost);
         BackNavigation.Attach(RootLayout, NavFrame);
@@ -101,6 +103,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             pluginServices.Ready -= OnPluginServicesReady;
+            CleanupFrameRefresh();
             CleanupLauncherChrome();
             CleanupActivity();
         };
