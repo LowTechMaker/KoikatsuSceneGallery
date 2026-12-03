@@ -1,4 +1,3 @@
-using System.Numerics;
 using KoikatsuSceneGallery.Helpers;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
@@ -14,27 +13,31 @@ namespace KoikatsuSceneGallery.Controls;
 /// as attached properties on the tile's picture border (its background an
 /// <see cref="ImageBrush"/>). A picture already decoded in the shared bitmap cache
 /// shows at once with no fade. One still being read or decoded keeps the tile's
-/// rounded skeleton (its sibling marked <see cref="IsPlaceholderProperty"/>) until the
-/// bitmap opens, then fades in over about 140 ms. The steps are
+/// rounded skeleton (its sibling marked <see cref="IsPlaceholderProperty"/>, drawn
+/// under the picture) until the bitmap opens; the picture then fades in over it for
+/// about 140 ms, and the skeleton goes when the fade is done. The steps are
 /// <see cref="ThumbnailRevealTracker"/>'s.
 /// </summary>
 /// <remarks>
 /// <para>The picture is hidden and faded on its composition visual, never by XAML
 /// <c>Opacity</c> or <c>Visibility</c>: XAML must go on rendering it, or the bitmap
 /// would never be decoded and never open.</para>
-/// <para>A recycled container gets a new picture through the binding; each binding is
-/// a new generation, so an <c>ImageOpened</c> for the old picture, arriving late, is
-/// ignored, and the handlers on the old bitmap are removed at once. Unloaded does the
-/// same, and Loaded binds the current picture again.</para>
+/// <para>Released on <c>Unloaded</c> and when the grid recycles the container
+/// (<see cref="ReleaseInContainer"/>; a recycled container gets no Unloaded): the
+/// handlers on the shared bitmap are removed, the fade is stopped, the brush lets go
+/// of the bitmap and the skeleton is back. A <c>Loaded</c> binds the picture again only
+/// after such a release, so it never cuts a fade short or waits again on a bitmap
+/// that failed. Every bind is a new generation, so a late callback for a picture the
+/// tile has moved on from does nothing.</para>
 /// </remarks>
 public static class ThumbnailReveal
 {
     /// <summary>The picture to show: the tile's thumbnail from the shared bitmap cache, or null for none yet.</summary>
     public static readonly DependencyProperty SourceProperty = DependencyProperty.RegisterAttached(
         "Source", typeof(ImageSource), typeof(ThumbnailReveal),
-        new PropertyMetadata(null, (d, e) => { if (d is Border border) Bind(border, e.NewValue as ImageSource); }));
+        new PropertyMetadata(null, OnSourceChanged));
 
-    /// <summary>Marks the skeleton the picture's border shows until the picture is ready (a sibling in the same panel).</summary>
+    /// <summary>Marks the skeleton the picture's border shows until the picture is ready (a sibling in the same panel, under the picture).</summary>
     public static readonly DependencyProperty IsPlaceholderProperty = DependencyProperty.RegisterAttached(
         "IsPlaceholder", typeof(bool), typeof(ThumbnailReveal), new PropertyMetadata(false));
 
@@ -44,14 +47,22 @@ public static class ThumbnailReveal
     public static void SetIsPlaceholder(DependencyObject element, bool value) => element.SetValue(IsPlaceholderProperty, value);
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Border, State> States = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Compositor, ScalarKeyFrameAnimation> FadeAnimations = new();
 
-    /// <summary>One picture border's tracker, the bitmap it waits on, and its handlers on that bitmap.</summary>
+    /// <summary>One picture border's tracker, the bitmap it waits on, its handlers on that bitmap, and the one that failed.</summary>
     private sealed class State
     {
         public ThumbnailRevealTracker Tracker { get; } = new();
         public BitmapImage? Waiting { get; set; }
         public RoutedEventHandler? Opened { get; set; }
         public ExceptionRoutedEventHandler? Failed { get; set; }
+        /// <summary>A bitmap that failed for this border: never waited on again (it would not fire again).</summary>
+        public BitmapImage? FailedBitmap { get; set; }
+    }
+
+    private static void OnSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is Border border) Bind(border, e.NewValue as ImageSource);
     }
 
     private static State StateOf(Border border)
@@ -59,14 +70,69 @@ public static class ThumbnailReveal
         if (States.TryGetValue(border, out var state)) return state;
         state = new State();
         States.Add(border, state);
-        // Unloaded: stop waiting (no ghost callback). Loaded: show the current picture again.
-        border.Unloaded += (_, _) =>
-        {
-            Detach(state);
-            state.Tracker.Release();
-        };
-        border.Loaded += (_, _) => Bind(border, GetSource(border));
+        // Static handlers: nothing in the table's value captures the border.
+        border.Loaded += OnBorderLoaded;
+        border.Unloaded += OnBorderUnloaded;
         return state;
+    }
+
+    private static void OnBorderLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Border border || !States.TryGetValue(border, out var state)) return;
+        if (state.Tracker.NeedsBindOnLoad)
+        {
+            // Back after an unload or a recycle: show the current picture again.
+            Bind(border, GetSource(border));
+            return;
+        }
+        // Still bound (a fade may be running, or the bitmap failed): change nothing but
+        // the skeleton, which a bind before the tile was in a panel could not reach.
+        if (PlaceholderOf(border) is { } placeholder)
+            placeholder.Visibility = state.Tracker.PlaceholderVisible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static void OnBorderUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Border border) Release(border, clearSource: false);
+    }
+
+    /// <summary>
+    /// Releases every picture border inside <paramref name="container"/>; for the grid's
+    /// recycle queue, where a container is not unloaded. Its sources are cleared too, so
+    /// a later bind to the same bitmap still counts as a change.
+    /// </summary>
+    public static void ReleaseInContainer(DependencyObject? container)
+    {
+        if (container is null) return;
+        var pending = new Stack<DependencyObject>();
+        pending.Push(container);
+        while (pending.Count > 0)
+        {
+            var element = pending.Pop();
+            if (element is Border border && States.TryGetValue(border, out _))
+                Release(border, clearSource: true);
+            var count = VisualTreeHelper.GetChildrenCount(element);
+            for (var i = 0; i < count; i++) pending.Push(VisualTreeHelper.GetChild(element, i));
+        }
+    }
+
+    /// <summary>
+    /// Lets go of everything the border holds: the handlers on its bitmap, the fade, the
+    /// bitmap itself; the picture hidden and the skeleton back.
+    /// </summary>
+    public static void Release(Border border, bool clearSource)
+    {
+        if (!States.TryGetValue(border, out var state)) return;
+        // First: clearing the source binds null, which the release below then supersedes.
+        if (clearSource) border.ClearValue(SourceProperty);
+        Detach(state);
+        state.Tracker.Release();
+        state.FailedBitmap = null;
+        if (border.Background is ImageBrush brush) brush.ImageSource = null;
+        var visual = ElementCompositionPreview.GetElementVisual(border);
+        visual.StopAnimation("Opacity");
+        visual.Opacity = 0;
+        if (PlaceholderOf(border) is { } placeholder) placeholder.Visibility = Visibility.Visible;
     }
 
     private static void Bind(Border border, ImageSource? source)
@@ -85,14 +151,16 @@ public static class ThumbnailReveal
         var bitmap = source as BitmapImage;
         // A bitmap that has opened knows its size; any other source is ready as it is.
         var decoded = source is not null && (bitmap is null || bitmap.PixelWidth > 0);
-        var step = state.Tracker.Bind(source is not null, decoded);
-        Apply(border, step);
+        var knownFailed = bitmap is not null && ReferenceEquals(bitmap, state.FailedBitmap) && !decoded;
+        if (!knownFailed) state.FailedBitmap = null;
+        var step = state.Tracker.Bind(source is not null, decoded, knownFailed);
+        Apply(border, state, step);
         if (!state.Tracker.IsPending || bitmap is null) return;
 
         var generation = state.Tracker.Generation;
         state.Waiting = bitmap;
         state.Opened = (_, _) => OnOpened(border, state, generation);
-        state.Failed = (_, _) => OnFailed(border, state, generation);
+        state.Failed = (_, _) => OnFailed(border, state, bitmap, generation);
         bitmap.ImageOpened += state.Opened;
         bitmap.ImageFailed += state.Failed;
         // It may have opened between the check above and the subscription.
@@ -104,15 +172,16 @@ public static class ThumbnailReveal
         var step = state.Tracker.Opened(generation, CardMotion.AnimationsEnabled);
         if (step == ThumbnailRevealStep.None) return;
         Detach(state);
-        Apply(border, step);
+        Apply(border, state, step);
     }
 
-    private static void OnFailed(Border border, State state, int generation)
+    private static void OnFailed(Border border, State state, BitmapImage bitmap, int generation)
     {
         var step = state.Tracker.Failed(generation);
         if (step == ThumbnailRevealStep.None) return;
         Detach(state);
-        Apply(border, step);
+        state.FailedBitmap = bitmap;
+        Apply(border, state, step);
     }
 
     private static void Detach(State state)
@@ -127,7 +196,7 @@ public static class ThumbnailReveal
         state.Failed = null;
     }
 
-    private static void Apply(Border border, ThumbnailRevealStep step)
+    private static void Apply(Border border, State state, ThumbnailRevealStep step)
     {
         var visual = ElementCompositionPreview.GetElementVisual(border);
         var placeholder = PlaceholderOf(border);
@@ -144,27 +213,51 @@ public static class ThumbnailReveal
                 if (placeholder is not null) placeholder.Visibility = Visibility.Collapsed;
                 break;
             case ThumbnailRevealStep.FadeIn:
-                FadeIn(visual);
-                // The picture covers it from the first faded frame; it goes with the fade.
-                if (placeholder is not null) placeholder.Visibility = Visibility.Collapsed;
+                FadeIn(border, state, visual, state.Tracker.Generation);
                 break;
         }
     }
 
-    private static void FadeIn(Visual visual)
+    /// <summary>
+    /// Fades the picture in over the skeleton (which is drawn under it), and takes the
+    /// skeleton away only once the fade is done, if the tile still shows this picture.
+    /// </summary>
+    private static void FadeIn(Border border, State state, Visual visual, int generation)
     {
         var compositor = visual.Compositor;
-        var fade = compositor.CreateScalarKeyFrameAnimation();
-        fade.InsertKeyFrame(0f, 0f);
-        fade.InsertKeyFrame(1f, 1f, compositor.CreateCubicBezierEasingFunction(new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1f)));
-        fade.Duration = ThumbnailRevealTracker.FadeDuration;
-        visual.StartAnimation("Opacity", fade);
+        var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+        Windows.Foundation.TypedEventHandler<object, CompositionBatchCompletedEventArgs>? completed = null;
+        completed = (_, _) =>
+        {
+            batch.Completed -= completed;
+            // A recycle, unload or new picture since: this fade no longer decides anything.
+            if (!state.Tracker.FadeCompleted(generation)) return;
+            if (PlaceholderOf(border) is { } placeholder) placeholder.Visibility = Visibility.Collapsed;
+        };
+        batch.Completed += completed;
+        visual.StartAnimation("Opacity", FadeAnimation(compositor));
+        batch.End();
     }
 
-    /// <summary>The skeleton beside the picture in the same panel, if there is one.</summary>
+    /// <summary>One fade per compositor, shared by every tile: 0 to 1 over 140 ms, decelerating.</summary>
+    private static ScalarKeyFrameAnimation FadeAnimation(Compositor compositor)
+    {
+        if (FadeAnimations.TryGetValue(compositor, out var cached)) return cached;
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0f, 0f);
+        fade.InsertKeyFrame(1f, 1f, CardMotion.Decelerate(compositor));
+        fade.Duration = ThumbnailRevealTracker.FadeDuration;
+        FadeAnimations.Add(compositor, fade);
+        return fade;
+    }
+
+    /// <summary>
+    /// The skeleton beside the picture in the same panel, if there is one: through the
+    /// logical parent first, which is there before the tile is in the visual tree.
+    /// </summary>
     private static UIElement? PlaceholderOf(Border border)
     {
-        if (VisualTreeHelper.GetParent(border) is not Panel panel) return null;
+        if ((border.Parent as Panel ?? VisualTreeHelper.GetParent(border) as Panel) is not { } panel) return null;
         foreach (var child in panel.Children)
         {
             if (GetIsPlaceholder(child)) return child;

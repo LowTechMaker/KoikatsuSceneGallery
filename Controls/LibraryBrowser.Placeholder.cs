@@ -43,7 +43,9 @@ public sealed partial class LibraryBrowser
             WatchedPlaceholders.Add(placeholder, new object());
             placeholder.RegisterPropertyChangedCallback(VisibilityProperty, (element, _) =>
             {
-                if (((UIElement)element).Visibility == Visibility.Visible) Pulse((UIElement)element);
+                var shown = (UIElement)element;
+                if (shown.Visibility == Visibility.Visible) Pulse(shown);
+                else StopPulse(shown);
             });
         }
         if (placeholder.Visibility == Visibility.Visible) Pulse(placeholder);
@@ -54,6 +56,8 @@ public sealed partial class LibraryBrowser
         var visual = ElementCompositionPreview.GetElementVisual(placeholder);
         if (!CardMotion.AnimationsEnabled)
         {
+            // A pulse started before animations were turned off must not run on.
+            visual.StopAnimation("Opacity");
             visual.Opacity = 1;
             return;
         }
@@ -71,5 +75,13 @@ public sealed partial class LibraryBrowser
         }
 
         visual.StartAnimation("Opacity", _placeholderPulse);
+    }
+
+    /// <summary>A hidden skeleton stops pulsing, and is at full opacity for when it shows again.</summary>
+    private static void StopPulse(UIElement placeholder)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(placeholder);
+        visual.StopAnimation("Opacity");
+        visual.Opacity = 1;
     }
 }

@@ -152,15 +152,16 @@
       <!-- The cover. Its picture is a brush so its corners follow PictureCorners. -->
       <Grid Margin="{x:Bind FaceMargin}">
        <Border CornerRadius="{x:Bind PictureCorners}" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-       <!-- The picture, the album's way (ThumbnailReveal): already decoded, it shows at once;
-            still being read or decoded, the skeleton below stays until it opens, then it fades
-            in (~140 ms). Bound in phase 0 so a decoded picture never waits a phase. -->
-       <Border CornerRadius="{x:Bind PictureCorners}" local:ThumbnailReveal.Source="{x:Bind local:LibraryBrowser.Thumbnail(Card.ThumbnailUri), Mode=OneWay}"/>
        <!-- The skeleton: same corners, low contrast, a short pulse that says "loading" rather
-            than a flat block that looks stuck; never in the way of a click or a scroll. -->
+            than a flat block that looks stuck; never in the way of a click or a scroll. Under the
+            picture, which fades in over it; it goes once the fade is done. -->
        <Border CornerRadius="{x:Bind PictureCorners}" Background="{ThemeResource SubtleFillColorTertiaryBrush}" IsHitTestVisible="False" local:ThumbnailReveal.IsPlaceholder="True" Loaded="Placeholder_Loaded">
         <FontIcon Glyph="{StaticResource GlyphThumbnail}" FontSize="20" Foreground="{ThemeResource TextFillColorDisabledBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
+       <!-- The picture, the album's way (ThumbnailReveal): already decoded, it shows at once;
+            still being read or decoded, the skeleton under it stays until it opens, then it fades
+            in (~140 ms). Bound in phase 0 so a decoded picture never waits a phase. -->
+       <Border CornerRadius="{x:Bind PictureCorners}" local:ThumbnailReveal.Source="{x:Bind local:LibraryBrowser.Thumbnail(Card.ThumbnailUri), Mode=OneWay}"/>
        <!-- Photo mode: the badges on the picture. -->
        <local:RatingBadge x:Phase="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Text="{x:Bind RatingText, Mode=OneWay}" Visibility="{x:Bind local:LibraryBrowser.PictureBadgeVisibility(BadgesOnPicture, Card.ThumbnailUri), Mode=OneWay}" />
        <Border x:Phase="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource MediaOverlayBadgeStyle}" Visibility="{x:Bind VersionBadgeOnPicture, Mode=OneWay}">

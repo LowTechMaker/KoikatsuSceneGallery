@@ -94,6 +94,87 @@ public class ThumbnailRevealTrackerTests
     }
 
     [Fact]
+    public void TheSkeletonStaysUnderTheFadeAndGoesOnlyWhenItIsDone()
+    {
+        var tile = new ThumbnailRevealTracker();
+        tile.Bind(hasPicture: true, decoded: false);
+        Assert.True(tile.PlaceholderVisible);
+        var generation = tile.Generation;
+
+        Assert.Equal(ThumbnailRevealStep.FadeIn, tile.Opened(generation, animationsEnabled: true));
+        Assert.True(tile.IsFading);
+        Assert.True(tile.PlaceholderVisible);
+
+        Assert.True(tile.FadeCompleted(generation));
+        Assert.False(tile.PlaceholderVisible);
+        Assert.False(tile.FadeCompleted(generation));
+    }
+
+    [Fact]
+    public void AFadeThatEndsAfterARecycleDoesNotTouchTheNewPicturesSkeleton()
+    {
+        var tile = new ThumbnailRevealTracker();
+        tile.Bind(hasPicture: true, decoded: false);
+        var old = tile.Generation;
+        tile.Opened(old, animationsEnabled: true);
+
+        tile.Release();
+        tile.Bind(hasPicture: true, decoded: false);
+
+        Assert.False(tile.FadeCompleted(old));
+        Assert.True(tile.PlaceholderVisible);
+    }
+
+    [Fact]
+    public void ALoadedWhileStillBoundChangesNothingEvenMidFade()
+    {
+        // Phase 0 binds, the bitmap opens and starts its fade, then Loaded arrives: it
+        // must neither cut the fade short (bind again) nor reset the state.
+        var tile = new ThumbnailRevealTracker();
+        Assert.True(tile.NeedsBindOnLoad);
+        tile.Bind(hasPicture: true, decoded: false);
+        var generation = tile.Generation;
+        tile.Opened(generation, animationsEnabled: true);
+
+        Assert.False(tile.NeedsBindOnLoad);
+        Assert.Equal(generation, tile.Generation);
+        Assert.True(tile.IsFading);
+    }
+
+    [Fact]
+    public void AFailedBitmapIsNotWaitedOnAgainWhenBoundAgain()
+    {
+        var tile = new ThumbnailRevealTracker();
+        tile.Bind(hasPicture: true, decoded: false);
+        tile.Failed(tile.Generation);
+        Assert.True(tile.HasFailed);
+
+        // The same bitmap bound again (still not decoded): known to have failed.
+        Assert.Equal(ThumbnailRevealStep.ShowPlaceholder, tile.Bind(hasPicture: true, decoded: false, knownFailed: true));
+        Assert.False(tile.IsPending);
+        Assert.True(tile.HasFailed);
+        Assert.True(tile.PlaceholderVisible);
+        Assert.Equal(ThumbnailRevealStep.None, tile.Opened(tile.Generation, animationsEnabled: true));
+    }
+
+    [Fact]
+    public void AReleasedTileBindsAgainOnItsNextLoad()
+    {
+        var tile = new ThumbnailRevealTracker();
+        tile.Bind(hasPicture: true, decoded: true);
+        Assert.False(tile.NeedsBindOnLoad);
+
+        tile.Release();
+        Assert.True(tile.NeedsBindOnLoad);
+        Assert.False(tile.IsRevealed);
+        Assert.True(tile.PlaceholderVisible);
+
+        Assert.Equal(ThumbnailRevealStep.ShowNow, tile.Bind(hasPicture: true, decoded: true));
+        Assert.False(tile.NeedsBindOnLoad);
+        Assert.False(tile.PlaceholderVisible);
+    }
+
+    [Fact]
     public void TheFadeLastsAboutOneHundredFortyMilliseconds()
         => Assert.InRange(ThumbnailRevealTracker.FadeDuration.TotalMilliseconds, 120, 150);
 }

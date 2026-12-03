@@ -800,6 +800,9 @@ public sealed partial class LibraryBrowser : UserControl
         if (args.InRecycleQueue)
         {
             ReleaseEntryThumbnails(entry);
+            // A recycled container is not unloaded: let go of its picture's handlers on
+            // the shared bitmap and of its fade now, not when it is reused.
+            ThumbnailReveal.ReleaseInContainer(args.ItemContainer);
             return;
         }
 
