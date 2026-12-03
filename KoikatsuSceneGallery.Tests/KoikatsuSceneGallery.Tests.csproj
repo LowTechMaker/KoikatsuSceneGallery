@@ -39,6 +39,8 @@
     <Compile Include="..\Services\Import\ImportInspectionService.cs" Link="Services\ImportInspectionService.cs" />
     <Compile Include="..\Services\Import\ImportRemoteLookupService.cs" Link="Services\ImportRemoteLookupService.cs" />
     <Compile Include="..\Services\Import\ImportCommitService.cs" Link="Services\ImportCommitService.cs" />
+    <Compile Include="..\Services\TagCloud\ITagDictionaryLookup.cs" Link="Services\ITagDictionaryLookup.cs" />
+    <Compile Include="..\Services\TagCloud\TagArticleStore.cs" Link="Services\TagArticleStore.cs" />
     <Compile Include="..\ViewModels\ImportManualAssignmentHistory.cs" Link="ViewModels\ImportManualAssignmentHistory.cs" />
     <Compile Include="..\ViewModels\ImportItemReviewState.cs" Link="ViewModels\ImportItemReviewState.cs" />
     <Compile Include="..\ViewModels\ImportReviewWorkspace.cs" Link="ViewModels\ImportReviewWorkspace.cs" />
