@@ -2694,25 +2694,29 @@
   <data name="Settings_TabLauncher.Header" xml:space="preserve"><value>啟動器</value></data>
   <data name="SC_LauncherMinimize.Header" xml:space="preserve"><value>遊戲時最小化</value></data>
   <data name="SC_LauncherMinimize.Description" xml:space="preserve"><value>由本程式啟動的遊戲執行時最小化，遊戲結束後還原視窗。</value></data>
-  <data name="Settings_LauncherAppearanceHeader.Text" xml:space="preserve"><value>外觀</value></data>
-  <data name="SC_LauncherAppearanceInstall.Header" xml:space="preserve"><value>安裝</value></data>
-  <data name="SC_LauncherAppearanceInstall.Description" xml:space="preserve"><value>每份安裝各有自己的背景和角色，下方設定會修改這裡選定的那份。</value></data>
+  <data name="Settings_LauncherAppearanceHeader.Text" xml:space="preserve"><value>外觀設定檔</value></data>
+  <data name="Settings_LauncherProfilesHint.Text" xml:space="preserve"><value>每份安裝各有自己的背景和角色。選擇安裝的標籤來修改它的設定檔。</value></data>
+  <data name="Settings_LauncherNoProfiles.Text" xml:space="preserve"><value>還沒有安裝。請先在上方「遊戲安裝 → 管理…」新增。</value></data>
   <data name="SC_LauncherBackground.Header" xml:space="preserve"><value>背景</value></data>
-  <data name="SC_LauncherBackground.Description" xml:space="preserve"><value>一張圖片，或每次進入時從該安裝的 UserData\cap 隨機挑選的截圖。想看場景卡請開啟場景卡牆。</value></data>
+  <data name="SC_LauncherBackground.Description" xml:space="preserve"><value>一張圖片、每次進入時隨機挑選的截圖，或鋪滿圖庫場景卡的卡牆。</value></data>
   <data name="SC_LauncherBackground_Picture" xml:space="preserve"><value>圖片</value></data>
   <data name="SC_LauncherBackground_RandomScreenshot" xml:space="preserve"><value>隨機截圖</value></data>
+  <data name="SC_LauncherBackground_SceneWall" xml:space="preserve"><value>場景卡牆</value></data>
   <data name="SC_LauncherBackgroundImage.Header" xml:space="preserve"><value>背景圖片</value></data>
   <data name="SC_LauncherBackgroundImage.Description" xml:space="preserve"><value>取代該安裝的 LauncherBG.png，遊戲裡的檔案不會被修改。</value></data>
   <data name="SC_LauncherDefaultBackground" xml:space="preserve"><value>遊戲的 LauncherBG.png</value></data>
   <data name="SC_LauncherPickImage.Content" xml:space="preserve"><value>選擇…</value></data>
   <data name="SC_LauncherResetBackground.Content" xml:space="preserve"><value>改回 LauncherBG.png</value></data>
-  <data name="SC_LauncherSceneWall.Header" xml:space="preserve"><value>場景卡牆</value></data>
-  <data name="SC_LauncherSceneWall.Description" xml:space="preserve"><value>在啟動器後方鋪滿圖庫裡的場景卡，取代背景。</value></data>
+  <data name="SC_LauncherScreenshotFolder.Header" xml:space="preserve"><value>截圖資料夾</value></data>
+  <data name="SC_LauncherScreenshotFolder.Description" xml:space="preserve"><value>隨機截圖的來源，包括子資料夾。預設是遊戲的 UserData\cap。</value></data>
+  <data name="SC_LauncherDefaultScreenshotFolder" xml:space="preserve"><value>遊戲的 UserData\cap</value></data>
+  <data name="SC_LauncherPickFolder.Content" xml:space="preserve"><value>選擇資料夾…</value></data>
+  <data name="SC_LauncherResetScreenshotFolder.Content" xml:space="preserve"><value>改回 UserData\cap</value></data>
   <data name="SC_LauncherChara.Header" xml:space="preserve"><value>角色</value></data>
-  <data name="SC_LauncherChara.Description" xml:space="preserve"><value>取代該安裝的 Chara.png，遊戲裡的檔案不會被修改。</value></data>
+  <data name="SC_LauncherChara.Description" xml:space="preserve"><value>在啟動器上顯示角色：遊戲的 Chara.png，或自選的圖片。遊戲裡的檔案不會被修改。</value></data>
   <data name="SC_LauncherDefaultChara" xml:space="preserve"><value>遊戲的 Chara.png</value></data>
-  <data name="SC_LauncherResetChara.Content" xml:space="preserve"><value>改回 Chara.png</value></data>
-  <data name="SC_LauncherHideChara.Header" xml:space="preserve"><value>隱藏角色</value></data>
-  <data name="SC_LauncherHideChara.Description" xml:space="preserve"><value>啟動器上不顯示任何角色，包括遊戲的 Chara.png。</value></data>
+  <data name="SC_LauncherResetCharaItem.Text" xml:space="preserve"><value>改回遊戲的 Chara.png</value></data>
+  <data name="SC_LauncherCharaToggle.OnContent" xml:space="preserve"><value>顯示</value></data>
+  <data name="SC_LauncherCharaToggle.OffContent" xml:space="preserve"><value>隱藏</value></data>
   <data name="Launcher_Appearance" xml:space="preserve"><value>外觀設定…</value></data>
 </root>

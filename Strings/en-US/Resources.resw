@@ -2694,25 +2694,29 @@
   <data name="Settings_TabLauncher.Header" xml:space="preserve"><value>Launcher</value></data>
   <data name="SC_LauncherMinimize.Header" xml:space="preserve"><value>Minimize while playing</value></data>
   <data name="SC_LauncherMinimize.Description" xml:space="preserve"><value>Minimizes the app while a game it started runs, and brings it back when the game exits.</value></data>
-  <data name="Settings_LauncherAppearanceHeader.Text" xml:space="preserve"><value>Appearance</value></data>
-  <data name="SC_LauncherAppearanceInstall.Header" xml:space="preserve"><value>Install</value></data>
-  <data name="SC_LauncherAppearanceInstall.Description" xml:space="preserve"><value>Each install has its own background and character. The cards below change the one chosen here.</value></data>
+  <data name="Settings_LauncherAppearanceHeader.Text" xml:space="preserve"><value>Appearance profiles</value></data>
+  <data name="Settings_LauncherProfilesHint.Text" xml:space="preserve"><value>Each install has its own background and character. Pick an install's tab to change its profile.</value></data>
+  <data name="Settings_LauncherNoProfiles.Text" xml:space="preserve"><value>No installs yet. Add one with Game installs → Manage… above.</value></data>
   <data name="SC_LauncherBackground.Header" xml:space="preserve"><value>Background</value></data>
-  <data name="SC_LauncherBackground.Description" xml:space="preserve"><value>A picture, or a random screenshot dealt on each visit from the install's UserData\cap. For scene cards, turn on the scene card wall.</value></data>
+  <data name="SC_LauncherBackground.Description" xml:space="preserve"><value>A picture, a random screenshot dealt on each visit, or a wall of the library's scene cards.</value></data>
   <data name="SC_LauncherBackground_Picture" xml:space="preserve"><value>Picture</value></data>
   <data name="SC_LauncherBackground_RandomScreenshot" xml:space="preserve"><value>Random screenshot</value></data>
+  <data name="SC_LauncherBackground_SceneWall" xml:space="preserve"><value>Scene card wall</value></data>
   <data name="SC_LauncherBackgroundImage.Header" xml:space="preserve"><value>Background picture</value></data>
   <data name="SC_LauncherBackgroundImage.Description" xml:space="preserve"><value>Replaces the game's LauncherBG.png for this install. The game's file is not changed.</value></data>
   <data name="SC_LauncherDefaultBackground" xml:space="preserve"><value>The game's LauncherBG.png</value></data>
   <data name="SC_LauncherPickImage.Content" xml:space="preserve"><value>Choose…</value></data>
   <data name="SC_LauncherResetBackground.Content" xml:space="preserve"><value>Use LauncherBG.png</value></data>
-  <data name="SC_LauncherSceneWall.Header" xml:space="preserve"><value>Scene card wall</value></data>
-  <data name="SC_LauncherSceneWall.Description" xml:space="preserve"><value>Lays the library's scene cards side by side behind the launcher, in place of the background.</value></data>
+  <data name="SC_LauncherScreenshotFolder.Header" xml:space="preserve"><value>Screenshot folder</value></data>
+  <data name="SC_LauncherScreenshotFolder.Description" xml:space="preserve"><value>Where the random screenshots come from, subfolders included. By default the game's UserData\cap.</value></data>
+  <data name="SC_LauncherDefaultScreenshotFolder" xml:space="preserve"><value>The game's UserData\cap</value></data>
+  <data name="SC_LauncherPickFolder.Content" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="SC_LauncherResetScreenshotFolder.Content" xml:space="preserve"><value>Use UserData\cap</value></data>
   <data name="SC_LauncherChara.Header" xml:space="preserve"><value>Character</value></data>
-  <data name="SC_LauncherChara.Description" xml:space="preserve"><value>Replaces the game's Chara.png for this install. The game's file is not changed.</value></data>
+  <data name="SC_LauncherChara.Description" xml:space="preserve"><value>Show a character on the launcher: the game's Chara.png, or a picture you choose. The game's file is not changed.</value></data>
   <data name="SC_LauncherDefaultChara" xml:space="preserve"><value>The game's Chara.png</value></data>
-  <data name="SC_LauncherResetChara.Content" xml:space="preserve"><value>Use Chara.png</value></data>
-  <data name="SC_LauncherHideChara.Header" xml:space="preserve"><value>Hide the character</value></data>
-  <data name="SC_LauncherHideChara.Description" xml:space="preserve"><value>Shows no character on the launcher, not even the game's Chara.png.</value></data>
+  <data name="SC_LauncherResetCharaItem.Text" xml:space="preserve"><value>Use the game's Chara.png</value></data>
+  <data name="SC_LauncherCharaToggle.OnContent" xml:space="preserve"><value>Shown</value></data>
+  <data name="SC_LauncherCharaToggle.OffContent" xml:space="preserve"><value>Hidden</value></data>
   <data name="Launcher_Appearance" xml:space="preserve"><value>Appearance settings…</value></data>
 </root>

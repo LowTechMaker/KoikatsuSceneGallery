@@ -34,7 +34,7 @@ public sealed class LauncherStateStore(string path) : IDisposable
             {
                 await using var stream = File.OpenRead(Path);
                 var state = await JsonSerializer.DeserializeAsync<LauncherState>(stream, JsonOptions, ct).ConfigureAwait(false);
-                if (state is not null) return state;
+                if (state is not null) return Upgrade(state);
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
@@ -71,6 +71,24 @@ public sealed class LauncherStateStore(string path) : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _gate.Dispose();
+    }
+
+    /// <summary>
+    /// Older files kept the scene wall as a switch (<see cref="GameInstallation.SceneWall"/>)
+    /// or as the single random card mode; both are now the wall background mode.
+    /// </summary>
+    public static LauncherState Upgrade(LauncherState state)
+    {
+        if (!state.Installs.Any(IsOldWall)) return state;
+        return state with
+        {
+            Installs = [.. state.Installs.Select(install => IsOldWall(install)
+                ? install with { BackgroundMode = LauncherBackgroundMode.SceneWall, SceneWall = false }
+                : install)],
+        };
+
+        static bool IsOldWall(GameInstallation install)
+            => install.SceneWall || install.BackgroundMode == LauncherBackgroundMode.RandomScene;
     }
 
     public static LauncherState Seed(string? koikatsuFolder, string? sunshineFolder)

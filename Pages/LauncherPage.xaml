@@ -20,7 +20,7 @@
         <!--  Lent to MainWindow (ShowLauncherBackdrop) so it reaches under the
               title bar and the pane; it stays here only if that fails.  -->
         <Grid x:Name="BackdropLayer" IsHitTestVisible="False">
-            <Border>
+            <Border x:Name="GradientBackdrop">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                         <GradientStop Offset="0" Color="#FF2B2240" />
@@ -28,6 +28,9 @@
                     </LinearGradientBrush>
                 </Border.Background>
             </Border>
+            <!--  The scene wall's mode (LauncherViewModel.UsePlainBackground): the theme's
+                  own plain background while the cards come, never LauncherBG.png first.  -->
+            <Border x:Name="PlainBackdrop" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed" />
             <Image x:Name="BackgroundImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <!--  The scene wall (its own switch in the settings): the library's scene
                   cards side by side, tilted, in place of the picture. Laid out in code

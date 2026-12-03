@@ -300,6 +300,7 @@ public sealed partial class LauncherPage : Page
                 break;
             case nameof(LauncherViewModel.BackgroundImagePath):
             case nameof(LauncherViewModel.UseBackgroundVeil):
+            case nameof(LauncherViewModel.UsePlainBackground):
                 ApplyBackground();
                 break;
             case nameof(LauncherViewModel.SceneWallPaths):
@@ -409,6 +410,9 @@ public sealed partial class LauncherPage : Page
     private void ApplyBackground()
     {
         BackgroundVeil.Visibility = _viewModel.UseBackgroundVeil ? Visibility.Visible : Visibility.Collapsed;
+        var plain = _viewModel.UsePlainBackground;
+        PlainBackdrop.Visibility = plain ? Visibility.Visible : Visibility.Collapsed;
+        GradientBackdrop.Visibility = plain ? Visibility.Collapsed : Visibility.Visible;
         var path = _viewModel.BackgroundImagePath;
         if (path == _appliedBackground) return;
         _appliedBackground = path;
