@@ -74,7 +74,8 @@ internal static class LauncherInstallsDialog
         await launcher.UpdateAsync(launcher.State with { Installs = installs, ActiveId = activeId });
     }
 
-    private static async Task<string?> PickFolderAsync()
+    /// <summary>A folder: an install's game folder, or the settings' screenshot folder.</summary>
+    internal static async Task<string?> PickFolderAsync()
     {
         var picker = new FolderPicker();
         picker.FileTypeFilter.Add("*");

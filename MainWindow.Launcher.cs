@@ -88,11 +88,9 @@ public sealed partial class MainWindow
         {
             var launcher = App.Services.GetRequiredService<Services.LauncherService>();
             _launcherService = launcher;
-            _onLauncherGameStarted = () => DispatcherQueue.TryEnqueue(() =>
-            {
-                if (launcher.State.MinimizeWhileRunning && AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
-                    presenter.Minimize();
-            });
+            // The launcher page starts the game only after its transition has played to
+            // the last frame, so the window steps aside as the game comes up.
+            _onLauncherGameStarted = () => DispatcherQueue.TryEnqueue(MinimizeForRunningGame);
             _onLauncherSessionEnded = _ => DispatcherQueue.TryEnqueue(() =>
             {
                 if (!launcher.State.MinimizeWhileRunning || AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter presenter) return;
@@ -107,6 +105,13 @@ public sealed partial class MainWindow
             // Cosmetic: never let this keep the window from opening.
             App.Services.GetRequiredService<Services.IAppLogger>().LogError("MainWindow.LauncherEvents", ex);
         }
+    }
+
+    /// <summary>Minimises the window for a game that is up, when the user asked for that.</summary>
+    private void MinimizeForRunningGame()
+    {
+        if (_launcherService?.State.MinimizeWhileRunning != true) return;
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Minimize();
     }
 
     internal void CleanupLauncherChrome()

@@ -11,8 +11,17 @@ public enum LauncherBackgroundMode
     /// kept so files that hold it still load.
     /// </summary>
     RandomScene,
-    /// <summary>A screenshot from the install's <c>UserData/cap</c>, dealt anew on each visit.</summary>
+    /// <summary>
+    /// A screenshot from the install's screenshot folder (<see cref="GameInstallation.ScreenshotFolder"/>,
+    /// else <c>UserData/cap</c>), dealt anew on each visit.
+    /// </summary>
     RandomScreenshot,
+    /// <summary>
+    /// The library's scene cards as a wall (user decision 2026-12-03: one of the
+    /// background choices, not a switch over them), on a plain background until the
+    /// cards arrive: no <c>LauncherBG.png</c> first.
+    /// </summary>
+    SceneWall,
 }
 
 /// <summary>
@@ -35,10 +44,21 @@ public sealed record GameInstallation
     public string? BackgroundImage { get; init; }
     public LauncherBackgroundMode BackgroundMode { get; init; } = LauncherBackgroundMode.Custom;
     /// <summary>
-    /// A wall of the library's scene cards in place of the background picture
-    /// (user request: its own switch, over whichever background is chosen).
+    /// Older <c>launcher.json</c> only: the scene wall used to be a switch over the
+    /// background. <see cref="LauncherStateStore"/> turns it into
+    /// <see cref="LauncherBackgroundMode.SceneWall"/> on load; new code never sets it.
     /// </summary>
     public bool SceneWall { get; init; }
+    /// <summary>
+    /// Where random screenshots are dealt from (user request); null for the game's
+    /// <c>UserData/cap</c>.
+    /// </summary>
+    public string? ScreenshotFolder { get; init; }
+    /// <summary>
+    /// The scene wall's look (depth, drift, dim). The default is the flat, still wall
+    /// older files had, so they load looking as before.
+    /// </summary>
+    public SceneWallTuning WallTuning { get; init; } = new();
     /// <summary>A character picture the user chose in place of the game's <c>Chara.png</c>; null for the game's.</summary>
     public string? CharaImage { get; init; }
     /// <summary>No character at all, not even the game's <c>Chara.png</c>.</summary>

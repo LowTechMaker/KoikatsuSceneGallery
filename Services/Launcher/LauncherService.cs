@@ -300,7 +300,8 @@ public sealed class LauncherService(
         {
             ct.ThrowIfCancellationRequested();
             var chara = LauncherCustomization.ResolveCharaImage(install);
-            var background = LauncherCustomization.ResolveCustomBackgroundImage(install);
+            // The wall never falls back to the picture, so it is not read for it.
+            var background = LauncherCustomization.UsesSceneWall(install) ? null : LauncherCustomization.ResolveCustomBackgroundImage(install);
             return new LauncherVisualPaths(
                 chara,
                 background,
@@ -308,12 +309,15 @@ public sealed class LauncherService(
                 background is null ? null : LauncherImageSizing.ReadPixelSize(background));
         }, ct);
 
-    /// <summary>The install's screenshots (<c>UserData/cap</c>), listed off the UI thread.</summary>
+    /// <summary>
+    /// The install's screenshots (its chosen folder, else <c>UserData/cap</c>), listed
+    /// off the UI thread. The list function is given the screenshot folder itself.
+    /// </summary>
     public Task<IReadOnlyList<string>> ListScreenshotsAsync(GameInstallation install, CancellationToken ct = default)
         => Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
-            return _listScreenshots(install.Folder, ct);
+            return _listScreenshots(LauncherCustomization.ResolveScreenshotFolder(install), ct);
         }, ct);
 
     /// <summary>A picture's size from its header, read off the UI thread; null when unknown.</summary>

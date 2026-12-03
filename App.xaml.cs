@@ -271,22 +271,22 @@ public partial class App : Application
         List<ShutdownParticipant> shutdownParticipants =
         [
             new(() => Task.WhenAll(characterGalleryViewModel.StopMetadataAsync(), _characterMetadataService.StopAsync()),
-                _characterMetadataService.DisposePersistence),
+                _characterMetadataService.DisposePersistence, "CharacterMetadata"),
             new(() => Task.WhenAll(coordinateGalleryViewModel.StopMetadataAsync(), _coordinateMetadataService.StopAsync()),
-                _coordinateMetadataService.DisposePersistence),
+                _coordinateMetadataService.DisposePersistence, "CoordinateMetadata"),
             new(() => Task.WhenAll(galleryViewModel.StopMetadataAsync(), _sceneMetadataService.StopAsync()),
-                _sceneMetadataService.DisposePersistence),
-            new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose),
-            new(_characterCardCacheService.StopAsync, _characterCardCacheService.Dispose),
-            new(_coordinateCardCacheService.StopAsync, _coordinateCardCacheService.Dispose),
-            new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); }),
-            new(usageRecordService.StopAsync, usageRecordService.Dispose),
-            new(settingsViewModel.FlushAsync, settingsViewModel.Dispose),
-            new(cardStates.StopAsync, cardStates.Dispose),
+                _sceneMetadataService.DisposePersistence, "SceneMetadata"),
+            new(_sceneCardCacheService.StopAsync, _sceneCardCacheService.Dispose, "SceneCardCache"),
+            new(_characterCardCacheService.StopAsync, _characterCardCacheService.Dispose, "CharacterCardCache"),
+            new(_coordinateCardCacheService.StopAsync, _coordinateCardCacheService.Dispose, "CoordinateCardCache"),
+            new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); }, "Launcher"),
+            new(usageRecordService.StopAsync, usageRecordService.Dispose, "UsageRecords"),
+            new(settingsViewModel.FlushAsync, settingsViewModel.Dispose, "Settings"),
+            new(cardStates.StopAsync, cardStates.Dispose, "CardStates"),
             // Registered only once the plugins have loaded (AddPluginServices), maybe
             // never: looked up when shutdown runs, not now.
             new(() => Services.GetService<ArtworkRefetchService>()?.StopAsync() ?? Task.CompletedTask,
-                () => Services.GetService<ArtworkRefetchService>()?.Dispose()),
+                () => Services.GetService<ArtworkRefetchService>()?.Dispose(), "ArtworkRefetch"),
         ];
         var metadataShutdown = new ShutdownCoordinator(
             shutdownParticipants, ex => _logger.LogError("App.MetadataShutdown", ex));
@@ -301,8 +301,10 @@ public partial class App : Application
             _appLifetime.SignalShutdown();
             try
             {
+                // Names what the close waited on, so a slow close can be traced to its service.
                 if (!await metadataShutdown.WaitAsync(AppTiming.ShutdownWait))
-                    _logger.LogError("App.MetadataShutdownTimeout", new TimeoutException());
+                    _logger.LogError("App.MetadataShutdownTimeout", new TimeoutException(
+                        "Still stopping after " + AppTiming.ShutdownWait.TotalSeconds + " s: " + string.Join(", ", metadataShutdown.PendingNames())));
             }
             catch (Exception ex) { _logger.LogError("App.MetadataShutdown", ex); }
             try

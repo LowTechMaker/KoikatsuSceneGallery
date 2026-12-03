@@ -10,11 +10,13 @@ namespace KoikatsuSceneGallery.Pages;
 /// <summary>
 /// The launcher's own category (user request: the launcher's settings in the app's
 /// settings, as a category of their own): the installs, the VR and minimise
-/// switches, and per install how the launcher page looks: the background (the
-/// game's <c>LauncherBG.png</c> or a chosen picture, a random screenshot), the scene wall
-/// switch (scene cards show only as the wall), and the character (<c>Chara.png</c>, a
-/// chosen picture, or none). Everything is saved as soon as it changes, to
-/// <c>launcher.json</c> through <see cref="LauncherService"/>.
+/// switches, and one appearance profile per install, picked from tabs over the
+/// cards it edits (user request 2026-12-03: the install picker read as one more
+/// setting). A profile holds the background (a picture, the game's <c>LauncherBG.png</c>
+/// by default; a random screenshot from a folder, <c>UserData/cap</c> by default; or
+/// the scene wall) and the character (<c>Chara.png</c>, a chosen picture, or none).
+/// Each background's own card shows only with it. Everything is saved as soon as
+/// it changes, to <c>launcher.json</c> through <see cref="LauncherService"/>.
 /// </summary>
 public sealed partial class SettingsPage
 {
@@ -24,14 +26,12 @@ public sealed partial class SettingsPage
     /// <summary>The install the appearance cards edit; the active one at first.</summary>
     private string? _appearanceId;
 
-    /// <summary>
-    /// The background choices, in the drop-down's order. Scene cards are not here:
-    /// they only show as the wall, which has its own switch (user decision).
-    /// </summary>
+    /// <summary>The background choices, in the drop-down's order; the scene wall is one of them.</summary>
     private static readonly (string Key, LauncherBackgroundMode Mode)[] BackgroundModes =
     [
         ("SC_LauncherBackground_Picture", LauncherBackgroundMode.Custom),
         ("SC_LauncherBackground_RandomScreenshot", LauncherBackgroundMode.RandomScreenshot),
+        ("SC_LauncherBackground_SceneWall", LauncherBackgroundMode.SceneWall),
     ];
 
     private void AttachLauncherSettings()
@@ -52,6 +52,7 @@ public sealed partial class SettingsPage
             _launcherSettings.Changed -= OnLauncherSettingsChanged;
             _launcherAttached = false;
         }
+        StopLauncherPreview();
         base.OnNavigatedFrom(e);
     }
 
@@ -76,11 +77,9 @@ public sealed partial class SettingsPage
             if (LauncherBackgroundModePicker.Items.Count == 0)
                 foreach (var (key, _) in BackgroundModes) LauncherBackgroundModePicker.Items.Add(UiText.Get(key));
 
-            LauncherAppearanceInstall.Items.Clear();
-            foreach (var install in state.Installs) LauncherAppearanceInstall.Items.Add(install.Name);
             var shown = state.Installs.FirstOrDefault(install => install.Id == _appearanceId) ?? state.Active;
             _appearanceId = shown?.Id;
-            LauncherAppearanceInstall.SelectedIndex = shown is null ? -1 : state.Installs.IndexOf(shown);
+            FillProfileTabs(state.Installs, shown);
             ShowAppearance(shown);
         }
         finally
@@ -89,32 +88,66 @@ public sealed partial class SettingsPage
         }
     }
 
+    /// <summary>
+    /// One tab per install. Rebuilt only when the installs' names or order change, so
+    /// a save from these cards does not flicker the tabs; the selection always follows.
+    /// </summary>
+    private void FillProfileTabs(IReadOnlyList<GameInstallation> installs, GameInstallation? shown)
+    {
+        var items = LauncherProfileBar.Items;
+        var same = items.Count == installs.Count && installs.Select((install, i) =>
+            items[i].Tag as string == install.Id && items[i].Text == install.Name).All(match => match);
+        if (!same)
+        {
+            items.Clear();
+            foreach (var install in installs)
+            {
+                var item = new SelectorBarItem { Text = install.Name, Tag = install.Id };
+                ToolTipService.SetToolTip(item, install.Folder);
+                items.Add(item);
+            }
+        }
+        var selected = shown is null ? null : items.FirstOrDefault(item => item.Tag as string == shown.Id);
+        if (!ReferenceEquals(LauncherProfileBar.SelectedItem, selected)) LauncherProfileBar.SelectedItem = selected;
+
+        var has = installs.Count > 0;
+        LauncherProfilePanel.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+        LauncherNoProfiles.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void ShowAppearance(GameInstallation? install)
     {
-        var has = install is not null;
-        LauncherAppearanceInstall.IsEnabled = has;
-        // The wall stands in for the background, so the background cards rest while it is on.
-        var wall = has && LauncherCustomization.UsesSceneWall(install!);
-        var pictureShown = has && !wall;
-        LauncherBackgroundModePicker.IsEnabled = pictureShown;
-        LauncherBackgroundModePicker.SelectedIndex = has ? Math.Max(0, Array.FindIndex(BackgroundModes, choice => choice.Mode == install!.BackgroundMode)) : -1;
+        if (install is null) return;
 
-        var background = install?.BackgroundImage;
+        var wall = LauncherCustomization.UsesSceneWall(install);
+        var mode = wall ? LauncherBackgroundMode.SceneWall : install.BackgroundMode;
+        LauncherBackgroundModePicker.SelectedIndex = Math.Max(0, Array.FindIndex(BackgroundModes, choice => choice.Mode == mode));
+        LauncherBackgroundImageCard.Visibility = mode == LauncherBackgroundMode.Custom ? Visibility.Visible : Visibility.Collapsed;
+        LauncherScreenshotFolderCard.Visibility = mode == LauncherBackgroundMode.RandomScreenshot ? Visibility.Visible : Visibility.Collapsed;
+        LauncherWallStyleExpander.Visibility = wall ? Visibility.Visible : Visibility.Collapsed;
+        ShowWallTuning(install.WallTuning);
+
+        var background = install.BackgroundImage;
         LauncherBackgroundImageName.Text = background is null ? UiText.Get("SC_LauncherDefaultBackground") : Path.GetFileName(background);
-        ToolTipService.SetToolTip(LauncherBackgroundImageName, background);
-        LauncherPickBackground.IsEnabled = pictureShown;
-        LauncherResetBackground.IsEnabled = pictureShown && background is not null;
-        LauncherSceneWallToggle.IsEnabled = has;
-        LauncherSceneWallToggle.IsOn = wall;
+        ToolTipService.SetToolTip(LauncherBackgroundImageName, background ?? LauncherCustomization.FindDefaultBackgroundImage(install.Folder));
+        LauncherResetBackground.IsEnabled = background is not null;
 
-        var chara = install?.CharaImage;
-        var charaShown = has && !install!.HideChara;
+        var screenshots = install.ScreenshotFolder;
+        LauncherScreenshotFolderName.Text = screenshots is null ? UiText.Get("SC_LauncherDefaultScreenshotFolder") : Path.GetFileName(screenshots.TrimEnd('\\', '/'));
+        ToolTipService.SetToolTip(LauncherScreenshotFolderName, screenshots ?? LauncherCustomization.DefaultScreenshotFolder(install.Folder));
+        LauncherResetScreenshotFolder.IsEnabled = screenshots is not null;
+
+        var chara = install.CharaImage;
+        var charaShown = !install.HideChara;
         LauncherCharaName.Text = chara is null ? UiText.Get("SC_LauncherDefaultChara") : Path.GetFileName(chara);
-        ToolTipService.SetToolTip(LauncherCharaName, chara);
+        ToolTipService.SetToolTip(LauncherCharaName, chara ?? LauncherCustomization.FindCharaImage(install.Folder));
+        // The switch turns the character off; the picture is kept for when it comes back.
+        LauncherCharaName.Opacity = charaShown ? 1 : 0.5;
         LauncherPickChara.IsEnabled = charaShown;
-        LauncherResetChara.IsEnabled = charaShown && chara is not null;
-        LauncherHideCharaToggle.IsEnabled = has;
-        LauncherHideCharaToggle.IsOn = install?.HideChara ?? false;
+        LauncherResetChara.IsEnabled = chara is not null;
+        LauncherCharaToggle.IsOn = charaShown;
+
+        UpdateLauncherPreview(install);
     }
 
     /// <summary>Saves a change to the install the appearance cards show.</summary>
@@ -124,15 +157,17 @@ public sealed partial class SettingsPage
         _launcherSettings.UpdateInstallAsync(id, change).Observe(App.Services.GetRequiredService<IAppLogger>(), operation);
     }
 
-    private void LauncherAppearanceInstall_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void LauncherProfileBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_fillingLauncher || _launcherSettings is null) return;
-        var installs = _launcherSettings.State.Installs;
-        var index = LauncherAppearanceInstall.SelectedIndex;
-        if (index < 0 || index >= installs.Count) return;
-        _appearanceId = installs[index].Id;
+        if (sender.SelectedItem?.Tag is not string id) return;
+        if (_launcherSettings.State.Installs.FirstOrDefault(install => install.Id == id) is not { } install) return;
+        // A slider's look still waiting to be saved belongs to the tab being left.
+        _wallTuningTimer?.Stop();
+        SavePendingWallTuning();
+        _appearanceId = id;
         _fillingLauncher = true;
-        try { ShowAppearance(installs[index]); }
+        try { ShowAppearance(install); }
         finally { _fillingLauncher = false; }
     }
 
@@ -140,33 +175,32 @@ public sealed partial class SettingsPage
     {
         if (LauncherBackgroundModePicker.SelectedIndex < 0) return;
         var mode = BackgroundModes[LauncherBackgroundModePicker.SelectedIndex].Mode;
-        ChangeAppearance("Settings.LauncherBackgroundMode", install => install with { BackgroundMode = mode });
+        // The old wall switch is cleared with any choice, so the drop-down alone decides.
+        ChangeAppearance("Settings.LauncherBackgroundMode", install => install with { BackgroundMode = mode, SceneWall = false });
     }
 
     private void LauncherPickBackground_Click(object sender, RoutedEventArgs e)
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherPickBackground", async () =>
         {
             if (await LauncherInstallsDialog.PickImageAsync() is not { } image) return;
-            // A chosen picture is shown as the picture, whatever random mode was on.
             ChangeAppearance("Settings.LauncherBackgroundImage",
-                install => install with { BackgroundImage = image, BackgroundMode = LauncherBackgroundMode.Custom });
+                install => install with { BackgroundImage = image, BackgroundMode = LauncherBackgroundMode.Custom, SceneWall = false });
         });
 
     private void LauncherResetBackground_Click(object sender, RoutedEventArgs e)
         => ChangeAppearance("Settings.LauncherBackgroundImage", install => install with { BackgroundImage = null });
 
-    private void LauncherSceneWallToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        var on = LauncherSceneWallToggle.IsOn;
-        // Off also clears the old single-card mode, which reads as the wall.
-        ChangeAppearance("Settings.LauncherSceneWall", install => install with
+    private void LauncherPickScreenshotFolder_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherPickScreenshotFolder", async () =>
         {
-            SceneWall = on,
-            BackgroundMode = !on && install.BackgroundMode == LauncherBackgroundMode.RandomScene ? LauncherBackgroundMode.Custom : install.BackgroundMode,
+            if (await LauncherInstallsDialog.PickFolderAsync() is not { } folder) return;
+            ChangeAppearance("Settings.LauncherScreenshotFolder", install => install with { ScreenshotFolder = folder });
         });
-    }
 
-    private void LauncherPickChara_Click(object sender, RoutedEventArgs e)
+    private void LauncherResetScreenshotFolder_Click(object sender, RoutedEventArgs e)
+        => ChangeAppearance("Settings.LauncherScreenshotFolder", install => install with { ScreenshotFolder = null });
+
+    private void LauncherPickChara_Click(SplitButton sender, SplitButtonClickEventArgs args)
         => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherPickChara", async () =>
         {
             if (await LauncherInstallsDialog.PickImageAsync() is not { } image) return;
@@ -176,10 +210,10 @@ public sealed partial class SettingsPage
     private void LauncherResetChara_Click(object sender, RoutedEventArgs e)
         => ChangeAppearance("Settings.LauncherChara", install => install with { CharaImage = null });
 
-    private void LauncherHideCharaToggle_Toggled(object sender, RoutedEventArgs e)
+    private void LauncherCharaToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        var hide = LauncherHideCharaToggle.IsOn;
-        ChangeAppearance("Settings.LauncherHideChara", install => install with { HideChara = hide });
+        var show = LauncherCharaToggle.IsOn;
+        ChangeAppearance("Settings.LauncherHideChara", install => install with { HideChara = !show });
     }
 
     private void LauncherInstalls_Click(object sender, RoutedEventArgs e)

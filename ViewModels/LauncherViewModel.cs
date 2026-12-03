@@ -77,6 +77,18 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool UseBackgroundVeil { get; set; }
 
+    /// <summary>
+    /// The plain theme background instead of the launcher's gradient: in wall mode,
+    /// so the wall's cards come in over a plain colour and never over <c>LauncherBG.png</c>
+    /// (user request), including when the library has no scene cards at all.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool UsePlainBackground { get; set; }
+
+    /// <summary>The active install's wall look (depth layers, drift, dim); changing it never re-deals the cards.</summary>
+    [ObservableProperty]
+    public partial SceneWallTuning WallTuning { get; set; } = new();
+
     /// <summary>The scene cards on the wall, in the order they are laid out; empty when the wall is off.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<string> SceneWallPaths { get; set; } = [];
@@ -155,18 +167,25 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             BackgroundImagePath = null;
             SceneWallPaths = [];
             UseBackgroundVeil = false;
+            UsePlainBackground = false;
             _shownBackgroundKey = null;
             _visuals = null;
             _refreshedFor = null;
             return;
         }
         if (_refreshedFor is { } done && done.Install == install && ReferenceEquals(done.Info, info)) return;
+        // Before the wall is dealt, so it comes up with its own look.
+        WallTuning = install.WallTuning;
 
         using var linked = ReplaceCts(ref _activeRefreshCts, ct);
         var token = linked.Token;
         var wantsScreenshot = !LauncherCustomization.UsesSceneWall(install)
             && install.BackgroundMode == LauncherBackgroundMode.RandomScreenshot
             && _shownBackgroundKey != BackgroundKey(install);
+
+        // The wall needs nothing from the disk: shown (or its plain background) at once,
+        // so the gradient or the last install's picture does not show first.
+        if (LauncherCustomization.UsesSceneWall(install)) ChooseBackground(install, sceneCardPaths, screenshot: null);
 
         var foldersTask = _launcher.ListActiveFoldersAsync(token);
         var visualsTask = _launcher.ResolveVisualPathsAsync(install, token);
@@ -235,15 +254,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     }
 
     private static string BackgroundKey(GameInstallation install)
-        => $"{install.Id}|{install.BackgroundMode}|{install.SceneWall}|{install.BackgroundImage}";
+        => $"{install.Id}|{install.BackgroundMode}|{install.SceneWall}|{install.BackgroundImage}|{install.ScreenshotFolder}";
 
     /// <summary>
-    /// Picks what is behind the launcher. In order: the scene wall when its switch
-    /// is on (scene cards only ever show as the wall: user decision, no single
-    /// random card); the dealt screenshot in that mode; else the user's
-    /// picture or the game's <c>LauncherBG.png</c>. A random pick is kept for the
-    /// rest of the visit (<see cref="ResetVisitCache"/> deals again) unless the
-    /// install's background settings change.
+    /// Picks what is behind the launcher. In order: the scene wall in wall mode
+    /// (scene cards only ever show as the wall: user decision, no single random
+    /// card), over a plain background until the cards arrive; the dealt screenshot
+    /// in that mode; else the user's picture or the game's <c>LauncherBG.png</c>.
+    /// A random pick is kept for the rest of the visit (<see cref="ResetVisitCache"/>
+    /// deals again) unless the install's background settings change.
     /// </summary>
     private void ChooseBackground(
         GameInstallation install,
@@ -268,10 +287,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
 
         // The fallback; not remembered as dealt, so cards arriving later still deal.
-        BackgroundImagePixelSize = _visuals?.CustomBackgroundSize;
-        BackgroundImagePath = _visuals?.CustomBackgroundPath;
+        // The wall waits on a plain background, never on the picture (user request).
+        BackgroundImagePixelSize = wall ? null : _visuals?.CustomBackgroundSize;
+        BackgroundImagePath = wall ? null : _visuals?.CustomBackgroundPath;
         SceneWallPaths = [];
         UseBackgroundVeil = false;
+        UsePlainBackground = wall;
         _shownBackgroundKey = null;
 
         void Show(string? path, ImagePixelSize? size, IReadOnlyList<string> wallPaths)
@@ -280,6 +301,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             BackgroundImagePath = path;
             SceneWallPaths = wallPaths;
             UseBackgroundVeil = false;
+            UsePlainBackground = wall;
             _shownBackgroundKey = key;
         }
     }

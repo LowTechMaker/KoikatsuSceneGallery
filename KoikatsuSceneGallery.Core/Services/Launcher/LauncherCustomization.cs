@@ -50,11 +50,27 @@ public static class LauncherCustomization
     }
 
     /// <summary>
-    /// Whether the launcher shows the scene wall for <paramref name="install"/>: its
-    /// switch, or the old single random scene card mode, which became the wall.
+    /// Whether the launcher shows the scene wall for <paramref name="install"/>: the
+    /// wall background mode, or what older files held for it (the switch, the single
+    /// random scene card mode), in case an install was not upgraded on load.
     /// </summary>
     public static bool UsesSceneWall(GameInstallation install)
-        => install.SceneWall || install.BackgroundMode == LauncherBackgroundMode.RandomScene;
+        => install.BackgroundMode is LauncherBackgroundMode.SceneWall or LauncherBackgroundMode.RandomScene || install.SceneWall;
+
+    /// <summary>The game's own screenshot folder, <c>UserData/cap</c>.</summary>
+    public static string DefaultScreenshotFolder(string gameFolder)
+        => string.IsNullOrWhiteSpace(gameFolder) ? string.Empty : Path.Combine(gameFolder, "UserData", "cap");
+
+    /// <summary>
+    /// Where <paramref name="install"/>'s random screenshots come from: the folder the
+    /// user chose while it still exists, else the game's <c>UserData/cap</c>.
+    /// </summary>
+    public static string ResolveScreenshotFolder(GameInstallation install)
+    {
+        if (!string.IsNullOrWhiteSpace(install.ScreenshotFolder) && Directory.Exists(install.ScreenshotFolder))
+            return install.ScreenshotFolder;
+        return DefaultScreenshotFolder(install.Folder);
+    }
 
     private static readonly string[] PictureExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".webp"];
 
@@ -62,13 +78,13 @@ public static class LauncherCustomization
     public const int ScreenshotLimit = 5000;
 
     /// <summary>
-    /// The pictures in the install's <c>UserData/cap</c> (the game's screenshots,
+    /// The pictures in a screenshot folder (<see cref="ResolveScreenshotFolder"/>,
     /// subfolders included), for a random background; empty when there are none.
     /// </summary>
-    public static IReadOnlyList<string> ListScreenshots(string gameFolder, CancellationToken ct = default)
+    public static IReadOnlyList<string> ListScreenshots(string screenshotFolder, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(gameFolder)) return [];
-        var cap = Path.Combine(gameFolder, "UserData", "cap");
+        if (string.IsNullOrWhiteSpace(screenshotFolder)) return [];
+        var cap = screenshotFolder;
         if (!Directory.Exists(cap)) return [];
         var found = new List<string>();
         try

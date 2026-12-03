@@ -20,7 +20,7 @@
         <!--  Lent to MainWindow (ShowLauncherBackdrop) so it reaches under the
               title bar and the pane; it stays here only if that fails.  -->
         <Grid x:Name="BackdropLayer" IsHitTestVisible="False">
-            <Border>
+            <Border x:Name="GradientBackdrop">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                         <GradientStop Offset="0" Color="#FF2B2240" />
@@ -28,13 +28,30 @@
                     </LinearGradientBrush>
                 </Border.Background>
             </Border>
+            <!--  The scene wall's mode (LauncherViewModel.UsePlainBackground): the theme's
+                  own plain background while the cards come, never LauncherBG.png first.  -->
+            <Border x:Name="PlainBackdrop" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed" />
             <Image x:Name="BackgroundImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <!--  The scene wall (its own switch in the settings): the library's scene
                   cards side by side, tilted, in place of the picture. Laid out in code
                   (LauncherPage.Wall.cs), dimmed so the logo and buttons stay readable.  -->
             <Grid x:Name="SceneWallHost" Visibility="Collapsed">
+                <!--  Three depth layers, back to front, are made in code inside it.  -->
                 <Canvas x:Name="SceneWall" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                <Border Background="#73000000" />
+                <!--  How dark the wall is: the install's WallTuning.Dim.  -->
+                <Border x:Name="SceneWallDim" Background="Black" Opacity="0.45" />
+                <!--  The entrance (about 0.6 s): a spotlight that opens from the middle as
+                      the layers converge. Under IsHitTestVisible="False" like the whole
+                      backdrop, so it never holds up a click.  -->
+                <Border x:Name="SceneWallSpotlight" Opacity="0">
+                    <Border.Background>
+                        <RadialGradientBrush x:Name="SceneWallSpotlightBrush" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.3" RadiusY="0.3">
+                            <GradientStop Offset="0" Color="#00000000" />
+                            <GradientStop Offset="0.55" Color="#66000000" />
+                            <GradientStop Offset="1" Color="#F2000000" />
+                        </RadialGradientBrush>
+                    </Border.Background>
+                </Border>
             </Grid>
             <Border x:Name="BackgroundVeil" Visibility="Collapsed">
                 <Border.Background>
@@ -67,6 +84,28 @@
                   this layer, which reaches under the title bar and the pane, so the dim
                   has no edges (user report: the page-sized veil showed hard edges).  -->
             <Border x:Name="LoupeDim" Background="#A6000000" Opacity="0" />
+            <!--  The PS2-style launch transition (LauncherPage.Launch.cs): a soft light in the
+                  middle as the wall flies past, then the dark field the game is started on,
+                  which stays while it runs. No text (user decision 2026-12-03): the game's
+                  logo, in front, stays on throughout. In the backdrop layer, so it covers
+                  the whole window and never takes a click.  -->
+            <Grid x:Name="LaunchStage" Visibility="Collapsed">
+                <!--  The field: deepens under the light, then covers everything; the game is
+                      started on it, and it stays while the game runs. The theme's own plain
+                      background (user request: WinUI grey, not black); dark here, since the
+                      window is dark while the launcher shows.  -->
+                <Border x:Name="LaunchDark" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Opacity="0" />
+                <Border x:Name="LaunchGlow" Opacity="0">
+                    <Border.Background>
+                        <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.45" RadiusY="0.6">
+                            <GradientStop Offset="0" Color="#B3E4ECFF" />
+                            <GradientStop Offset="0.3" Color="#594A78FF" />
+                            <GradientStop Offset="0.7" Color="#14203A80" />
+                            <GradientStop Offset="1" Color="#00000000" />
+                        </RadialGradientBrush>
+                    </Border.Background>
+                </Border>
+            </Grid>
         </Grid>
 
         <Grid x:Name="LauncherContent" Padding="24,8,24,24" RowSpacing="12">
@@ -187,6 +226,7 @@
                   on the page (user request: they pushed the recommended panel off the
                   bottom): what the health check found, and the run that just ended.  -->
             <StackPanel
+                x:Name="NoticeStack"
                 Grid.Row="0"
                 Grid.RowSpan="4"
                 Width="380"

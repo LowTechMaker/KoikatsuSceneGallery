@@ -436,14 +436,50 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
     public void ScreenshotsArePicturesUnderCapIncludingSubfolders()
     {
         var folder = CreateInstallFolder();
-        Assert.Empty(LauncherCustomization.ListScreenshots(folder));
+        var cap = LauncherCustomization.DefaultScreenshotFolder(folder);
+        Assert.Equal(Path.Combine(folder, "UserData", "cap"), cap);
+        Assert.Empty(LauncherCustomization.ListScreenshots(cap));
 
         var a = Touch(@"KK\UserData\cap\a.png");
         var b = Touch(@"KK\UserData\cap\2026\b.JPG");
         Touch(@"KK\UserData\cap\notes.txt");
         Touch(@"KK\UserData\Studio\scene\not-a-screenshot.png");
 
-        Assert.Equal(new[] { b, a }.Order(StringComparer.OrdinalIgnoreCase), LauncherCustomization.ListScreenshots(folder));
+        Assert.Equal(new[] { b, a }.Order(StringComparer.OrdinalIgnoreCase), LauncherCustomization.ListScreenshots(cap));
+    }
+
+    [Fact]
+    public void TheScreenshotFolderIsTheChosenOneWhileItExistsElseUserDataCap()
+    {
+        var folder = CreateInstallFolder();
+        var mine = Path.Combine(_root, "my shots");
+        Directory.CreateDirectory(mine);
+        var cap = Path.Combine(folder, "UserData", "cap");
+
+        Assert.Equal(cap, LauncherCustomization.ResolveScreenshotFolder(new GameInstallation { Folder = folder }));
+        Assert.Equal(mine, LauncherCustomization.ResolveScreenshotFolder(new GameInstallation { Folder = folder, ScreenshotFolder = mine }));
+        Assert.Equal(cap, LauncherCustomization.ResolveScreenshotFolder(new GameInstallation { Folder = folder, ScreenshotFolder = Path.Combine(_root, "gone") }));
+    }
+
+    [Fact]
+    public async Task ViewModelDealsFromTheChosenScreenshotFolder()
+    {
+        var kk = CreateInstallFolder("KK");
+        Touch(@"KK\UserData\cap\game.png");
+        var mine = Touch(@"shots\mine.png");
+        using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
+        await service.LoadAsync(kk, null);
+        using var vm = new LauncherViewModel(service, new NullLogger(), _ => 0);
+
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with
+        {
+            BackgroundMode = LauncherBackgroundMode.RandomScreenshot,
+            ScreenshotFolder = Path.GetDirectoryName(mine),
+        });
+        await vm.RefreshActiveAsync([]);
+
+        Assert.Equal(mine, vm.BackgroundImagePath);
+        Assert.False(vm.UsePlainBackground);
     }
 
     [Fact]
@@ -477,25 +513,66 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
         using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
         await service.LoadAsync(kk, null);
         using var vm = new LauncherViewModel(service, new NullLogger(), max => max - 1);
-        await service.UpdateInstallAsync(service.Active!.Id, install => install with { SceneWall = true });
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { BackgroundMode = LauncherBackgroundMode.SceneWall });
 
-        // Before the library is in: the picture, and the wall fills once the cards come.
+        // Before the library is in: a plain background, never LauncherBG.png first
+        // (user request), and the wall fills once the cards come.
         await vm.RefreshActiveAsync([]);
-        Assert.Equal(defaultBg, vm.BackgroundImagePath);
+        Assert.Null(vm.BackgroundImagePath);
+        Assert.True(vm.UsePlainBackground);
         Assert.Empty(vm.SceneWallPaths);
         Assert.True(vm.TryResolveRandomBackground(scenes));
         Assert.Null(vm.BackgroundImagePath);
+        Assert.True(vm.UsePlainBackground);
         Assert.Equal(scenes.Order(), vm.SceneWallPaths.Order());
         Assert.Equal(scenes.Length, vm.SceneWallPaths.Distinct().Count());
 
-        // Kept for the visit; switching the wall off goes back to the picture at once.
+        // Kept for the visit; choosing the picture goes back to it at once.
         var wall = vm.SceneWallPaths;
         await vm.RefreshActiveAsync(scenes);
         Assert.Same(wall, vm.SceneWallPaths);
-        await service.UpdateInstallAsync(service.Active!.Id, install => install with { SceneWall = false });
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { BackgroundMode = LauncherBackgroundMode.Custom });
         await vm.RefreshActiveAsync(scenes);
         Assert.Empty(vm.SceneWallPaths);
         Assert.Equal(defaultBg, vm.BackgroundImagePath);
+        Assert.False(vm.UsePlainBackground);
+    }
+
+    [Fact]
+    public async Task ChangingTheWallLookKeepsTheDealtCards()
+    {
+        var kk = CreateInstallFolder("KK");
+        string[] scenes = [.. Enumerable.Range(0, 4).Select(i => Touch($"scene{i}.png"))];
+        using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
+        await service.LoadAsync(kk, null);
+        using var vm = new LauncherViewModel(service, new NullLogger(), _ => 0);
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { BackgroundMode = LauncherBackgroundMode.SceneWall });
+        await vm.RefreshActiveAsync(scenes);
+        var wall = vm.SceneWallPaths;
+        Assert.Equal(new SceneWallTuning(), vm.WallTuning);
+
+        var look = SceneWallMotion.Preset(SceneWallPreset.Immersive);
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { WallTuning = look });
+        await vm.RefreshActiveAsync(scenes);
+
+        Assert.Equal(look, vm.WallTuning);
+        Assert.Same(wall, vm.SceneWallPaths);
+    }
+
+    [Fact]
+    public async Task TheOldWallSwitchStillShowsTheWall()
+    {
+        var kk = CreateInstallFolder("KK");
+        Touch(@"KK\BepInEx\LauncherEN\LauncherBG.png");
+        using var service = new LauncherService(new LauncherStateStore(Path.Combine(_root, "launcher.json")), new NullLogger());
+        await service.LoadAsync(kk, null);
+        using var vm = new LauncherViewModel(service, new NullLogger(), _ => 0);
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { SceneWall = true });
+
+        await vm.RefreshActiveAsync([Touch("scene.png")]);
+
+        Assert.Single(vm.SceneWallPaths);
+        Assert.Null(vm.BackgroundImagePath);
     }
 
     [Fact]

@@ -75,11 +75,11 @@ public sealed class LauncherPerformanceTests : IDisposable
         using var service = new LauncherService(
             new LauncherStateStore(Path.Combine(_root, "launcher.json")),
             new NullLogger(),
-            listScreenshots: (gameFolder, ct) =>
+            listScreenshots: (screenshotFolder, ct) =>
             {
                 Interlocked.Increment(ref listed);
                 gate.Wait(TimeSpan.FromSeconds(10), ct);
-                return LauncherCustomization.ListScreenshots(gameFolder, ct);
+                return LauncherCustomization.ListScreenshots(screenshotFolder, ct);
             });
         await service.LoadAsync(folder, null);
         await service.UpdateInstallAsync(service.Active!.Id, install => install with { BackgroundMode = LauncherBackgroundMode.RandomScreenshot });
@@ -128,16 +128,12 @@ public sealed class LauncherPerformanceTests : IDisposable
         using var service = new LauncherService(
             new LauncherStateStore(Path.Combine(_root, "launcher.json")),
             new NullLogger(),
-            listScreenshots: (gameFolder, ct) => { Interlocked.Increment(ref listed); return LauncherCustomization.ListScreenshots(gameFolder, ct); });
+            listScreenshots: (screenshotFolder, ct) => { Interlocked.Increment(ref listed); return LauncherCustomization.ListScreenshots(screenshotFolder, ct); });
         await service.LoadAsync(folder, null);
         using var vm = new LauncherViewModel(service, new NullLogger(), _ => 0);
 
         await vm.RefreshActiveAsync([]);
-        await service.UpdateInstallAsync(service.Active!.Id, install => install with
-        {
-            BackgroundMode = LauncherBackgroundMode.RandomScreenshot,
-            SceneWall = true,
-        });
+        await service.UpdateInstallAsync(service.Active!.Id, install => install with { BackgroundMode = LauncherBackgroundMode.SceneWall });
         await vm.RefreshActiveAsync([Touch("scene.png")]);
 
         Assert.Equal(0, listed);

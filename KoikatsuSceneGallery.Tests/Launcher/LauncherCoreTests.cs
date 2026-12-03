@@ -206,13 +206,54 @@ public sealed class LauncherCoreTests : IDisposable
         Assert.Single(seeded.Installs);
         Assert.Equal(ModGame.Koikatsu, seeded.Active!.Game);
 
-        var branch = new GameInstallation { Name = "KK branch B", Game = ModGame.Koikatsu, Folder = @"D:\KK-B", BackgroundMode = LauncherBackgroundMode.RandomScreenshot, MatchDisplayResolution = true, SceneWall = true, CharaImage = @"D:\chara.png", HideChara = true };
+        var branch = new GameInstallation { Name = "KK branch B", Game = ModGame.Koikatsu, Folder = @"D:\KK-B", BackgroundMode = LauncherBackgroundMode.RandomScreenshot, ScreenshotFolder = @"D:\shots", MatchDisplayResolution = true, CharaImage = @"D:\chara.png", HideChara = true };
         await store.SaveAsync(seeded with { Installs = [.. seeded.Installs, branch], ActiveId = branch.Id, HideVr = true });
 
         var loaded = await store.LoadAsync(@"ignored", @"ignored");
         Assert.Equal(2, loaded.Installs.Count);
         Assert.Equal(branch, loaded.Active);
         Assert.True(loaded.HideVr);
+    }
+
+    [Fact]
+    public async Task TheWallLookRoundTripsAndABrokenOneLoadsAsTheDefault()
+    {
+        var path = Path.Combine(_root, "launcher.json");
+        var store = new LauncherStateStore(path);
+        var tuned = new GameInstallation
+        {
+            Name = "tuned", Folder = @"D:\KK", BackgroundMode = LauncherBackgroundMode.SceneWall,
+            WallTuning = SceneWallMotion.Preset(SceneWallPreset.DepthPulse),
+        };
+        await store.SaveAsync(new LauncherState { Installs = [tuned], ActiveId = tuned.Id });
+        Assert.Equal(tuned, (await store.LoadAsync(null, null)).Active);
+
+        // Hand-edited: null and out of range.
+        var json = await File.ReadAllTextAsync(path);
+        json = System.Text.RegularExpressions.Regex.Replace(json, @"""WallTuning"":\s*\{[^}]*\}", @"""WallTuning"": null");
+        await File.WriteAllTextAsync(path, json);
+        Assert.Equal(new SceneWallTuning(), (await store.LoadAsync(null, null)).Active!.WallTuning);
+
+        await store.SaveAsync(new LauncherState { Installs = [tuned with { WallTuning = new SceneWallTuning { Depth = 3, Motion = -1 } }] });
+        Assert.Equal(new SceneWallTuning { Depth = 1, Motion = 0 }, (await store.LoadAsync(null, null)).Active!.WallTuning);
+    }
+
+    [Theory]
+    [InlineData(true, LauncherBackgroundMode.Custom)]
+    [InlineData(true, LauncherBackgroundMode.RandomScreenshot)]
+    [InlineData(false, LauncherBackgroundMode.RandomScene)]
+    public async Task OlderWallSettingsLoadAsTheWallBackground(bool wallSwitch, LauncherBackgroundMode mode)
+    {
+        var store = new LauncherStateStore(Path.Combine(_root, "launcher.json"));
+        var old = new GameInstallation { Name = "old", Folder = @"D:\KK", BackgroundMode = mode, SceneWall = wallSwitch };
+        var plain = new GameInstallation { Name = "plain", Folder = @"D:\KK2", BackgroundMode = LauncherBackgroundMode.RandomScreenshot };
+        await store.SaveAsync(new LauncherState { Installs = [old, plain], ActiveId = old.Id });
+
+        var loaded = await store.LoadAsync(null, null);
+
+        Assert.Equal(LauncherBackgroundMode.SceneWall, loaded.Installs[0].BackgroundMode);
+        Assert.False(loaded.Installs[0].SceneWall);
+        Assert.Equal(plain, loaded.Installs[1]);
     }
 
     [Fact]
