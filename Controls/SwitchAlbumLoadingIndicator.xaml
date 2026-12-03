@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    The app's loading indicator for a page's first load (user request 2026-12-03): a
+    small grid of rounded tiles that breathe in a wave along the diagonals, in the
+    system's accent colour, like a console's album. The tiles are made and moved in
+    code (SwitchAlbumLoadingIndicator.xaml.cs); the motion is Helpers/AlbumLoadingMotion.
+-->
+<UserControl
+    x:Class="KoikatsuSceneGallery.Controls.SwitchAlbumLoadingIndicator"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <UserControl.Resources>
+        <!--  A style, so the tiles follow light, dark and the system accent as they change
+              (a brush looked up in code would keep the theme it was read in).  -->
+        <Style x:Key="AlbumTileStyle" TargetType="Rectangle">
+            <Setter Property="Fill" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            <Setter Property="RadiusX" Value="3" />
+            <Setter Property="RadiusY" Value="3" />
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="TileGrid" />
+</UserControl>

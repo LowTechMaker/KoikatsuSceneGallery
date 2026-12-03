@@ -443,6 +443,10 @@ public sealed partial class LibraryBrowser : UserControl
         BusyRing.IsActive = busy;
         BusyText.Text = UiText.Get(VM.IsLoading ? "Browser_Loading" : _adapter.IsParsing ? "Gallery_AnalyzingLabel.Text" : "Gallery_GeneratingLabel.Text");
         EmptyPanel.Visibility = visibleCount == 0 && !VM.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+        // The first load: nothing to show yet, so the album loader fills the empty grid.
+        var firstLoad = VM.IsLoading && visibleCount == 0;
+        FirstLoadIndicator.Visibility = firstLoad ? Visibility.Visible : Visibility.Collapsed;
+        FirstLoadIndicator.IsActive = firstLoad;
         EmptyTitle.Text = UiText.Get(_adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryTitle" : "SceneGallery_NoResultsTitle");
         EmptyDescription.Text = UiText.Get(_groupKey is not null ? "SceneGallery_GroupEmpty.Text" : _adapter.Cards.Count == 0 ? "SceneGallery_NoLibraryDescription" : "SceneGallery_NoResultsDescription");
         ClearButton.Content = UiText.Get(_groupKey is null ? "SceneGallery_ResetSearch.Content" : "Browser_ClearGroupSearch");
@@ -796,6 +800,9 @@ public sealed partial class LibraryBrowser : UserControl
         if (args.InRecycleQueue)
         {
             ReleaseEntryThumbnails(entry);
+            // A recycled container is not unloaded: let go of its picture's handlers on
+            // the shared bitmap and of its fade now, not when it is reused.
+            ThumbnailReveal.ReleaseInContainer(args.ItemContainer);
             return;
         }
 
@@ -815,9 +822,17 @@ public sealed partial class LibraryBrowser : UserControl
         // While the viewport is moving, only an existing cache JPG may be read (a
         // bounded probe a recycle cancels). Reading source PNGs stays behind the
         // settle debounce, where RequestVisible dispatches them in path order.
-        RequestEntryThumbnails(item, _scrollGate.IsScrolling
-            ? ThumbnailWorkPriority.CachedOnly
-            : ThumbnailWorkPriority.Visible);
+        // Viewport first: the grid also realizes rows above and below the screen, and
+        // the visible lane runs in path order, so those ask as prefetch and never get
+        // ahead of a tile on screen.
+        var (first, last) = _scrollGate.IsScrolling ? (-1, -1) : ResolveVisibleRange();
+        var lane = ViewportThumbnailPolicy.Lane(args.ItemIndex, first, last, _scrollGate.IsScrolling);
+        RequestEntryThumbnails(item, lane switch
+        {
+            ViewportThumbnailLane.CachedOnly => ThumbnailWorkPriority.CachedOnly,
+            ViewportThumbnailLane.Prefetch => ThumbnailWorkPriority.Prefetch,
+            _ => ThumbnailWorkPriority.Visible,
+        });
     }
     private void Settings_Click(object sender, RoutedEventArgs e) => _frame?.Navigate(typeof(SettingsPage), "filters");
     private void Drag_Starting(object sender, DragItemsStartingEventArgs e)

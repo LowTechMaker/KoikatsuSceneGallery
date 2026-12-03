@@ -100,6 +100,59 @@ public sealed class CardStateServiceShutdownTests : IDisposable
     }
 
     [Fact]
+    public async Task StopAsyncEndsALongReconcileAfterTheCardInHand()
+    {
+        // User report: closing took ~5 s and the shutdown log named CardStates. A state
+        // whose card was deleted is never found, so a reconcile hashes every other card;
+        // stopping must not wait for all of them.
+        var gone = Path.Combine(_root, "gone.png");
+        File.WriteAllBytes(gone, [0x89, 0x50, 0x4E, 0x47]);
+        string[] live = [.. Enumerable.Range(0, 50).Select(i =>
+        {
+            var path = Path.Combine(_root, $"live{i:D2}.png");
+            File.WriteAllBytes(path, [0x89, 0x50, 0x4E, 0x47]);
+            return path;
+        })];
+
+        var hashed = 0;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var gate = false;
+        using var service = new CardStateService(
+            new CardStateStore(),
+            () => [_root],
+            new SilentLogger(),
+            (path, _) =>
+            {
+                if (string.Equals(path, gone, StringComparison.OrdinalIgnoreCase)) return "hash-gone";
+                if (gate)
+                {
+                    Interlocked.Increment(ref hashed);
+                    entered.TrySetResult();
+                    if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                }
+                return "hash-" + Path.GetFileName(path);
+            });
+
+        // A state for a card that is then deleted: an orphan nothing will match.
+        Assert.Equal(0, await service.SetAsync([gone], CardFlag.Liked, true));
+        File.Delete(gone);
+
+        gate = true;
+        var reconcile = service.ReconcileAsync(live);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+        var stop = service.StopAsync();
+        release.Set();
+        await stop.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(0, await reconcile.WaitAsync(TimeSpan.FromSeconds(15)));
+
+        // The card in hand finished; none of the other 49 was hashed.
+        Assert.Equal(1, Volatile.Read(ref hashed));
+        service.Dispose();
+    }
+
+    [Fact]
     public async Task MarkUsedCoalescesRapidCallsIntoASingleStoreWrite()
     {
         var fileA = Path.Combine(_root, "a.png");

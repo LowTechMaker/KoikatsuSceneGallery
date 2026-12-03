@@ -171,7 +171,7 @@
             VerticalAlignment="Center"
             Spacing="{StaticResource Space12}"
             Visibility="Collapsed">
-            <ProgressRing x:Name="BusyRing" IsActive="False" />
+            <appControls:SwitchAlbumLoadingIndicator x:Name="BusyRing" Width="48" Height="48" HorizontalAlignment="Center" IsActive="False" />
             <TextBlock x:Uid="TagCloud_Loading" HorizontalAlignment="Center" />
         </StackPanel>
 

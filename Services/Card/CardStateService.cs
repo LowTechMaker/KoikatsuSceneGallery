@@ -26,6 +26,13 @@ internal sealed class CardStateService : IDisposable
     private readonly Lock _pendingUsedLock = new();
     private readonly List<string> _pendingUsed = [];
     private readonly AsyncDebouncedSaver _usedSaver;
+    /// <summary>
+    /// Cancelled when the app stops: a reconcile can hash every card in the library
+    /// (a state whose card was deleted is never found), and closing used to wait for
+    /// all of it (user report: the app took ~5 s to close; the shutdown log named this
+    /// service).
+    /// </summary>
+    private readonly CancellationTokenSource _stopCts = new();
     private string[] _pendingRoots = [];
     private int _stopping;
     private int _disposed;
@@ -245,7 +252,8 @@ internal sealed class CardStateService : IDisposable
     /// Re-attaches states whose card was moved or renamed outside the app to
     /// the card in <paramref name="livePaths"/> with the same hash, off the UI
     /// thread. Each re-attached card raises <see cref="StateChanged"/>.
-    /// Returns how many were re-attached.
+    /// Returns how many were re-attached. Stopping the service ends it after the
+    /// card in hand: what is left is done on the next run.
     /// </summary>
     public async Task<int> ReconcileAsync(IReadOnlyCollection<string> livePaths, CancellationToken cancellationToken = default)
     {
@@ -253,19 +261,29 @@ internal sealed class CardStateService : IDisposable
         if (lease is null) return 0;
 
         var roots = Roots();
-        return await Task.Run(async () =>
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopCts.Token);
+        var token = linked.Token;
+        try
         {
-            await _reconcileGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
+            return await Task.Run(async () =>
             {
-                _store.EnsureLoaded(roots);
-                return await _reconciler.ReconcileAsync(livePaths, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                _reconcileGate.Release();
-            }
-        }, cancellationToken).ConfigureAwait(false);
+                await _reconcileGate.WaitAsync(token).ConfigureAwait(false);
+                try
+                {
+                    _store.EnsureLoaded(roots);
+                    return await _reconciler.ReconcileAsync(livePaths, token).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _reconcileGate.Release();
+                }
+            }, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_stopCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            // Stopped, not cancelled by the caller: nothing more to report.
+            return 0;
+        }
     }
 
     /// <summary>
@@ -317,6 +335,11 @@ internal sealed class CardStateService : IDisposable
         lock (_pendingUsedLock)
             Volatile.Write(ref _stopping, 1);
 
+        // A running reconcile stops after the card in hand instead of hashing the rest
+        // of the library while the app waits to close.
+        try { _stopCts.Cancel(); }
+        catch (ObjectDisposedException) { }
+
         var opsStop = _operations.StopAsync();
         var usedFlush = _usedSaver.FlushAsync();
         return Task.WhenAll(opsStop, usedFlush);
@@ -328,5 +351,6 @@ internal sealed class CardStateService : IDisposable
         Volatile.Write(ref _stopping, 1);
         _usedSaver.Dispose();
         _reconcileGate.Dispose();
+        _stopCts.Dispose();
     }
 }

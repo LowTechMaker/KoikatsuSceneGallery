@@ -1305,6 +1305,7 @@
   <data name="Browser_GroupSearch" xml:space="preserve"><value>Search this group…</value></data>
   <data name="Browser_ClearGroupSearch" xml:space="preserve"><value>Clear group search</value></data>
   <data name="Browser_Loading" xml:space="preserve"><value>Loading library…</value></data>
+  <data name="Loading_IndicatorName" xml:space="preserve"><value>Loading</value></data>
   <data name="Browser_Source" xml:space="preserve"><value>Card source</value></data>
   <data name="Viewer_Fit" xml:space="preserve"><value>Fit to window</value></data>
   <data name="Viewer_Original" xml:space="preserve"><value>Actual size</value></data>
