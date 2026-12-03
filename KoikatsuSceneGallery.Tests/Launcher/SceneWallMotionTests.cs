@@ -89,6 +89,27 @@ public class SceneWallMotionTests
         Assert.True(halfway.Opacity > 0 && halfway.Opacity < settled.Opacity);
     }
 
+    [Theory]
+    [InlineData(SceneWallPreset.Classic)]
+    [InlineData(SceneWallPreset.DepthPulse)]
+    [InlineData(SceneWallPreset.Immersive)]
+    public void TheLaunchFlyThroughScalesEachLayerOnTopOfItsLook(SceneWallPreset preset)
+    {
+        // The page draws a layer at its pose times the launch frame's scale and opacity.
+        var tuning = SceneWallMotion.Preset(preset);
+        var flown = LaunchTransitionCurve.Sample(LaunchTransitionCurve.FlyThroughEnd);
+        for (var layer = 0; layer < SceneWallMotion.LayerCount; layer++)
+        {
+            var pose = SceneWallMotion.Pose(layer, tuning, 0, 0, 0, entrance: 1);
+            Assert.Equal(pose.Scale * LaunchTransitionFrame.LayerEndScales[layer], pose.Scale * flown.LayerScale(layer), 6);
+        }
+        // Nearest grows most and is gone; the back layer barely moves.
+        var front = SceneWallMotion.Pose(2, tuning, 0, 0, 0, 1).Scale * flown.LayerScale(2);
+        var back = SceneWallMotion.Pose(0, tuning, 0, 0, 0, 1).Scale * flown.LayerScale(0);
+        Assert.True(front > back * 1.5);
+        Assert.Equal(0, SceneWallMotion.Pose(2, tuning, 0, 0, 0, 1).Opacity * flown.LayerOpacity(2), 6);
+    }
+
     [Fact]
     public void TheFloatIsPeriodicAndOutOfRangeValuesAreClamped()
     {

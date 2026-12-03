@@ -5,23 +5,26 @@ namespace KoikatsuSceneGallery.Tests.Launcher;
 public class LauncherStageMachineTests
 {
     [Fact]
-    public void AStartPlaysTheTransitionThenHidesTheWallUntilTheGameEnds()
+    public void TheGameStartsOnlyAfterTheTransitionThenTheWallStaysDownUntilItEnds()
     {
         var stage = new LauncherStageMachine();
 
         Assert.True(stage.TryBeginLaunch(animate: true));
         Assert.Equal(LauncherStagePhase.LaunchingTransition, stage.Phase);
         Assert.True(stage.LocksLaunch);
-
-        stage.LaunchStarted();
-        Assert.Equal(LauncherStageChange.None, stage.Observe(gameRunning: true));
-        Assert.True(stage.LocksLaunch);
+        // No process during the transition (user report: it took the focus and froze it).
+        Assert.False(stage.TryTakeStart());
+        Assert.Equal(LauncherStageChange.None, stage.Observe(gameRunning: false));
 
         Assert.Equal(LauncherStageChange.Hidden, stage.CompleteTransition());
         Assert.Equal(LauncherStagePhase.GameRunningHidden, stage.Phase);
+        Assert.True(stage.LocksLaunch);
+        Assert.True(stage.TryTakeStart());
+        Assert.False(stage.TryTakeStart());
+
+        stage.LaunchStarted();
         Assert.False(stage.LocksLaunch);
         Assert.Equal(LauncherStageChange.None, stage.Observe(gameRunning: true));
-
         Assert.Equal(LauncherStageChange.Restored, stage.Observe(gameRunning: false));
         Assert.Equal(LauncherStagePhase.Idle, stage.Phase);
     }
@@ -35,15 +38,20 @@ public class LauncherStageMachineTests
         Assert.False(stage.TryBeginLaunch(animate: true));
         Assert.False(stage.TryBeginLaunch(animate: false));
         Assert.Equal(LauncherStagePhase.LaunchingTransition, stage.Phase);
+
+        stage.CompleteTransition();
+        // Still on its way: the dark field is up, the process not yet.
+        Assert.False(stage.TryBeginLaunch(animate: true));
     }
 
     [Fact]
-    public void WithAnimationsOffTheWallGoesDownAtOnce()
+    public void WithAnimationsOffTheWallGoesDownAndTheGameStartsAtOnce()
     {
         var stage = new LauncherStageMachine();
 
         Assert.True(stage.TryBeginLaunch(animate: false));
         Assert.Equal(LauncherStagePhase.GameRunningHidden, stage.Phase);
+        Assert.True(stage.TryTakeStart());
         Assert.Equal(LauncherStageChange.None, stage.CompleteTransition());
     }
 
@@ -52,6 +60,7 @@ public class LauncherStageMachineTests
     {
         var stage = new LauncherStageMachine();
         stage.TryBeginLaunch(animate: false);
+        stage.TryTakeStart();
 
         // The service shows no game yet: the process is not up.
         Assert.Equal(LauncherStageChange.None, stage.Observe(gameRunning: false));
@@ -68,25 +77,18 @@ public class LauncherStageMachineTests
     {
         var stage = new LauncherStageMachine();
         stage.TryBeginLaunch(animate);
+        stage.CompleteTransition();
+        Assert.True(stage.TryTakeStart());
 
         Assert.Equal(LauncherStageChange.Restored, stage.LaunchFailed());
         Assert.Equal(LauncherStagePhase.Idle, stage.Phase);
         Assert.False(stage.LocksLaunch);
         Assert.Equal(LauncherStageChange.None, stage.LaunchFailed());
+
+        // A new launch can start again, once.
         Assert.True(stage.TryBeginLaunch(animate));
-    }
-
-    [Fact]
-    public void AGameThatEndsDuringTheTransitionCutsItShort()
-    {
-        var stage = new LauncherStageMachine();
-        stage.TryBeginLaunch(animate: true);
-        stage.LaunchStarted();
-
-        Assert.Equal(LauncherStageChange.Restored, stage.Observe(gameRunning: false));
-        // The transition's own end, arriving later, changes nothing.
-        Assert.Equal(LauncherStageChange.None, stage.CompleteTransition());
-        Assert.Equal(LauncherStagePhase.Idle, stage.Phase);
+        stage.CompleteTransition();
+        Assert.True(stage.TryTakeStart());
     }
 
     [Fact]
@@ -96,6 +98,7 @@ public class LauncherStageMachineTests
 
         Assert.Equal(LauncherStageChange.Hidden, stage.Observe(gameRunning: true));
         Assert.Equal(LauncherStagePhase.GameRunningHidden, stage.Phase);
+        Assert.False(stage.TryTakeStart());
         Assert.Equal(LauncherStageChange.None, stage.Observe(gameRunning: true));
         Assert.Equal(LauncherStageChange.Restored, stage.Observe(gameRunning: false));
         Assert.Equal(LauncherStageChange.None, stage.Observe(gameRunning: false));
@@ -107,76 +110,101 @@ public class LaunchTransitionCurveTests
     private static LaunchTransitionFrame At(int ms) => LaunchTransitionCurve.Sample(TimeSpan.FromMilliseconds(ms));
 
     [Fact]
-    public void ItStartsAtRestAndLastsAboutOnePointOneFiveSeconds()
+    public void ItStartsAtRestAndLastsAboutOnePointFiveFiveSeconds()
     {
         var start = At(0);
         Assert.Equal(1, start.ChromeOpacity);
         Assert.Equal(0, start.Glow);
         Assert.Equal(0, start.TitleOpacity);
-        Assert.Equal(1, start.StageOpacity);
+        Assert.Equal(0, start.Darkness);
         Assert.Equal(0, start.Spread);
         Assert.False(start.Finished);
 
-        Assert.Equal(TimeSpan.FromMilliseconds(1150), LaunchTransitionCurve.Duration);
-        Assert.False(At(1149).Finished);
-        var end = At(1150);
-        Assert.True(end.Finished);
-        Assert.Equal(0, end.StageOpacity, 6);
-        Assert.Equal(end, At(5000) with { });
+        Assert.Equal(TimeSpan.FromMilliseconds(1550), LaunchTransitionCurve.Duration);
+        Assert.False(At(1549).Finished);
+        Assert.True(At(1550).Finished);
+        Assert.Equal(At(1550), At(5000));
     }
 
     [Fact]
-    public void TheWallFliesOutByTheEndOfTheFirstPartNearestLayerFastest()
+    public void ItEndsOnACleanDarkField()
     {
-        Assert.Equal(1, At(600).Spread);
-        Assert.Equal(0, At(600).ChromeOpacity);
+        var end = At(1550);
+        Assert.Equal(0, end.ChromeOpacity);
+        Assert.Equal(1, end.Darkness, 6);
+        Assert.Equal(0, end.Glow, 6);
+        Assert.Equal(0, end.TitleOpacity, 6);
+    }
+
+    [Fact]
+    public void TheFlyThroughHidesTheFrontAndSpreadsTheLayersToTheirOwnScales()
+    {
+        var flown = At(650);
+        Assert.Equal(0, flown.ChromeOpacity);
+        Assert.Equal(1, flown.Spread);
+        Assert.Equal(1.15, flown.LayerScale(0), 6);
+        Assert.Equal(1.4, flown.LayerScale(1), 6);
+        Assert.Equal(2.0, flown.LayerScale(2), 6);
+        // The nearest layer has faded as it rushed past; the others stay for the dark field.
+        Assert.Equal(0, flown.LayerOpacity(2), 6);
+        Assert.Equal(1, flown.LayerOpacity(1));
+        Assert.Equal(1, flown.LayerOpacity(0));
+        Assert.True(flown.Glow > 0.99);
+
+        // Everything in front is gone well inside the fly-through.
+        Assert.Equal(0, At(400).ChromeOpacity);
+
         var middle = At(400);
         Assert.InRange(middle.Spread, 0.01, 0.99);
         Assert.True(middle.LayerScale(2) > middle.LayerScale(1));
         Assert.True(middle.LayerScale(1) > middle.LayerScale(0));
         Assert.True(middle.LayerScale(0) > 1);
         Assert.Equal(1, LaunchTransitionFrame.Rest.LayerScale(2));
+        Assert.Equal(1, LaunchTransitionFrame.Rest.LayerOpacity(2));
     }
 
     [Fact]
-    public void TheTitleComesUpInTheSecondPartAndStaysUntilTheHandOff()
+    public void TheTitleComesUpAfterPointFourFiveAndStaysUntilTheClose()
     {
-        Assert.Equal(0, At(349).TitleOpacity);
-        var rising = At(450);
+        Assert.Equal(0, At(449).TitleOpacity);
+        var rising = At(550);
         Assert.InRange(rising.TitleOpacity, 0.01, 0.99);
         Assert.True(rising.TitleOffsetY > 0);
-        var shown = At(900);
-        Assert.Equal(1, shown.TitleOpacity);
-        Assert.Equal(0, shown.TitleOffsetY);
-        Assert.Equal(1, shown.StageOpacity);
+        foreach (var ms in new[] { 800, 1000, 1250 })
+        {
+            var shown = At(ms);
+            Assert.Equal(1, shown.TitleOpacity);
+            Assert.Equal(0, shown.TitleOffsetY);
+        }
+        // Over the wall but not yet dark: the title reads, the wall still shows.
+        Assert.InRange(At(1000).Darkness, 0.3, 0.8);
     }
 
     [Fact]
-    public void TheHandOffIsAtPointNineFiveSecondsAndTheStageFadesAfterIt()
+    public void TheCloseFadesTitleAndLightIntoTheDarkAfterOnePointTwoFive()
     {
-        Assert.False(LaunchTransitionCurve.IsPastHandoff(TimeSpan.FromMilliseconds(949)));
-        Assert.True(LaunchTransitionCurve.IsPastHandoff(TimeSpan.FromMilliseconds(950)));
-        Assert.Equal(1, At(950).StageOpacity);
-        var fading = At(1050);
-        Assert.InRange(fading.StageOpacity, 0.01, 0.99);
-        Assert.True(At(1100).StageOpacity < fading.StageOpacity);
+        var closing = At(1400);
+        Assert.InRange(closing.TitleOpacity, 0.01, 0.99);
+        Assert.True(closing.Darkness > At(1250).Darkness);
+        Assert.True(At(1500).TitleOpacity < closing.TitleOpacity);
+        Assert.True(At(1500).Glow < closing.Glow);
     }
 
     [Fact]
     public void EveryValueStaysInRangeAndTheFadesNeverReverse()
     {
         var previous = At(0);
-        for (var ms = 0; ms <= 1300; ms += 10)
+        for (var ms = 0; ms <= 1700; ms += 10)
         {
             var frame = At(ms);
             Assert.InRange(frame.ChromeOpacity, 0, 1);
             Assert.InRange(frame.Glow, 0, 1);
             Assert.InRange(frame.TitleOpacity, 0, 1);
-            Assert.InRange(frame.StageOpacity, 0, 1);
+            Assert.InRange(frame.Darkness, 0, 1);
             Assert.InRange(frame.Spread, 0, 1);
             Assert.True(frame.ChromeOpacity <= previous.ChromeOpacity);
             Assert.True(frame.Spread >= previous.Spread);
-            Assert.True(frame.StageOpacity <= previous.StageOpacity);
+            Assert.True(frame.Darkness >= previous.Darkness - 1e-12);
             previous = frame;
         }
     }

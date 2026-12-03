@@ -89,6 +89,9 @@
                   it, while the game runs, the name stays as a quiet "running" note. In the
                   backdrop layer, so it is centred on the whole window and never takes a click.  -->
             <Grid x:Name="LaunchStage" Visibility="Collapsed">
+                <!--  The dark field: deepens under the title, then covers everything; the game
+                      is started on it, and it stays while the game runs.  -->
+                <Border x:Name="LaunchDark" Background="#FF07070B" Opacity="0" />
                 <Border x:Name="LaunchGlow" Opacity="0">
                     <Border.Background>
                         <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.45" RadiusY="0.6">

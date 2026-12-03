@@ -342,7 +342,7 @@ public sealed partial class LauncherPage
             transform.ScaleY = scale;
             transform.TranslateX = pose.OffsetX;
             transform.TranslateY = pose.OffsetY;
-            _wallLayers[layer].Opacity = pose.Opacity;
+            _wallLayers[layer].Opacity = pose.Opacity * _launchFrame.LayerOpacity(layer);
         }
 
         SceneWallSpotlight.Opacity = 1 - entrance;

@@ -88,12 +88,9 @@ public sealed partial class MainWindow
         {
             var launcher = App.Services.GetRequiredService<Services.LauncherService>();
             _launcherService = launcher;
-            _onLauncherGameStarted = () => DispatcherQueue.TryEnqueue(() =>
-            {
-                // The launcher page's transition steps the window aside at its hand-over.
-                if (LaunchTransitionOwnsMinimize) return;
-                MinimizeForRunningGame();
-            });
+            // The launcher page starts the game only after its transition has played to
+            // the last frame, so the window steps aside as the game comes up.
+            _onLauncherGameStarted = () => DispatcherQueue.TryEnqueue(MinimizeForRunningGame);
             _onLauncherSessionEnded = _ => DispatcherQueue.TryEnqueue(() =>
             {
                 if (!launcher.State.MinimizeWhileRunning || AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter presenter) return;
@@ -110,27 +107,11 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>
-    /// Set by the launcher page while its launch transition plays: the window is then
-    /// minimised at the transition's hand-over (about 0.95 s in), not the moment the
-    /// game is up. UI thread only.
-    /// </summary>
-    internal bool LaunchTransitionOwnsMinimize { get; set; }
-
-    /// <summary>Minimises the window for a running game, when the user asked for that.</summary>
-    internal void MinimizeForRunningGame()
+    /// <summary>Minimises the window for a game that is up, when the user asked for that.</summary>
+    private void MinimizeForRunningGame()
     {
         if (_launcherService?.State.MinimizeWhileRunning != true) return;
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Minimize();
-    }
-
-    /// <summary>A start that failed after the window stepped aside: the window comes back.</summary>
-    internal void RestoreAfterFailedLaunch()
-    {
-        if (AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter presenter) return;
-        if (presenter.State != Microsoft.UI.Windowing.OverlappedPresenterState.Minimized) return;
-        presenter.Restore();
-        Activate();
     }
 
     internal void CleanupLauncherChrome()

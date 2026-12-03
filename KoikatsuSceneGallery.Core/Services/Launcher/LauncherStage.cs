@@ -23,10 +23,13 @@ public enum LauncherStageChange
 
 /// <summary>
 /// The launcher page's life around a game it starts (user request 2026-12-03):
-/// <c>Idle → LaunchingTransition → GameRunningHidden → Idle</c>. A start still on its
-/// way (the process not up yet) is told apart from a game that ended, so a check
-/// made in between does not bring the wall back too early. Pure .NET for tests; the
-/// page calls it on the UI thread only.
+/// <c>Idle → LaunchingTransition → GameRunningHidden → Idle</c>. The game's process is
+/// started only once the transition has played to its last frame (user report: a game
+/// started at the click took the focus and froze the transition's second half), so
+/// <see cref="TryTakeStart"/> answers yes once, in <see cref="LauncherStagePhase.GameRunningHidden"/>.
+/// A start still on its way (asked for, the process not up yet) is told apart from a
+/// game that ended, so a check made in between does not bring the wall back too early.
+/// Pure .NET for tests; the page calls it on the UI thread only.
 /// </summary>
 public sealed class LauncherStageMachine
 {
@@ -34,6 +37,8 @@ public sealed class LauncherStageMachine
 
     /// <summary>A start was asked for and the game's process is not up yet.</summary>
     public bool LaunchPending { get; private set; }
+
+    private bool _startTaken;
 
     /// <summary>Start and Studio are locked: a launch is under way or its transition plays.</summary>
     public bool LocksLaunch => LaunchPending || Phase == LauncherStagePhase.LaunchingTransition;
@@ -47,7 +52,19 @@ public sealed class LauncherStageMachine
     {
         if (Phase != LauncherStagePhase.Idle || LaunchPending) return false;
         LaunchPending = true;
+        _startTaken = false;
         Phase = animate ? LauncherStagePhase.LaunchingTransition : LauncherStagePhase.GameRunningHidden;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether to start the game's process now: true once per launch, when the
+    /// transition is over (or there is none) and the launcher is a dark field.
+    /// </summary>
+    public bool TryTakeStart()
+    {
+        if (!LaunchPending || _startTaken || Phase != LauncherStagePhase.GameRunningHidden) return false;
+        _startTaken = true;
         return true;
     }
 
@@ -92,77 +109,87 @@ public sealed class LauncherStageMachine
     }
 }
 
-/// <summary>One frame of the launch transition; every value runs from 0 to 1 except the scales and the offset.</summary>
-/// <param name="ChromeOpacity">The panel, buttons and character.</param>
-/// <param name="Glow">The light growing in the middle.</param>
+/// <summary>One frame of the launch transition; the opacities run from 0 to 1.</summary>
+/// <param name="ChromeOpacity">Everything in front: the logo, the recommended panel, the character and the buttons.</param>
+/// <param name="Glow">The light in the middle.</param>
 /// <param name="TitleOpacity">The install's name and its subtitle.</param>
 /// <param name="TitleOffsetY">The title rises into place by this many pixels.</param>
-/// <param name="StageOpacity">Everything behind: the wall, the picture, the glow and the title fade out together at the end.</param>
+/// <param name="Darkness">The dark field over the wall and the picture; 1 at the end, the clean dark the game is handed over on.</param>
 /// <param name="Spread">How far the wall has flown outward (0 at rest, 1 at the end of the fly-through).</param>
 public readonly record struct LaunchTransitionFrame(
     double ChromeOpacity,
     double Glow,
     double TitleOpacity,
     double TitleOffsetY,
-    double StageOpacity,
+    double Darkness,
     double Spread,
     bool Finished)
 {
     /// <summary>No transition: everything where it rests.</summary>
-    public static LaunchTransitionFrame Rest { get; } = new(1, 0, 0, 0, 1, 0, false);
+    public static LaunchTransitionFrame Rest { get; } = new(1, 0, 0, 0, 0, 0, false);
 
-    /// <summary>
-    /// How much bigger <paramref name="layer"/> is drawn: the layers fly out past the
-    /// viewer, the nearest fastest (0 back, 2 front).
-    /// </summary>
+    /// <summary>How big each layer is at the end of the fly-through, back to front (user request: 1.15x, 1.4x, 2.0x).</summary>
+    public static IReadOnlyList<double> LayerEndScales { get; } = [1.15, 1.4, 2.0];
+
+    /// <summary>How much bigger <paramref name="layer"/> is drawn: the layers fly out past the viewer, the nearest fastest (0 back, 2 front).</summary>
     public double LayerScale(int layer)
-    {
-        var nearness = (Math.Clamp(layer, 0, SceneWallMotion.LayerCount - 1) + 1) / (double)SceneWallMotion.LayerCount;
-        return 1 + Spread * (0.5 + 2.1 * nearness);
-    }
+        => 1 + Spread * (LayerEndScales[Math.Clamp(layer, 0, LayerEndScales.Count - 1)] - 1);
+
+    /// <summary>The nearest layer fades out as it rushes past; the others stay until the dark field covers them.</summary>
+    public double LayerOpacity(int layer)
+        => Math.Clamp(layer, 0, LayerEndScales.Count - 1) == LayerEndScales.Count - 1 ? 1 - Spread : 1;
 }
 
 /// <summary>
-/// The PS2-style launch transition (user request 2026-12-03), about 1.15 s in three
-/// overlapping parts: the fly-through of the wall (0–0.6 s), the install's name coming
-/// up in the middle (0.35–0.95 s), and the fade out with the hand-over to the game
-/// (0.95–1.15 s, when the window is minimised if the user asked for that).
+/// The PS2-style launch transition (user request 2026-12-03, lengthened after a
+/// recording showed it cut short), about 1.55 s in three overlapping parts. The game
+/// is started only after its last frame. Parts:
+/// <list type="bullet">
+/// <item>0–0.65 s, the fly-through: everything in front fades out, the wall's three
+/// layers fly outward at their own speeds (the nearest to 2x, fading), and the light
+/// comes up in the middle.</item>
+/// <item>0.45–1.25 s, the title: the install's name and subtitle come up and stay.</item>
+/// <item>1.25–1.55 s, the close: title and light settle into a clean dark field.</item>
+/// </list>
 /// </summary>
 public static class LaunchTransitionCurve
 {
-    public static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(1150);
-    public static readonly TimeSpan FlyThroughEnd = TimeSpan.FromMilliseconds(600);
-    public static readonly TimeSpan TitleStart = TimeSpan.FromMilliseconds(350);
-    /// <summary>The hand-over: the fade out starts, and the window steps aside.</summary>
-    public static readonly TimeSpan Handoff = TimeSpan.FromMilliseconds(950);
+    public static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(1550);
+    public static readonly TimeSpan FlyThroughEnd = TimeSpan.FromMilliseconds(650);
+    public static readonly TimeSpan TitleStart = TimeSpan.FromMilliseconds(450);
+    /// <summary>The close: the title and the light fade into the dark field from here.</summary>
+    public static readonly TimeSpan CloseStart = TimeSpan.FromMilliseconds(1250);
 
-    /// <summary>How long the panel and the character take to fade out at the start.</summary>
-    private static readonly TimeSpan ChromeFade = TimeSpan.FromMilliseconds(300);
+    /// <summary>How long everything in front takes to fade out; well inside the fly-through.</summary>
+    private static readonly TimeSpan ChromeFade = TimeSpan.FromMilliseconds(400);
     /// <summary>How long the title takes to come up.</summary>
-    private static readonly TimeSpan TitleRise = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan TitleRise = TimeSpan.FromMilliseconds(350);
     private const double TitleDrop = 18;
+    /// <summary>How dark the field is by the end of the fly-through, so the title reads over the wall.</summary>
+    private const double FlyThroughDarkness = 0.55;
 
     public static LaunchTransitionFrame Sample(TimeSpan elapsed)
     {
         var ms = Math.Max(0, elapsed.TotalMilliseconds);
+        var flyEnd = FlyThroughEnd.TotalMilliseconds;
+        var close = EaseInOut(Part(ms, CloseStart.TotalMilliseconds, Duration.TotalMilliseconds));
+
         var chrome = 1 - EaseOut(Part(ms, 0, ChromeFade.TotalMilliseconds));
         // Accelerating outward: slow at first, then rushing past.
-        var spread = EaseIn(Part(ms, 0, FlyThroughEnd.TotalMilliseconds));
-        var glow = EaseOut(Part(ms, 0, FlyThroughEnd.TotalMilliseconds));
+        var spread = EaseIn(Part(ms, 0, flyEnd));
+        var glow = EaseOut(Part(ms, 0, flyEnd)) * (1 - close);
         var rise = EaseOut(Part(ms, TitleStart.TotalMilliseconds, TitleStart.TotalMilliseconds + TitleRise.TotalMilliseconds));
-        var stage = 1 - EaseInOut(Part(ms, Handoff.TotalMilliseconds, Duration.TotalMilliseconds));
+        var darkness = FlyThroughDarkness * EaseOut(Part(ms, 0, flyEnd));
+        darkness += (1 - darkness) * close;
         return new LaunchTransitionFrame(
             ChromeOpacity: chrome,
             Glow: glow,
-            TitleOpacity: rise,
+            TitleOpacity: rise * (1 - close),
             TitleOffsetY: (1 - rise) * TitleDrop,
-            StageOpacity: stage,
+            Darkness: darkness,
             Spread: spread,
             Finished: ms >= Duration.TotalMilliseconds);
     }
-
-    /// <summary>Whether the hand-over point has been reached.</summary>
-    public static bool IsPastHandoff(TimeSpan elapsed) => elapsed >= Handoff;
 
     private static double Part(double ms, double from, double to) => Math.Clamp((ms - from) / (to - from), 0, 1);
     private static double EaseOut(double t) => 1 - Math.Pow(1 - t, 3);

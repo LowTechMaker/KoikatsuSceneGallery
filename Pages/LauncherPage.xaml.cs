@@ -104,7 +104,8 @@ public sealed partial class LauncherPage : Page
     /// </summary>
     private void Parallax(double x, double y)
     {
-        if (!CardMotion.AnimationsEnabled) return;
+        // Nothing follows the pointer during a launch or while the game runs.
+        if (!CardMotion.AnimationsEnabled || _stage.Phase != LauncherStagePhase.Idle) return;
         _depthTarget = new System.Numerics.Vector2((float)x, (float)y);
         if (_depthTicking) return;
         _depthTicking = true;
@@ -207,6 +208,8 @@ public sealed partial class LauncherPage : Page
         ApplyBackground();
         // The game may have started or ended while the page was away.
         if (_viewModel.IsLoaded) SyncStageWithGame();
+        // Still running from before: the recommended cards keep resting.
+        if (_stage.Phase == LauncherStagePhase.GameRunningHidden) _featured.Suspend();
         PrepareSceneWallVisit();
         ApplySceneWall();
 
