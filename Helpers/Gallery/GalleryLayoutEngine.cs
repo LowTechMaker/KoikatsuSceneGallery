@@ -13,17 +13,17 @@ internal sealed class GalleryLayoutEngine
     // picture inside it. Photo mode (file names off): edge to edge, a thin gap,
     // like Google Photos. Card mode (file names on): framed cards with their
     // caption and badges under the picture. Set by the host (SetChrome).
-    private double CardMargin = 1;
-    private double CardInset = 0;
-    private double CellOverheadW => CardMargin * 2;
-    private double ContentInsetW => (CardMargin + CardInset) * 2;
+    private double _cardMargin = 1;
+    private double _cardInset = 0;
+    private double CellOverheadW => _cardMargin * 2;
+    private double ContentInsetW => (_cardMargin + _cardInset) * 2;
 
     /// <summary>Photo mode or card mode: the tile margin and the picture's inset in it.</summary>
     public void SetChrome(double margin, double inset)
     {
-        if (CardMargin == margin && CardInset == inset) return;
-        CardMargin = margin;
-        CardInset = inset;
+        if (_cardMargin == margin && _cardInset == inset) return;
+        _cardMargin = margin;
+        _cardInset = inset;
         InvalidateAndRefit();
     }
     private const double FilenameReserve = 30;
@@ -176,7 +176,7 @@ internal sealed class GalleryLayoutEngine
     {
         double imageH = Math.Max(0, cellW - ContentInsetW) * _imageRatio;
         double metadata = _metadataReserve ?? (_settingsViewModel.ShowFileNames ? FilenameReserve : 0);
-        return imageH + metadata + (CardMargin + CardInset) * 2;
+        return imageH + metadata + (_cardMargin + _cardInset) * 2;
     }
 
     /// <summary>Narrower than this the panel has not been laid out for real yet.</summary>

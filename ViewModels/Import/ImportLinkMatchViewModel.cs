@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
-using Microsoft.UI.Xaml;
 using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.ViewModels;
@@ -91,13 +90,9 @@ internal sealed partial class ImportLinkMatchViewModel : ObservableObject
     // What the post's download links list, compared with the cards in the list.
     [ObservableProperty]
     public partial string LinkMatchText { get; set; } = string.Empty;
-    public Visibility LinkMatchVisibility => string.IsNullOrWhiteSpace(LinkMatchText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkMatchTextChanged(string value) => OnPropertyChanged(nameof(LinkMatchVisibility));
 
     [ObservableProperty]
     public partial string LinkMissingText { get; set; } = string.Empty;
-    public Visibility LinkMissingVisibility => string.IsNullOrWhiteSpace(LinkMissingText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkMissingTextChanged(string value) => OnPropertyChanged(nameof(LinkMissingVisibility));
 
     // The files behind the two texts below, with their addresses, so the page can make each name a link.
     [ObservableProperty]
@@ -112,14 +107,10 @@ internal sealed partial class ImportLinkMatchViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string LinkUnstartedText { get; set; } = string.Empty;
-    public Visibility LinkUnstartedVisibility => string.IsNullOrWhiteSpace(LinkUnstartedText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkUnstartedTextChanged(string value) => OnPropertyChanged(nameof(LinkUnstartedVisibility));
 
     // Listed files that no dropped card covers but the library already holds identically.
     [ObservableProperty]
     public partial string LinkInLibraryText { get; set; } = string.Empty;
-    public Visibility LinkInLibraryVisibility => string.IsNullOrWhiteSpace(LinkInLibraryText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnLinkInLibraryTextChanged(string value) => OnPropertyChanged(nameof(LinkInLibraryVisibility));
 
     internal void Schedule(string? input) => ScheduleLinkMatch(input);
 

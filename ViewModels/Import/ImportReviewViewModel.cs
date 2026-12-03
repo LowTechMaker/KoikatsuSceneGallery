@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.WinUI.Collections;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
-using Microsoft.UI.Xaml;
 
 namespace KoikatsuSceneGallery.ViewModels;
 
@@ -71,14 +70,8 @@ internal sealed partial class ImportReviewViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string ReviewBatchStatusText { get; set; } = string.Empty;
-    public Visibility ReviewBatchStatusVisibility => string.IsNullOrWhiteSpace(ReviewBatchStatusText) ? Visibility.Collapsed : Visibility.Visible;
-    partial void OnReviewBatchStatusTextChanged(string value) => OnPropertyChanged(nameof(ReviewBatchStatusVisibility));
 
-    public Visibility ClearReviewRatingFilterVisibility => SelectedReviewFilter == "All" ? Visibility.Collapsed : Visibility.Visible;
     public string ReviewFilterEmptyText => _text("Import_Review_FilterEmpty.Text");
-
-    public Visibility FlatReviewWorkspaceVisibility => ReviewStates.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility FilteredReviewEmptyVisibility => ReviewedItemsView.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public int ReviewFilterIndex
     {
@@ -91,9 +84,6 @@ internal sealed partial class ImportReviewViewModel : ObservableObject
 
     public string ReviewSummaryText => string.Format(_text("Import_Review_Summary"), _itemCount(), _importableCount());
     public string ReviewSelectionText => string.Format(_text("Import_Review_SelectionCount"), ReviewedItemsView.Count, SelectedReviewCount);
-
-    public Visibility ReviewSelectionEditorVisibility => HasSelectedReviewItems ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility ReviewSelectionPromptVisibility => HasSelectedReviewItems ? Visibility.Collapsed : Visibility.Visible;
 
     public string ReviewEmptyTitle => _readyWithoutDestinationCount() > 0
         ? _text("Import_Review_NoDestination_Title")
@@ -160,9 +150,6 @@ internal sealed partial class ImportReviewViewModel : ObservableObject
     public void NotifyState()
     {
         OnPropertyChanged(nameof(ReviewFilterEmptyText));
-        OnPropertyChanged(nameof(ClearReviewRatingFilterVisibility));
-        OnPropertyChanged(nameof(FlatReviewWorkspaceVisibility));
-        OnPropertyChanged(nameof(FilteredReviewEmptyVisibility));
         OnPropertyChanged(nameof(ReviewSummaryText));
         OnPropertyChanged(nameof(ReviewSelectionText));
         OnPropertyChanged(nameof(ReviewEmptyTitle));
@@ -174,8 +161,6 @@ internal sealed partial class ImportReviewViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSelectedReviewItems));
         OnPropertyChanged(nameof(IsAllReviewSelected));
         OnPropertyChanged(nameof(SelectedVisibleReviewItems));
-        OnPropertyChanged(nameof(ReviewSelectionEditorVisibility));
-        OnPropertyChanged(nameof(ReviewSelectionPromptVisibility));
         StateChanged?.Invoke();
     }
 

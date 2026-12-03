@@ -66,7 +66,8 @@ public sealed partial class ImportPage : Page
                 or nameof(ImportExecutionViewModel.ImportResultSeverity):
                 UpdateMessageBar();
                 break;
-            case nameof(ImportViewModel.HasItems) or nameof(ImportViewModel.Intake.IsAnalyzing) or nameof(ImportViewModel.IsImporting):
+            case nameof(ImportViewModel.Presentation) or nameof(ImportViewModel.HasItems)
+                or nameof(ImportViewModel.Intake.IsAnalyzing) or nameof(ImportViewModel.IsImporting):
                 UpdateSteps();
                 break;
         }
@@ -85,7 +86,7 @@ public sealed partial class ImportPage : Page
                 UiText.Get("Import_StepImport"));
             StepsHost.Child = _steps;
         }
-        _steps.SetCurrent((int)ImportPagePolicy.CurrentStep(ViewModel.HasItems, ViewModel.Intake.IsAnalyzing, ViewModel.IsImporting));
+        _steps.SetCurrent((int)ViewModel.Presentation.CurrentStep);
     }
 
     /// <summary>Shows the most urgent open message; the rest wait behind it.</summary>
@@ -188,7 +189,7 @@ public sealed partial class ImportPage : Page
 
     private void ShowAddFilesOverlay_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.IsImporting) return;
+        if (!ViewModel.Presentation.CanOpenAddFilesOverlay) return;
         _addFilesOverlayGeneration++;
         AddFilesOverlay.Visibility = Visibility.Visible;
         PositionAddFilesCard();
@@ -635,7 +636,8 @@ public sealed partial class ImportPage : Page
                     Spacing = 12,
                     Children =
                     {
-                        // Shown 150 tall: decoded no larger (performance phase 1).
+                        // Shown 150 tall: decoded no larger (performance phase 1).
+
                         new Image { Source = new BitmapImage { DecodePixelHeight = 150, DecodePixelType = DecodePixelType.Logical, UriSource = selected[0].ThumbnailUri }, Height = 150, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform },
                         new TextBlock { Text = context, TextWrapping = TextWrapping.Wrap }
                     }

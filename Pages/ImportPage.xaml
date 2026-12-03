@@ -205,7 +205,7 @@
     <Grid>
     <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <ContentControl x:Name="ImportWorkspace"
-                    IsEnabled="{x:Bind ViewModel.IsReviewWorkspaceEnabled, Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModel.Presentation.IsReviewWorkspaceEnabled, Mode=OneWay}"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch">
     <Grid Padding="{StaticResource PageContentPadding}" RowSpacing="{StaticResource Space12}">
@@ -226,7 +226,7 @@
             <StackPanel Spacing="2">
                 <TextBlock x:Uid="Import_Title" Style="{StaticResource PageTitleTextBlockStyle}" />
                 <TextBlock Text="{x:Bind ViewModel.Review.ReviewSummaryText, Mode=OneWay}"
-                           Visibility="{x:Bind ViewModel.HasItems, Mode=OneWay}"
+                           Visibility="{x:Bind ViewModel.Presentation.ShowBoard, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                            Style="{StaticResource CaptionTextBlockStyle}"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <!-- Add, review, import: filled in code-behind from the page's state. -->
@@ -263,10 +263,10 @@
                             </Button>
                             <NumberBox x:Uid="Import_SubfolderThreshold" Minimum="-1" Maximum="99"
                                        SmallChange="1" SpinButtonPlacementMode="Compact"
-                                       IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                                       IsEnabled="{x:Bind ViewModel.Presentation.CanEditSubfolderThreshold, Mode=OneWay}"
                                        Value="{x:Bind ViewModel.ArtworkSubfolderThreshold, Mode=TwoWay}" />
                             <controls:WrapPanel x:Uid="Import_RatingSummary" Spacing="{StaticResource Space12}"
-                                                Visibility="{x:Bind ViewModel.HasItems, Mode=OneWay}">
+                                                Visibility="{x:Bind ViewModel.Presentation.ShowBoard, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <TextBlock x:Uid="Import_RatingSummaryLabel" Style="{StaticResource CaptionTextBlockStyle}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -304,12 +304,12 @@
         <Border x:Name="DropZone" Grid.Row="2" CornerRadius="{StaticResource LargeCornerRadius}" Margin="0,0,0,16"
                 BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="2"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+                Visibility="{x:Bind ViewModel.Presentation.ShowDropZone, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
             <Grid>
                 <controls:ImportDropZoneContent PickFilesRequested="PickFiles_Click"
-                                                Visibility="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
+                                                Visibility="{x:Bind ViewModel.Presentation.ShowDropPrompt, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space16}"
-                            Visibility="{x:Bind ViewModel.Intake.IsAnalyzing, Mode=OneWay}">
+                            Visibility="{x:Bind ViewModel.Presentation.ShowDropZoneAnalysisProgress, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                     <ProgressRing Width="56" Height="56" IsActive="True" HorizontalAlignment="Center" />
                     <TextBlock Text="{x:Bind ViewModel.Intake.AnalysisStatusText, Mode=OneWay}"
                                Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
@@ -319,7 +319,7 @@
 
         <!-- The list: one card, sections inside it. -->
         <Border Grid.Row="2" Padding="12,10,8,8" CornerRadius="{StaticResource LargeCornerRadius}"
-                Visibility="{x:Bind ViewModel.HasItems, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.Presentation.ShowBoard, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <Grid RowSpacing="6">
@@ -339,7 +339,7 @@
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center"
-                                Visibility="{x:Bind ViewModel.AnalysisLoadingVisibility, Mode=OneWay}">
+                                Visibility="{x:Bind ViewModel.Presentation.ShowAnalysisLoading, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                         <ProgressRing Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" IsActive="True" />
                         <TextBlock Text="{x:Bind ViewModel.Intake.AnalysisStatusText, Mode=OneWay}" VerticalAlignment="Center"
                                    Style="{StaticResource CaptionTextBlockStyle}"
@@ -408,7 +408,7 @@
             </Border>
         </Grid>
 
-        <StackPanel Grid.Row="3" Spacing="{StaticResource Space8}" Padding="0,0,0,16" Visibility="{x:Bind ViewModel.HasItems, Mode=OneWay}">
+        <StackPanel Grid.Row="3" Spacing="{StaticResource Space8}" Padding="0,0,0,16" Visibility="{x:Bind ViewModel.Presentation.ShowManualLinkSection, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
             <!-- Paste and lookup: visible with or without a selection. A pasted
                  post URL is searched (the link match) and the matching cards are
                  selected automatically, so the bar below appears with the
@@ -431,36 +431,36 @@
                                   ItemsSource="{x:Bind ViewModel.Review.ReviewArtworkProviderIds}"
                                   SelectedItem="{x:Bind ViewModel.LinkMatch.ReviewArtworkProviderId, Mode=TwoWay}" />
                         <Button Grid.Column="2" x:Uid="Import_LookupFetch" Style="{StaticResource AccentButtonStyle}"
-                                IsEnabled="{x:Bind ViewModel.Review.HasSelectedReviewItems, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.Presentation.CanFetchArtworkForSelection, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.FetchReviewArtworkCommand}" />
                     </Grid>
                     <TextBlock Text="{x:Bind ViewModel.LinkMatch.LinkMatchText, Mode=OneWay}"
                                TextWrapping="Wrap"
-                               Visibility="{x:Bind ViewModel.LinkMatch.LinkMatchVisibility, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.Presentation.ShowLinkMatchSummary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                AutomationProperties.LiveSetting="Polite"
                                Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="LinkMissingBlock"
                                TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                Style="{StaticResource CaptionTextBlockStyle}"
-                               Visibility="{x:Bind ViewModel.LinkMatch.LinkMissingVisibility, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.Presentation.ShowLinkMissing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                     <!-- Episodes of the share nothing was taken from: not missing, just not started. -->
                     <TextBlock x:Name="LinkUnstartedBlock" TextWrapping="Wrap"
                                Style="{StaticResource CaptionTextBlockStyle}"
-                               Visibility="{x:Bind ViewModel.LinkMatch.LinkUnstartedVisibility, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.Presentation.ShowLinkUnstarted, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <!-- Orange rather than the caution yellow: not lost, the library has it. -->
                     <TextBlock x:Name="LinkInLibraryBlock"
                                TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource AttentionTextBrush}"
-                               Visibility="{x:Bind ViewModel.LinkMatch.LinkInLibraryVisibility, Mode=OneWay}" />
+                               Visibility="{x:Bind ViewModel.Presentation.ShowLinkInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>
             </Border>
             <!-- Appears with a selection: everything that can be done to the selected cards, in one row. -->
             <Border x:Name="SelectionBar" Padding="12,8" CornerRadius="{StaticResource LargeCornerRadius}"
-                    Visibility="{x:Bind ViewModel.Review.ReviewSelectionEditorVisibility, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.Presentation.ShowSelectionBar, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                     Background="{ThemeResource LayerFillColorAltBrush}"
                     BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="6">
@@ -506,7 +506,7 @@
                             <AppBarButton.Icon><FontIcon Glyph="{StaticResource GlyphSearch}" /></AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton x:Uid="Import_SelAuthorCheck" Click="OpenAuthorCheck_Click"
-                                      Visibility="{x:Bind ViewModel.AuthorCheck.AuthorCheckVisibility}">
+                                      Visibility="{x:Bind ViewModel.Presentation.ShowAuthorCheckAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                             <AppBarButton.Icon><FontIcon Glyph="&#xE8FD;" /></AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarSeparator />
@@ -520,7 +520,7 @@
                     <TextBlock Text="{x:Bind ViewModel.Review.ReviewBatchStatusText, Mode=OneWay}"
                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                ToolTipService.ToolTip="{x:Bind ViewModel.Review.ReviewBatchStatusText, Mode=OneWay}"
-                               Visibility="{x:Bind ViewModel.Review.ReviewBatchStatusVisibility, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.Presentation.ShowReviewBatchStatus, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                AutomationProperties.LiveSetting="Polite"
                                Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -551,7 +551,7 @@
                                             Visibility="{x:Bind ViewModel.Assignment.CanUndoManualAssignment, Mode=OneWay}" />
                             <MenuFlyoutItem x:Uid="Import_More_Clear"
                                             Command="{x:Bind ViewModel.ClearCommand}"
-                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
+                                            IsEnabled="{x:Bind ViewModel.Presentation.CanClearWorkspace, Mode=OneWay}" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -563,12 +563,12 @@
                 <CheckBox Grid.Column="3" VerticalAlignment="Center" MinWidth="0"
                           Content="{x:Bind ViewModel.IncludeUnidentifiedText, Mode=OneWay}"
                           IsChecked="{x:Bind ViewModel.IncludeUnidentified, Mode=TwoWay}"
-                          Visibility="{x:Bind ViewModel.IncludeUnidentifiedVisibility, Mode=OneWay}"
+                          Visibility="{x:Bind ViewModel.Presentation.ShowIncludeUnidentifiedOption, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                           x:Uid="Import_IncludeUnidentifiedBox" />
                 <Button Grid.Column="4" Style="{StaticResource AccentButtonStyle}" MinWidth="120"
                         AutomationProperties.AutomationId="ImportConfirmButton"
                         Click="ConfirmImport_Click"
-                        IsEnabled="{x:Bind ViewModel.CanConfirmImport, Mode=OneWay}"
+                        IsEnabled="{x:Bind ViewModel.Presentation.CanStartImport, Mode=OneWay}"
                         AutomationProperties.Name="{x:Bind ViewModel.ImportPlanText, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                         <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphImport}" />
@@ -581,7 +581,7 @@
     </ContentControl>
     <Grid x:Name="TransactionProgressOverlay" Grid.Row="1" Padding="24,16"
           Background="{ThemeResource LayerFillColorDefaultBrush}"
-          Visibility="{x:Bind ViewModel.IsImporting, Mode=OneWay}">
+          Visibility="{x:Bind ViewModel.Presentation.ShowTransactionProgress, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
         <StackPanel MaxWidth="720" Spacing="{StaticResource Space8}"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
 

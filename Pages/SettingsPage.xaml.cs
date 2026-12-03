@@ -847,22 +847,21 @@ public sealed partial class SettingsPage : Page
     private static async Task TryAddResolutionAsync(TextBox editor, TextBlock error,
         ObservableCollection<string> resolutions, Func<string, Task> add)
     {
-        var input = editor.Text.Trim().Replace('X', 'x').Replace('×', 'x');
-        var parsed = ResolutionOption.TryParse(input);
-        if (parsed is null || parsed.Width <= 0 || parsed.Height <= 0)
+        var (valid, normalized) = ResolutionOptionList.ParsePositive(editor.Text);
+        if (!valid)
         {
             error.Text = UiText.Get("Settings_ResolutionInvalid");
             error.Visibility = Visibility.Visible;
             return;
         }
-        if (resolutions.Contains(parsed.ToString()))
+        if (resolutions.Contains(normalized))
         {
             error.Text = UiText.Get("Settings_ResolutionDuplicate");
             error.Visibility = Visibility.Visible;
             return;
         }
 
-        await add(parsed.ToString());
+        await add(normalized);
         error.Visibility = Visibility.Collapsed;
         editor.Text = string.Empty;
         editor.Focus(FocusState.Programmatic);

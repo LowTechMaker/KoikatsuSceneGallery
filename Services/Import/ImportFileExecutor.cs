@@ -1,17 +1,17 @@
 using System.Collections.Concurrent;
-using KoikatsuSceneGallery.Models;
-using Microsoft.UI.Dispatching;
 using KoikatsuSceneGallery.Helpers;
+using KoikatsuSceneGallery.Models;
 
 namespace KoikatsuSceneGallery.Services;
 
-internal sealed class ImportFileExecutor(IAppLogger logger)
+internal sealed class ImportFileExecutor(IAppLogger logger, Func<string>? getFileExistsError = null)
 {
     private readonly int _maxConcurrency = AppLimits.IoWorkers;
+    private readonly Func<string> _getFileExistsError = getFileExistsError ?? (() => "File already exists.");
 
     public async Task ExecuteAsync(
         IReadOnlyList<ImportItem> items,
-        DispatcherQueue dispatcher,
+        Func<Action, bool> enqueue,
         CancellationToken cancellationToken,
         Func<ImportItem, CancellationToken, Task>? onCompleted = null)
     {
@@ -28,7 +28,7 @@ internal sealed class ImportFileExecutor(IAppLogger logger)
             async (item, token) =>
             {
                 token.ThrowIfCancellationRequested();
-                dispatcher.TryEnqueue(() => item.Status = ImportItemStatus.Importing);
+                PublishItemOutcome(enqueue, item, ImportItemStatus.Importing);
                 var completed = false;
 
                 try
@@ -52,20 +52,16 @@ internal sealed class ImportFileExecutor(IAppLogger logger)
                         case ImportFileConflict.Duplicate:
                             File.Delete(item.SourceFilePath);
                             completedSourceDirectories.TryAdd(item.SourceFolder, 0);
-                            dispatcher.TryEnqueue(() => item.Status = ImportItemStatus.Completed);
+                            PublishItemOutcome(enqueue, item, ImportItemStatus.Completed);
                             completed = true;
                             break;
                         case ImportFileConflict.Collision:
-                            dispatcher.TryEnqueue(() =>
-                            {
-                                item.Status = ImportItemStatus.Skipped;
-                                item.ErrorMessage = UiText.Get("Import_Error_FileExists");
-                            });
+                            PublishItemOutcome(enqueue, item, ImportItemStatus.Skipped, _getFileExistsError());
                             break;
                         default:
                             File.Move(item.SourceFilePath, destination);
                             completedSourceDirectories.TryAdd(item.SourceFolder, 0);
-                            dispatcher.TryEnqueue(() => item.Status = ImportItemStatus.Completed);
+                            PublishItemOutcome(enqueue, item, ImportItemStatus.Completed);
                             completed = true;
                             break;
                     }
@@ -80,17 +76,27 @@ internal sealed class ImportFileExecutor(IAppLogger logger)
                 catch (Exception ex)
                 {
                     logger.LogError("Import.MoveFile", ex, item.SourceFilePath);
-                    dispatcher.TryEnqueue(() =>
-                    {
-                        item.Status = ImportItemStatus.Failed;
-                        item.ErrorMessage = ex.Message;
-                    });
+                    PublishItemOutcome(enqueue, item, ImportItemStatus.Failed, ex.Message);
                 }
             });
 
         await Task.Run(() => CleanupEmptyDirectories(
             completedSourceDirectories.Keys,
             cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void PublishItemOutcome(
+        Func<Action, bool> enqueue,
+        ImportItem item,
+        ImportItemStatus status,
+        string? errorMessage = null)
+    {
+        enqueue(() =>
+        {
+            item.Status = status;
+            if (errorMessage is not null)
+                item.ErrorMessage = errorMessage;
+        });
     }
 
     private void CleanupEmptyDirectories(

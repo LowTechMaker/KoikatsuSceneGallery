@@ -47,12 +47,16 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial Microsoft.UI.Xaml.Controls.InfoBarSeverity CacheResultSeverity { get; set; }
 
+    private readonly ObservableOptionList<string> _sceneResolutions = ResolutionOptionList.Create();
+    private readonly ObservableOptionList<string> _characterResolutions = ResolutionOptionList.Create();
+    private readonly ObservableOptionList<string> _coordinateResolutions = ResolutionOptionList.Create();
+
     public ObservableCollection<string> FolderPaths { get; } = [];
     public ObservableCollection<string> CharacterFolderPaths { get; } = [];
     public ObservableCollection<string> CoordinateFolderPaths { get; } = [];
-    public ObservableCollection<string> AllowedResolutions { get; } = [];
-    public ObservableCollection<string> CharacterAllowedResolutions { get; } = [];
-    public ObservableCollection<string> CoordinateAllowedResolutions { get; } = [];
+    public ObservableCollection<string> AllowedResolutions => _sceneResolutions.Items;
+    public ObservableCollection<string> CharacterAllowedResolutions => _characterResolutions.Items;
+    public ObservableCollection<string> CoordinateAllowedResolutions => _coordinateResolutions.Items;
 
     public bool HasNoFolders => FolderPaths.Count == 0;
     public bool HasNoCharacterFolders => CharacterFolderPaths.Count == 0;
@@ -425,7 +429,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             return;
 
         ScheduleSave();
-        ResolutionFilterChanged?.Invoke(ResolutionFilterEnabled, [.. AllowedResolutions]);
+        NotifySceneResolutionsChanged();
     }
 
     partial void OnCharacterResolutionFilterEnabledChanged(bool value)
@@ -434,7 +438,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             return;
 
         ScheduleSave();
-        CharacterResolutionFilterChanged?.Invoke(CharacterResolutionFilterEnabled, [.. CharacterAllowedResolutions]);
+        NotifyCharacterResolutionsChanged();
     }
 
     partial void OnCoordinateResolutionFilterEnabledChanged(bool value)
@@ -443,8 +447,17 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             return;
 
         ScheduleSave();
-        CoordinateResolutionFilterChanged?.Invoke(CoordinateResolutionFilterEnabled, [.. CoordinateAllowedResolutions]);
+        NotifyCoordinateResolutionsChanged();
     }
+
+    private void NotifySceneResolutionsChanged()
+        => ResolutionFilterChanged?.Invoke(ResolutionFilterEnabled, [.. AllowedResolutions]);
+
+    private void NotifyCharacterResolutionsChanged()
+        => CharacterResolutionFilterChanged?.Invoke(CharacterResolutionFilterEnabled, [.. CharacterAllowedResolutions]);
+
+    private void NotifyCoordinateResolutionsChanged()
+        => CoordinateResolutionFilterChanged?.Invoke(CoordinateResolutionFilterEnabled, [.. CoordinateAllowedResolutions]);
 
     partial void OnRatingFilterChanged(RatingSet value) => OnRatingFilterSettingChanged();
     partial void OnRatingFilterEnabledChanged(bool value) => OnRatingFilterSettingChanged();
@@ -729,29 +742,12 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _isLoading = true;
         try
         {
-            FolderPaths.Clear();
-            foreach (var path in config.FolderPaths)
-                FolderPaths.Add(path);
-
-            CharacterFolderPaths.Clear();
-            foreach (var path in config.CharacterFolderPaths)
-                CharacterFolderPaths.Add(path);
-
-            AllowedResolutions.Clear();
-            foreach (var res in config.AllowedResolutions)
-                AllowedResolutions.Add(res);
-
-            CharacterAllowedResolutions.Clear();
-            foreach (var res in config.CharacterAllowedResolutions)
-                CharacterAllowedResolutions.Add(res);
-
-            CoordinateFolderPaths.Clear();
-            foreach (var path in config.CoordinateFolderPaths)
-                CoordinateFolderPaths.Add(path);
-
-            CoordinateAllowedResolutions.Clear();
-            foreach (var res in config.CoordinateAllowedResolutions)
-                CoordinateAllowedResolutions.Add(res);
+            ReplaceCollection(FolderPaths, config.FolderPaths);
+            ReplaceCollection(CharacterFolderPaths, config.CharacterFolderPaths);
+            _sceneResolutions.ReplaceAll(config.AllowedResolutions);
+            _characterResolutions.ReplaceAll(config.CharacterAllowedResolutions);
+            ReplaceCollection(CoordinateFolderPaths, config.CoordinateFolderPaths);
+            _coordinateResolutions.ReplaceAll(config.CoordinateAllowedResolutions);
 
             ResolutionFilterEnabled = config.ResolutionFilterEnabled;
             CharacterResolutionFilterEnabled = config.CharacterResolutionFilterEnabled;
@@ -812,96 +808,66 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CacheFolderDisplay));
     }
 
+    private static void ReplaceCollection(ObservableCollection<string> target, IEnumerable<string> source)
+    {
+        target.Clear();
+        foreach (var item in source)
+            target.Add(item);
+    }
+
     private nint GetWindowHandle()
         => WindowNative.GetWindowHandle(
             _getMainWindow() ?? throw new InvalidOperationException("The main window is not available."));
 
-    [RelayCommand]
-    private async Task AddFolderAsync()
+    private async Task<Windows.Storage.StorageFolder?> PickFolderAsync()
     {
-        var picker = new FolderPicker();
-        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeFilter.Add("*");
-
-        var hwnd = GetWindowHandle();
-        InitializeWithWindow.Initialize(picker, hwnd);
-
-        var folder = await picker.PickSingleFolderAsync();
-        if (folder != null && !FolderPaths.Contains(folder.Path))
+        var picker = new FolderPicker
         {
-            FolderPaths.Add(folder.Path);
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+        };
+        picker.FileTypeFilter.Add("*");
+        InitializeWithWindow.Initialize(picker, GetWindowHandle());
+        return await picker.PickSingleFolderAsync();
+    }
+
+    private async Task PickAndAddFolderAsync(ObservableCollection<string> target)
+    {
+        var folder = await PickFolderAsync();
+        if (folder != null && !target.Contains(folder.Path))
+        {
+            target.Add(folder.Path);
             await SaveConfigAsync();
         }
     }
 
-    [RelayCommand]
-    private async Task RemoveFolder(string path)
+    private async Task RemoveFolderFromAsync(ObservableCollection<string> target, string path)
     {
-        FolderPaths.Remove(path);
+        target.Remove(path);
         await SaveConfigAsync();
     }
 
     [RelayCommand]
-    private async Task AddCharacterFolderAsync()
-    {
-        var picker = new FolderPicker();
-        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeFilter.Add("*");
-
-        var hwnd = GetWindowHandle();
-        InitializeWithWindow.Initialize(picker, hwnd);
-
-        var folder = await picker.PickSingleFolderAsync();
-        if (folder != null && !CharacterFolderPaths.Contains(folder.Path))
-        {
-            CharacterFolderPaths.Add(folder.Path);
-            await SaveConfigAsync();
-        }
-    }
+    private Task AddFolderAsync() => PickAndAddFolderAsync(FolderPaths);
 
     [RelayCommand]
-    private async Task RemoveCharacterFolder(string path)
-    {
-        CharacterFolderPaths.Remove(path);
-        await SaveConfigAsync();
-    }
+    private Task RemoveFolder(string path) => RemoveFolderFromAsync(FolderPaths, path);
 
     [RelayCommand]
-    private async Task AddCoordinateFolderAsync()
-    {
-        var picker = new FolderPicker();
-        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeFilter.Add("*");
-
-        var hwnd = GetWindowHandle();
-        InitializeWithWindow.Initialize(picker, hwnd);
-
-        var folder = await picker.PickSingleFolderAsync();
-        if (folder != null && !CoordinateFolderPaths.Contains(folder.Path))
-        {
-            CoordinateFolderPaths.Add(folder.Path);
-            await SaveConfigAsync();
-        }
-    }
+    private Task AddCharacterFolderAsync() => PickAndAddFolderAsync(CharacterFolderPaths);
 
     [RelayCommand]
-    private async Task RemoveCoordinateFolder(string path)
-    {
-        CoordinateFolderPaths.Remove(path);
-        await SaveConfigAsync();
-    }
+    private Task RemoveCharacterFolder(string path) => RemoveFolderFromAsync(CharacterFolderPaths, path);
+
+    [RelayCommand]
+    private Task AddCoordinateFolderAsync() => PickAndAddFolderAsync(CoordinateFolderPaths);
+
+    [RelayCommand]
+    private Task RemoveCoordinateFolder(string path) => RemoveFolderFromAsync(CoordinateFolderPaths, path);
 
     [RelayCommand]
     private async Task ChangeCacheFolderAsync()
     {
-        var picker = new FolderPicker();
-        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeFilter.Add("*");
-
-        var hwnd = GetWindowHandle();
-        InitializeWithWindow.Initialize(picker, hwnd);
-
-        var folder = await picker.PickSingleFolderAsync();
+        var folder = await PickFolderAsync();
         if (folder != null)
         {
             CacheFolderPath = folder.Path;
@@ -1002,64 +968,28 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task AddResolution(string input)
-    {
-        var parsed = ResolutionOption.TryParse(input);
-        if (parsed != null && !AllowedResolutions.Contains(parsed.ToString()))
-        {
-            AllowedResolutions.Add(parsed.ToString());
-            await SaveConfigAsync();
-            ResolutionFilterChanged?.Invoke(ResolutionFilterEnabled, [.. AllowedResolutions]);
-        }
-    }
+    private Task AddResolution(string input)
+        => _sceneResolutions.AddAsync(input, SaveConfigAsync, NotifySceneResolutionsChanged);
 
     [RelayCommand]
-    private async Task RemoveResolution(string resolution)
-    {
-        AllowedResolutions.Remove(resolution);
-        await SaveConfigAsync();
-        ResolutionFilterChanged?.Invoke(ResolutionFilterEnabled, [.. AllowedResolutions]);
-    }
+    private Task RemoveResolution(string resolution)
+        => _sceneResolutions.RemoveAsync(resolution, SaveConfigAsync, NotifySceneResolutionsChanged);
 
     [RelayCommand]
-    private async Task AddCharacterResolution(string input)
-    {
-        var parsed = ResolutionOption.TryParse(input);
-        if (parsed != null && !CharacterAllowedResolutions.Contains(parsed.ToString()))
-        {
-            CharacterAllowedResolutions.Add(parsed.ToString());
-            await SaveConfigAsync();
-            CharacterResolutionFilterChanged?.Invoke(CharacterResolutionFilterEnabled, [.. CharacterAllowedResolutions]);
-        }
-    }
+    private Task AddCharacterResolution(string input)
+        => _characterResolutions.AddAsync(input, SaveConfigAsync, NotifyCharacterResolutionsChanged);
 
     [RelayCommand]
-    private async Task RemoveCharacterResolution(string resolution)
-    {
-        CharacterAllowedResolutions.Remove(resolution);
-        await SaveConfigAsync();
-        CharacterResolutionFilterChanged?.Invoke(CharacterResolutionFilterEnabled, [.. CharacterAllowedResolutions]);
-    }
+    private Task RemoveCharacterResolution(string resolution)
+        => _characterResolutions.RemoveAsync(resolution, SaveConfigAsync, NotifyCharacterResolutionsChanged);
 
     [RelayCommand]
-    private async Task AddCoordinateResolution(string input)
-    {
-        var parsed = ResolutionOption.TryParse(input);
-        if (parsed != null && !CoordinateAllowedResolutions.Contains(parsed.ToString()))
-        {
-            CoordinateAllowedResolutions.Add(parsed.ToString());
-            await SaveConfigAsync();
-            CoordinateResolutionFilterChanged?.Invoke(CoordinateResolutionFilterEnabled, [.. CoordinateAllowedResolutions]);
-        }
-    }
+    private Task AddCoordinateResolution(string input)
+        => _coordinateResolutions.AddAsync(input, SaveConfigAsync, NotifyCoordinateResolutionsChanged);
 
     [RelayCommand]
-    private async Task RemoveCoordinateResolution(string resolution)
-    {
-        CoordinateAllowedResolutions.Remove(resolution);
-        await SaveConfigAsync();
-        CoordinateResolutionFilterChanged?.Invoke(CoordinateResolutionFilterEnabled, [.. CoordinateAllowedResolutions]);
-    }
+    private Task RemoveCoordinateResolution(string resolution)
+        => _coordinateResolutions.RemoveAsync(resolution, SaveConfigAsync, NotifyCoordinateResolutionsChanged);
 
     private void ScheduleSave()
     {
