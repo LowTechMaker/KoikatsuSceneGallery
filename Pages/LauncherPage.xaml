@@ -84,6 +84,47 @@
                   this layer, which reaches under the title bar and the pane, so the dim
                   has no edges (user report: the page-sized veil showed hard edges).  -->
             <Border x:Name="LoupeDim" Background="#A6000000" Opacity="0" />
+            <!--  The PS2-style launch transition (LauncherPage.Launch.cs): a light growing in
+                  the middle and the install's name coming up as the wall flies past; after
+                  it, while the game runs, the name stays as a quiet "running" note. In the
+                  backdrop layer, so it is centred on the whole window and never takes a click.  -->
+            <Grid x:Name="LaunchStage" Visibility="Collapsed">
+                <Border x:Name="LaunchGlow" Opacity="0">
+                    <Border.Background>
+                        <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.45" RadiusY="0.6">
+                            <GradientStop Offset="0" Color="#B3E4ECFF" />
+                            <GradientStop Offset="0.3" Color="#594A78FF" />
+                            <GradientStop Offset="0.7" Color="#14203A80" />
+                            <GradientStop Offset="1" Color="#00000000" />
+                        </RadialGradientBrush>
+                    </Border.Background>
+                </Border>
+                <StackPanel
+                    x:Name="LaunchTitlePanel"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Opacity="0"
+                    Spacing="8">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="LaunchTitleShift" />
+                    </StackPanel.RenderTransform>
+                    <TextBlock
+                        x:Name="LaunchTitle"
+                        HorizontalAlignment="Center"
+                        CharacterSpacing="120"
+                        FontSize="40"
+                        FontWeight="SemiLight"
+                        Foreground="White"
+                        TextAlignment="Center" />
+                    <TextBlock
+                        x:Name="LaunchSubtitle"
+                        HorizontalAlignment="Center"
+                        CharacterSpacing="320"
+                        FontSize="13"
+                        Foreground="#E6B8CCFF"
+                        TextAlignment="Center" />
+                </StackPanel>
+            </Grid>
         </Grid>
 
         <Grid x:Name="LauncherContent" Padding="24,8,24,24" RowSpacing="12">

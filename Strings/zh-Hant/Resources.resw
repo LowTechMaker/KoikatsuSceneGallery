@@ -2595,6 +2595,8 @@
   <data name="Launcher_NoInstallHint" xml:space="preserve"><value>新增一份即可從這裡啟動遊戲</value></data>
   <data name="Launcher_SetUp" xml:space="preserve"><value>設定</value></data>
   <data name="Launcher_Running" xml:space="preserve"><value>執行中</value></data>
+  <data name="Launcher_LaunchSubtitle" xml:space="preserve"><value>正在啟動</value></data>
+  <data name="Launcher_GameRunningNote" xml:space="preserve"><value>遊戲執行中</value></data>
   <data name="Launcher_Start" xml:space="preserve"><value>開始遊戲</value></data>
   <data name="Launcher_ManageInstalls" xml:space="preserve"><value>管理安裝…</value></data>
   <data name="Launcher_NothingElse" xml:space="preserve"><value>沒有其他可啟動的程式</value></data>

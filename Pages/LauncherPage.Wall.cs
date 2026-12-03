@@ -107,6 +107,9 @@ public sealed partial class LauncherPage
     /// <summary>The view model's wall changed (or the page came back): puts it up, or takes it down.</summary>
     private void ApplySceneWall()
     {
+        // During a launch the transition owns the wall, and while the game runs it is
+        // down; RestoreFromGame puts the then-current wall up.
+        if (_stage.Phase != LauncherStagePhase.Idle) return;
         var paths = _viewModel.SceneWallPaths;
         if (paths.Count == 0)
         {
@@ -137,7 +140,7 @@ public sealed partial class LauncherPage
     {
         _wallTuning = _viewModel.WallTuning;
         SceneWallDim.Opacity = _wallTuning.Dim;
-        if (_wallPaths.Count == 0) return;
+        if (_wallPaths.Count == 0 || _stage.Phase != LauncherStagePhase.Idle) return;
         LayoutSceneWall();
         ApplyWallPoses(null);
         UpdateWallFrameHook();
@@ -179,7 +182,8 @@ public sealed partial class LauncherPage
     /// </summary>
     private void LayoutSceneWall()
     {
-        if (_wallPaths.Count == 0) return;
+        // Nothing is put up while the wall is down for a running game.
+        if (_wallPaths.Count == 0 || _stage.Phase == LauncherStagePhase.GameRunningHidden) return;
         var width = BackdropLayer.ActualWidth;
         var height = BackdropLayer.ActualHeight;
         if (width <= 0 || height <= 0) return;
@@ -255,8 +259,9 @@ public sealed partial class LauncherPage
     /// <summary>What the layers follow: still when the system turns animations off.</summary>
     private SceneWallTuning EffectiveWallTuning => WallAnimates ? _wallTuning : _wallTuning with { Motion = 0 };
 
+    /// <summary>Only on the launcher at rest: the launch transition has its own frame hook, and a running game gets none.</summary>
     private bool WallNeedsFrames =>
-        _onPage && _wallPaths.Count > 0
+        _onPage && _wallPaths.Count > 0 && _stage.Phase == LauncherStagePhase.Idle
         && (_wallWaiting.Count > 0 || _wallEntranceRunning || SceneWallMotion.Moves(EffectiveWallTuning));
 
     /// <summary>Hooks the frame while there is per-frame work, and unhooks it the moment there is none.</summary>
@@ -330,9 +335,11 @@ public sealed partial class LauncherPage
         for (var layer = 0; layer < SceneWallMotion.LayerCount; layer++)
         {
             var pose = SceneWallMotion.Pose(layer, tuning, seconds, _depthNow.X, _depthNow.Y, entrance);
+            // The launch transition flies the layers out past the viewer, the nearest fastest.
+            var scale = pose.Scale * _launchFrame.LayerScale(layer);
             var transform = _wallLayerTransforms[layer];
-            transform.ScaleX = pose.Scale;
-            transform.ScaleY = pose.Scale;
+            transform.ScaleX = scale;
+            transform.ScaleY = scale;
             transform.TranslateX = pose.OffsetX;
             transform.TranslateY = pose.OffsetY;
             _wallLayers[layer].Opacity = pose.Opacity;

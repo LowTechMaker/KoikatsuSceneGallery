@@ -2595,6 +2595,8 @@
   <data name="Launcher_NoInstallHint" xml:space="preserve"><value>Add one to start the game from here</value></data>
   <data name="Launcher_SetUp" xml:space="preserve"><value>Set up</value></data>
   <data name="Launcher_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Launcher_LaunchSubtitle" xml:space="preserve"><value>NOW LOADING</value></data>
+  <data name="Launcher_GameRunningNote" xml:space="preserve"><value>GAME RUNNING</value></data>
   <data name="Launcher_Start" xml:space="preserve"><value>Start game</value></data>
   <data name="Launcher_ManageInstalls" xml:space="preserve"><value>Manage installs…</value></data>
   <data name="Launcher_NothingElse" xml:space="preserve"><value>Nothing else to start</value></data>

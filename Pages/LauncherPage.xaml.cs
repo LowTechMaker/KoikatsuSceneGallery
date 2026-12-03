@@ -205,6 +205,8 @@ public sealed partial class LauncherPage : Page
         // What the view model already holds (the page is cached between visits).
         ApplyChara();
         ApplyBackground();
+        // The game may have started or ended while the page was away.
+        if (_viewModel.IsLoaded) SyncStageWithGame();
         PrepareSceneWallVisit();
         ApplySceneWall();
 
@@ -220,6 +222,7 @@ public sealed partial class LauncherPage : Page
         _loupe.Close(animate: false);
         _featured.Suspend();
         StopDepth();
+        StopLaunchTransition();
         StopSceneWall();
         _viewModel.CancelHealthCheck();
         _viewModel.StateChanged -= OnLauncherChanged;
@@ -277,6 +280,8 @@ public sealed partial class LauncherPage : Page
         // Until the installs are read there is nothing to look up; the load's own
         // change brings the page back here.
         if (!_viewModel.IsLoaded) return;
+        // A game this app started came up or ended: the wall goes down or comes back.
+        SyncStageWithGame();
         UiEventGuard.Run(_logger, "Launcher.RefreshActive", () => _viewModel.RefreshActiveAsync(SceneCardPaths()));
         UiEventGuard.Run(_logger, "Launcher.QuickHealth", async () =>
         {
@@ -360,7 +365,9 @@ public sealed partial class LauncherPage : Page
         var main = _viewModel.PrimaryLaunchOption;
         StartLabel.Text = UiText.Get(install is null || main is null ? "Launcher_SetUp" : running ? "Launcher_Running" : "Launcher_Start");
         StartIcon.Glyph = install is null || main is null ? "" : "";
-        StartButton.IsEnabled = !running;
+        // Locked from the click until the transition ends, so a second click starts nothing.
+        StartButton.IsEnabled = !running && !_stage.LocksLaunch;
+        StudioButton.IsEnabled = !_stage.LocksLaunch;
 
         ShowStats();
         ShowSession();
@@ -630,7 +637,9 @@ public sealed partial class LauncherPage : Page
         {
             // The health check first (user request): asks only when something would stop the game.
             if (trackAsGame && !await ConfirmLaunchAsync()) return;
-            if (trackAsGame) await _viewModel.LaunchAsync(option);
+            // The start and its transition (LauncherPage.Launch.cs); a failure there has
+            // already brought the launcher back when it lands here.
+            if (trackAsGame) await LaunchGameAsync(option);
             else LauncherPlatform.OpenFolder(option.ExePath);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)

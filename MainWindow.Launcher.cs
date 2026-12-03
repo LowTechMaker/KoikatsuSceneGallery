@@ -90,8 +90,9 @@ public sealed partial class MainWindow
             _launcherService = launcher;
             _onLauncherGameStarted = () => DispatcherQueue.TryEnqueue(() =>
             {
-                if (launcher.State.MinimizeWhileRunning && AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
-                    presenter.Minimize();
+                // The launcher page's transition steps the window aside at its hand-over.
+                if (LaunchTransitionOwnsMinimize) return;
+                MinimizeForRunningGame();
             });
             _onLauncherSessionEnded = _ => DispatcherQueue.TryEnqueue(() =>
             {
@@ -107,6 +108,29 @@ public sealed partial class MainWindow
             // Cosmetic: never let this keep the window from opening.
             App.Services.GetRequiredService<Services.IAppLogger>().LogError("MainWindow.LauncherEvents", ex);
         }
+    }
+
+    /// <summary>
+    /// Set by the launcher page while its launch transition plays: the window is then
+    /// minimised at the transition's hand-over (about 0.95 s in), not the moment the
+    /// game is up. UI thread only.
+    /// </summary>
+    internal bool LaunchTransitionOwnsMinimize { get; set; }
+
+    /// <summary>Minimises the window for a running game, when the user asked for that.</summary>
+    internal void MinimizeForRunningGame()
+    {
+        if (_launcherService?.State.MinimizeWhileRunning != true) return;
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Minimize();
+    }
+
+    /// <summary>A start that failed after the window stepped aside: the window comes back.</summary>
+    internal void RestoreAfterFailedLaunch()
+    {
+        if (AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter presenter) return;
+        if (presenter.State != Microsoft.UI.Windowing.OverlappedPresenterState.Minimized) return;
+        presenter.Restore();
+        Activate();
     }
 
     internal void CleanupLauncherChrome()
