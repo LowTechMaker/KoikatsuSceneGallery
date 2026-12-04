@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
+using KoikatsuSceneGallery.Services.ModUpdates;
+using SceneGallery.PluginCore;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
@@ -151,12 +153,12 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool ModAnalysisEnabled { get; set; } = true;
 
-    [ObservableProperty]
-    public partial bool IsRescanningMods { get; set; }
     /// <summary>The Studio companion index and inbox (see <see cref="SettingsService.ConfigData.StudioCompanionEnabled"/>).</summary>
     [ObservableProperty]
     public partial bool StudioCompanionEnabled { get; set; } = true;
 
+    [ObservableProperty]
+    public partial bool IsRescanningMods { get; set; }
 
     [ObservableProperty]
     public partial string CacheFolderPath { get; set; } = string.Empty;
@@ -243,6 +245,93 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     partial void OnModInstallFolderNameChanged(string value)
+    {
+        if (!_isLoading) ScheduleSave();
+    }
+
+    // ── Plugin and zipmod updates ───────────────────────────────
+    /// <summary>See <see cref="SettingsService.ConfigData.ModUpdateAutoCheck"/>.</summary>
+    [ObservableProperty]
+    public partial bool ModUpdateAutoCheck { get; set; } = true;
+
+    /// <summary>See <see cref="SettingsService.ConfigData.ModUpdateBuiltInEnabled"/>.</summary>
+    [ObservableProperty]
+    public partial bool ModUpdateBuiltInEnabled { get; set; } = true;
+
+    /// <summary>The plain GitHub token; encrypted only when written to the config (see <see cref="SettingsService.ConfigData.ModUpdateGitHubToken"/>).</summary>
+    [ObservableProperty]
+    public partial string ModUpdateGitHubToken { get; set; } = string.Empty;
+
+    /// <summary>The sources the user added; the built-in one is not in this list (<see cref="GetModUpdateSources"/> adds it).</summary>
+    public IReadOnlyList<ModUpdateSource> ModUpdateUserSources { get; private set; } = [];
+
+    /// <summary>Raised when a setting that changes which sources are checked, or how, changed.</summary>
+    public event Action? ModUpdateSettingsChanged;
+
+    /// <summary>Every source in check order: the built-in one first, then the user's.</summary>
+    public IReadOnlyList<ModUpdateSource> GetModUpdateSources()
+        => [ModUpdateSource.BuiltIn with { Enabled = ModUpdateBuiltInEnabled }, .. ModUpdateUserSources];
+
+    /// <summary>Adds a source unless one with the same kind and location is already there.</summary>
+    public bool AddModUpdateSource(ModUpdateSourceKind kind, string location)
+    {
+        location = location.Trim();
+        if (location.Length == 0) return false;
+        if (GetModUpdateSources().Any(source => source.Kind == kind
+                && string.Equals(source.Location, location, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        ModUpdateUserSources = [.. ModUpdateUserSources, new ModUpdateSource(Guid.NewGuid().ToString("N"), kind, location)];
+        OnModUpdateSourcesChanged();
+        return true;
+    }
+
+    public void RemoveModUpdateSource(string id)
+    {
+        if (ModUpdateUserSources.All(source => source.Id != id)) return;
+        ModUpdateUserSources = [.. ModUpdateUserSources.Where(source => source.Id != id)];
+        OnModUpdateSourcesChanged();
+    }
+
+    public void SetModUpdateSourceEnabled(string id, bool enabled)
+    {
+        if (id == ModUpdateSource.BuiltInId) { ModUpdateBuiltInEnabled = enabled; return; }
+        if (ModUpdateUserSources.FirstOrDefault(source => source.Id == id) is not { } found || found.Enabled == enabled) return;
+        ModUpdateUserSources = [.. ModUpdateUserSources.Select(source => source.Id == id ? source with { Enabled = enabled } : source)];
+        OnModUpdateSourcesChanged();
+    }
+
+    private void OnModUpdateSourcesChanged()
+    {
+        OnPropertyChanged(nameof(ModUpdateUserSources));
+        if (_isLoading) return;
+        ScheduleSave();
+        ModUpdateSettingsChanged?.Invoke();
+    }
+
+    partial void OnModUpdateAutoCheckChanged(bool value)
+    {
+        if (_isLoading) return;
+        ScheduleSave();
+        ModUpdateSettingsChanged?.Invoke();
+    }
+
+    partial void OnModUpdateBuiltInEnabledChanged(bool value)
+    {
+        if (_isLoading) return;
+        ScheduleSave();
+        ModUpdateSettingsChanged?.Invoke();
+    }
+
+    partial void OnModUpdateGitHubTokenChanged(string value)
+    {
+        if (!_isLoading) ScheduleSave();
+    }
+
+    /// <summary>See <see cref="SettingsService.ConfigData.ModUpdateGrouping"/>.</summary>
+    [ObservableProperty]
+    public partial string ModUpdateGrouping { get; set; } = "None";
+
+    partial void OnModUpdateGroupingChanged(string value)
     {
         if (!_isLoading) ScheduleSave();
     }
@@ -369,6 +458,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public event Action<bool>? UseUserRatingsChanged;
     public event Action<bool>? PluginAnalysisEnabledChanged;
     public event Action<bool>? ModAnalysisEnabledChanged;
+    public event Action<bool>? StudioCompanionEnabledChanged;
     public event Action<ThumbnailSizePreference>? ThumbnailSizeChanged;
     public event Action? SceneFolderPathsChanged;
     public event Action? CharacterFolderPathsChanged;
@@ -458,7 +548,6 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         => ResolutionFilterChanged?.Invoke(ResolutionFilterEnabled, [.. AllowedResolutions]);
 
     private void NotifyCharacterResolutionsChanged()
-    public event Action<bool>? StudioCompanionEnabledChanged;
         => CharacterResolutionFilterChanged?.Invoke(CharacterResolutionFilterEnabled, [.. CharacterAllowedResolutions]);
 
     private void NotifyCoordinateResolutionsChanged()
@@ -607,6 +696,13 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ModAnalysisEnabledChanged?.Invoke(value);
     }
 
+    partial void OnStudioCompanionEnabledChanged(bool value)
+    {
+        if (_isLoading) return;
+        ScheduleSave();
+        StudioCompanionEnabledChanged?.Invoke(value);
+    }
+
     partial void OnSelectedLanguageChanged(string value)
     {
         OnPropertyChanged(nameof(SelectedLanguageIndex));
@@ -696,13 +792,6 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (_isLoading) return;
         ScheduleSave();
-    partial void OnStudioCompanionEnabledChanged(bool value)
-    {
-        if (_isLoading) return;
-        ScheduleSave();
-        StudioCompanionEnabledChanged?.Invoke(value);
-    }
-
         BrowseOriginChanged?.Invoke(value);
     }
 
@@ -783,6 +872,14 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             KoikatsuGameFolder = config.KoikatsuGameFolder ?? string.Empty;
             KoikatsuSunshineGameFolder = config.KoikatsuSunshineGameFolder ?? string.Empty;
             ModInstallFolderName = config.ModInstallFolderName ?? "SceneGallery";
+            ModUpdateAutoCheck = config.ModUpdateAutoCheck;
+            ModUpdateBuiltInEnabled = config.ModUpdateBuiltInEnabled;
+            ModUpdateUserSources = [.. (config.ModUpdateSources ?? []).Where(source => source is { Id.Length: > 0, Location.Length: > 0 } && !source.IsBuiltIn)];
+            OnPropertyChanged(nameof(ModUpdateUserSources));
+            ModUpdateGrouping = config.ModUpdateGrouping is { Length: > 0 } grouping ? grouping : "None";
+            // Only the field name is logged when the token cannot be decrypted (another user or computer).
+            ModUpdateGitHubToken = DpapiSecretProtector.Unprotect(config.ModUpdateGitHubToken, nameof(config.ModUpdateGitHubToken),
+                message => _logger.LogError("Settings.Secret", new InvalidOperationException(message)), out _) ?? string.Empty;
             ArtworkSubfolderThreshold = config.ArtworkSubfolderThreshold;
             UseVisualSimilarity = config.UseVisualSimilarity;
             AutoImportIdentifiedPosts = config.AutoImportIdentifiedPosts;
@@ -799,6 +896,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
             PluginAnalysisEnabled = config.PluginAnalysisEnabled;
             ModAnalysisEnabled = config.ModAnalysisEnabled;
+            StudioCompanionEnabled = config.StudioCompanionEnabled;
             SelectedLanguage = config.Language;
             CacheLength = config.CacheLength;
             ThumbnailSize = config.ThumbnailSize;
@@ -896,7 +994,6 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         CacheFolderPath = string.Empty;
         _thumbnailCacheService.SetCacheFolder(string.Empty);
-            StudioCompanionEnabled = config.StudioCompanionEnabled;
         OnPropertyChanged(nameof(CacheFolderDisplay));
         await SaveConfigAsync();
         HasCacheResult = false;
@@ -1105,6 +1202,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ThumbnailSize = ThumbnailSize,
         PluginAnalysisEnabled = PluginAnalysisEnabled,
         ModAnalysisEnabled = ModAnalysisEnabled,
+        StudioCompanionEnabled = StudioCompanionEnabled,
         CacheFolderPath = CacheFolderPath,
         SauceNaoApiKey = SauceNaoApiKey,
         Language = SelectedLanguage,
@@ -1113,6 +1211,11 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         KoikatsuGameFolder = KoikatsuGameFolder,
         KoikatsuSunshineGameFolder = KoikatsuSunshineGameFolder,
         ModInstallFolderName = ModInstallFolderName,
+        ModUpdateAutoCheck = ModUpdateAutoCheck,
+        ModUpdateBuiltInEnabled = ModUpdateBuiltInEnabled,
+        ModUpdateSources = [.. ModUpdateUserSources],
+        ModUpdateGrouping = ModUpdateGrouping,
+        ModUpdateGitHubToken = DpapiSecretProtector.Protect(ModUpdateGitHubToken.Trim()) ?? string.Empty,
         ArtworkSubfolderThreshold = (int)ArtworkSubfolderThreshold,
         UseVisualSimilarity = UseVisualSimilarity,
         AutoImportIdentifiedPosts = AutoImportIdentifiedPosts,
@@ -1139,4 +1242,3 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         return list;
     }
 }
-        StudioCompanionEnabled = StudioCompanionEnabled,

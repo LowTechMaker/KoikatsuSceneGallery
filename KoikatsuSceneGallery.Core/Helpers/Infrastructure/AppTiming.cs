@@ -44,6 +44,10 @@ internal static class AppTiming
     public static readonly TimeSpan ScanBatchUiWait = TimeSpan.FromSeconds(30);
     /// <summary>Checking a plugin for updates.</summary>
     public static readonly TimeSpan PluginUpdateTimeout = TimeSpan.FromSeconds(10);
+    /// <summary>One request to GitHub or a mod mirror while checking plugin and zipmod updates.</summary>
+    public static readonly TimeSpan ModUpdateRequestTimeout = TimeSpan.FromSeconds(30);
+    /// <summary>How often the plugin and zipmod updates are checked on their own (the page has a button for now).</summary>
+    public static readonly TimeSpan ModUpdateAutoCheckInterval = TimeSpan.FromDays(1);
     /// <summary>Asking a plugin whether a browser profile is signed in (settings dialog, SDK 2.1).</summary>
     public static readonly TimeSpan PluginAccountStatusTimeout = TimeSpan.FromSeconds(20);
     /// <summary>Resolving one post link.</summary>

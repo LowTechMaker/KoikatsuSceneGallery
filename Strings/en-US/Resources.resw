@@ -2749,4 +2749,92 @@
   <data name="SC_LauncherCharaToggle.OnContent" xml:space="preserve"><value>Shown</value></data>
   <data name="SC_LauncherCharaToggle.OffContent" xml:space="preserve"><value>Hidden</value></data>
   <data name="Launcher_Appearance" xml:space="preserve"><value>Appearance settings…</value></data>
+  <data name="Nav_ModUpdates.Content" xml:space="preserve"><value>Updates</value></data>
+  <data name="Nav_ModUpdates.AutomationProperties.Name" xml:space="preserve"><value>Plugin and mod updates</value></data>
+  <data name="Nav_ModUpdatesAvailable" xml:space="preserve"><value>{0} plugins or mods have a newer version</value></data>
+  <data name="ModUpdates_Header.Title" xml:space="preserve"><value>Plugin and mod updates</value></data>
+  <data name="ModUpdates_Header.Subtitle" xml:space="preserve"><value>Newer BepInEx plugins and zipmods for the game folders set in Settings</value></data>
+  <data name="ModUpdates_InstallAll.Text" xml:space="preserve"><value>Update all</value></data>
+  <data name="ModUpdates_CheckNow.Text" xml:space="preserve"><value>Check now</value></data>
+  <data name="ModUpdates_List.AutomationProperties.Name" xml:space="preserve"><value>Available updates</value></data>
+  <data name="ModUpdates_Install.Content" xml:space="preserve"><value>Download and install</value></data>
+  <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>Update sources</value></data>
+  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>IllusionMods on GitHub is always checked unless switched off. Add a GitHub owner or repository (owner/repo or a github.com link) or a web folder listing mods (an http(s) link).</value></data>
+  <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>Check daily</value></data>
+  <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>Remove source</value></data>
+  <data name="ModUpdates_NewSource.Header" xml:space="preserve"><value>Add a source</value></data>
+  <data name="ModUpdates_NewSource.PlaceholderText" xml:space="preserve"><value>owner, owner/repo, a github.com link or a web folder link</value></data>
+  <data name="ModUpdates_AddSource.Content" xml:space="preserve"><value>Add</value></data>
+  <data name="ModUpdates_Token.Header" xml:space="preserve"><value>GitHub token (optional)</value></data>
+  <data name="ModUpdates_Token.PlaceholderText" xml:space="preserve"><value>Raises GitHub's limit of 60 requests an hour; stored encrypted for this Windows user</value></data>
+  <data name="ModUpdates_RowVersions" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ModUpdates_KindAppPlugin" xml:space="preserve"><value>SceneGallery plugin</value></data>
+  <data name="ModUpdates_Published" xml:space="preserve"><value>published {0}</value></data>
+  <data name="ModUpdates_Supports" xml:space="preserve"><value>For {0}</value></data>
+  <data name="ModUpdates_InstalledIn" xml:space="preserve"><value>installed in {0}</value></data>
+  <data name="ModUpdates_SupportAny" xml:space="preserve"><value>any game</value></data>
+  <data name="ModUpdates_ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="ModUpdates_DateUnknown" xml:space="preserve"><value>Date unknown</value></data>
+  <data name="ModUpdates_GroupHeader" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ModUpdates_Grouping.Header" xml:space="preserve"><value>Group by</value></data>
+  <data name="ModUpdates_GroupNone.Content" xml:space="preserve"><value>No grouping</value></data>
+  <data name="ModUpdates_GroupOwner.Content" xml:space="preserve"><value>Organization or user</value></data>
+  <data name="ModUpdates_GroupRepository.Content" xml:space="preserve"><value>Repository</value></data>
+  <data name="ModUpdates_GroupKind.Content" xml:space="preserve"><value>Plugin or zipmod</value></data>
+  <data name="ModUpdates_GroupDate.Content" xml:space="preserve"><value>Release date</value></data>
+  <data name="ModUpdates_OpenPage.AutomationProperties.Name" xml:space="preserve"><value>Open the release page</value></data>
+  <data name="ModUpdates_OpenPage.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Open the release page</value></data>
+  <data name="ModUpdates_Download.Content" xml:space="preserve"><value>Open download page</value></data>
+  <data name="ModUpdates_FoundToastTitle" xml:space="preserve"><value>Plugin and mod updates</value></data>
+  <data name="ModUpdates_FoundToast" xml:space="preserve"><value>Found {0} new updates. Open Updates to see them.</value></data>
+  <data name="Activity_AppPluginUpdateCheck" xml:space="preserve"><value>Checking SceneGallery plugin updates</value></data>
+  <data name="ModUpdates_TabUpdates" xml:space="preserve"><value>Updates ({0})</value></data>
+  <data name="ModUpdates_TabSources.Text" xml:space="preserve"><value>Sources and settings</value></data>
+  <data name="ModUpdates_Tabs.AutomationProperties.Name" xml:space="preserve"><value>Updates page sections</value></data>
+  <data name="ModUpdates_ProblemsBar.Title" xml:space="preserve"><value>Some sources could not be checked</value></data>
+  <data name="ModUpdates_ProblemsRateLimitedHint" xml:space="preserve"><value>The list may be incomplete. A GitHub token raises the limit of 60 requests an hour.</value></data>
+  <data name="ModUpdates_ActionSetToken" xml:space="preserve"><value>Set a GitHub token</value></data>
+  <data name="ModUpdates_ActionViewSources" xml:space="preserve"><value>View sources</value></data>
+  <data name="ModUpdates_KindPlugin" xml:space="preserve"><value>Plugin</value></data>
+  <data name="ModUpdates_KindZipmod" xml:space="preserve"><value>Zipmod</value></data>
+  <data name="ModUpdates_GameKoikatsu" xml:space="preserve"><value>Koikatsu</value></data>
+  <data name="ModUpdates_GameSunshine" xml:space="preserve"><value>Koikatsu Sunshine</value></data>
+  <data name="ModUpdates_SourceKindOwner" xml:space="preserve"><value>GitHub owner: every repository</value></data>
+  <data name="ModUpdates_SourceKindRepo" xml:space="preserve"><value>GitHub repository</value></data>
+  <data name="ModUpdates_SourceKindWeb" xml:space="preserve"><value>Web folder</value></data>
+  <data name="ModUpdates_Failure_NotFound" xml:space="preserve"><value>Not found: {0}</value></data>
+  <data name="ModUpdates_Failure_SchemaError" xml:space="preserve"><value>Unexpected answer: {0}</value></data>
+  <data name="ModUpdates_Failure_TransientError" xml:space="preserve"><value>Could not be reached, will retry: {0}</value></data>
+  <data name="ModUpdates_Failure_RateLimited" xml:space="preserve"><value>GitHub's request limit is used up: {0}</value></data>
+  <data name="ModUpdates_StatusChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="ModUpdates_StatusNoGameFolder" xml:space="preserve"><value>Set the Koikatsu or Koikatsu Sunshine folder in Settings first.</value></data>
+  <data name="ModUpdates_StatusNeverChecked" xml:space="preserve"><value>Not checked yet.</value></data>
+  <data name="ModUpdates_StatusUpToDate" xml:space="preserve"><value>Everything is up to date (checked {0}).</value></data>
+  <data name="ModUpdates_StatusFound" xml:space="preserve"><value>{0} files have a newer version (checked {1}).</value></data>
+  <data name="ModUpdates_ConfirmTitle" xml:space="preserve"><value>Install updates?</value></data>
+  <data name="ModUpdates_ConfirmBody" xml:space="preserve"><value>{0} files in the game folders will be replaced. The current files are kept in the mod backups folder.</value></data>
+  <data name="ModUpdates_ConfirmInstall" xml:space="preserve"><value>Install</value></data>
+  <data name="ModUpdates_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ModUpdates_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="ModUpdates_Refused_GameRunning" xml:space="preserve"><value>Close the game before installing updates.</value></data>
+  <data name="ModUpdates_GameRunningTitle" xml:space="preserve"><value>Game is running</value></data>
+  <data name="ModUpdates_GameRunningBody" xml:space="preserve"><value>The game ({0}) is currently running. Please close the game before continuing the update.</value></data>
+  <data name="Settings_ModUpdatesHeader.Text" xml:space="preserve"><value>Plugin &amp; mod updates</value></data>
+  <data name="SC_ModUpdateAutoCheck.Header" xml:space="preserve"><value>Check automatically once a day</value></data>
+  <data name="SC_ModUpdateAutoCheck.Description" xml:space="preserve"><value>Checks enabled sources in the background once per day.</value></data>
+  <data name="SC_ModUpdateToken.Header" xml:space="preserve"><value>GitHub token (optional)</value></data>
+  <data name="SC_ModUpdateToken.Description" xml:space="preserve"><value>Raises the GitHub limit above 60 requests per hour; stored encrypted for this Windows user.</value></data>
+  <data name="ModUpdates_TokenInput.PlaceholderText" xml:space="preserve"><value>Paste a personal access token</value></data>
+  <data name="ModUpdates_Filter.PlaceholderText" xml:space="preserve"><value>Filter by name, repo, or file…</value></data>
+  <data name="ModUpdates_GroupingLabel.Text" xml:space="preserve"><value>Group</value></data>
+  <data name="ModUpdates_OpenSettings.Text" xml:space="preserve"><value>Sources &amp; settings</value></data>
+  <data name="ModUpdates_FilterEmpty.Text" xml:space="preserve"><value>No updates match the current filter.</value></data>
+  <data name="ModUpdates_Refused_Busy" xml:space="preserve"><value>A check or install is already running.</value></data>
+  <data name="ModUpdates_Refused_Stopping" xml:space="preserve"><value>The app is closing.</value></data>
+  <data name="ModUpdates_Installed" xml:space="preserve"><value>{0} updates installed.</value></data>
+  <data name="ModUpdates_FailedTitle" xml:space="preserve"><value>{0} updates could not be installed</value></data>
+  <data name="ModUpdates_SourceInvalid" xml:space="preserve"><value>Not a GitHub owner, repository or web link.</value></data>
+  <data name="ModUpdates_SourceExists" xml:space="preserve"><value>That source is already in the list.</value></data>
+  <data name="Activity_ModUpdateCheck" xml:space="preserve"><value>Checking plugin and mod updates</value></data>
+  <data name="Activity_ModUpdateInstall" xml:space="preserve"><value>Installing plugin and mod updates</value></data>
 </root>

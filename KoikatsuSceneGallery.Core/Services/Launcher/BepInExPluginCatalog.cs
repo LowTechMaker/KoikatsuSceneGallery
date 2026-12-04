@@ -55,6 +55,7 @@ public sealed record PluginConflict(PluginConflictKind Kind, string Key, IReadOn
 public static class BepInExPluginCatalog
 {
     private const string BepInPluginAttribute = "BepInPlugin";
+    private const string BepInProcessAttribute = "BepInProcess";
 
     public static string PatchersFolder(string gameFolder) => Path.Combine(gameFolder, "BepInEx", "patchers");
 
@@ -125,7 +126,13 @@ public static class BepInExPluginCatalog
     internal static (string? Guid, string? Name, string? Version) ReadBepInPlugin(string path)
     {
         using var stream = File.OpenRead(path);
-        using var pe = new PEReader(stream);
+        return ReadBepInPlugin(stream);
+    }
+
+    /// <summary>The first <c>[BepInPlugin(guid, name, version)]</c> in the assembly, read from metadata only.</summary>
+    internal static (string? Guid, string? Name, string? Version) ReadBepInPlugin(Stream seekableStream)
+    {
+        using var pe = new PEReader(seekableStream);
         if (!pe.HasMetadata) return default;
         var reader = pe.GetMetadataReader();
         foreach (var handle in reader.CustomAttributes)
@@ -137,6 +144,38 @@ public static class BepInExPluginCatalog
             return (value.FixedArguments[0].Value as string, value.FixedArguments[1].Value as string, value.FixedArguments[2].Value as string);
         }
         return default;
+    }
+
+    /// <summary>
+    /// The distinct process names declared by <c>[BepInProcess("...")]</c> on the assembly's plugin
+    /// class, in declaration order, read from metadata only. Empty when none are declared (which
+    /// BepInEx reads as "load in any process").
+    /// </summary>
+    internal static IReadOnlyList<string> ReadBepInProcesses(Stream seekableStream)
+    {
+        using var pe = new PEReader(seekableStream);
+        if (!pe.HasMetadata) return [];
+        var reader = pe.GetMetadataReader();
+        var names = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var handle in reader.CustomAttributes)
+        {
+            var custom = reader.GetCustomAttribute(handle);
+            if (!IsNamed(reader, custom.Constructor, BepInProcessAttribute)) continue;
+            string? name;
+            try
+            {
+                var value = custom.DecodeValue(new StringOnlyTypeProvider());
+                name = value.FixedArguments.Length > 0 ? value.FixedArguments[0].Value as string : null;
+            }
+            catch (BadImageFormatException)
+            {
+                continue;
+            }
+            if (!string.IsNullOrWhiteSpace(name) && seen.Add(name))
+                names.Add(name);
+        }
+        return names;
     }
 
     private static bool IsNamed(MetadataReader reader, EntityHandle constructor, string name)

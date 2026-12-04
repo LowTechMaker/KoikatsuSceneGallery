@@ -106,8 +106,10 @@ public sealed partial class MainWindow : Window
             CleanupFrameRefresh();
             CleanupLauncherChrome();
             CleanupActivity();
+            CleanupModUpdates();
         };
 
+        HookModUpdates();
         NavFrame.Navigate(typeof(LauncherPage));
     }
 
@@ -918,3 +920,7 @@ public sealed partial class MainWindow : Window
         }
     }
 }
+            case "modupdates":
+                if (NavFrame.CurrentSourcePageType != typeof(ModUpdatesPage))
+                    NavFrame.Navigate(typeof(ModUpdatesPage));
+                break;

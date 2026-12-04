@@ -74,6 +74,8 @@ public sealed partial class MainWindow
             (TagsNavItem, Glyphs.Tags, "tags cloud"),
             (ImportNavItem, Glyphs.Import, "import add files"),
             (UsageNavItem, Glyphs.Usage, "usage history log recent played"),
+            (AnalyticsNavItem, Glyphs.Analytics, "analytics insights stats statistics tags authors frequent"),
+            (ModUpdatesNavItem, Glyphs.ModUpdates, "updates plugins zipmods mods bepinex download"),
         })
         {
             // Wave 16 took discovery, rating, tags and usage out of the pane;

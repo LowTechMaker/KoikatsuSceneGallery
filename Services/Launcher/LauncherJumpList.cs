@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using KoikatsuSceneGallery.Helpers;
 using Microsoft.Windows.AppLifecycle;
 using Windows.ApplicationModel.Activation;
 using Windows.UI.StartScreen;
@@ -20,8 +21,8 @@ internal static class LauncherJumpList
     /// <summary>Keeps the list in step with the installs; quietly does nothing where jump lists are not supported.</summary>
     public static void Attach(LauncherService launcher, IAppLogger logger)
     {
-        launcher.Changed += () => _ = UpdateAsync(launcher, logger);
-        _ = UpdateAsync(launcher, logger);
+        launcher.Changed += () => UpdateAsync(launcher, logger).Observe(logger, "Launcher.JumpList");
+        UpdateAsync(launcher, logger).Observe(logger, "Launcher.JumpList");
     }
 
     private static async Task UpdateAsync(LauncherService launcher, IAppLogger logger)

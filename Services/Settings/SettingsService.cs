@@ -340,6 +340,21 @@ public class SettingsService
         public string KoikatsuSunshineGameFolder { get; set; } = "";
         /// <summary>The gallery's own folder inside each game's <c>mods</c> folder; mods it installs go only there.</summary>
         public string ModInstallFolderName { get; set; } = "SceneGallery";
+
+        // ── Plugin and zipmod updates ───────────────────────────────
+        /// <summary>Check the update sources on their own once a day (the updates page also has a button).</summary>
+        public bool ModUpdateAutoCheck { get; set; } = true;
+        /// <summary>Whether the built-in IllusionMods source is checked; it cannot be removed, only switched off.</summary>
+        public bool ModUpdateBuiltInEnabled { get; set; } = true;
+        /// <summary>The sources the user added (GitHub owners or repositories, web directory listings).</summary>
+        public List<ModUpdates.ModUpdateSource> ModUpdateSources { get; set; } = [];
+        /// <summary>How the updates page groups its list: None, Owner, Repository, Kind or Date.</summary>
+        public string ModUpdateGrouping { get; set; } = "None";
+        /// <summary>
+        /// Optional GitHub token that raises the API quota. Stored encrypted with DPAPI
+        /// (<c>dpapi:v1:</c> prefix, current Windows user); the view model holds the plain value.
+        /// </summary>
+        public string ModUpdateGitHubToken { get; set; } = "";
     }
 }
 

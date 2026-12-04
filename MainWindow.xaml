@@ -491,6 +491,17 @@
                       puts the group's name there).  -->
                 <SelectorBar
                     x:Name="LibrarySelectorBar"
+                <!--  Newer BepInEx plugins and zipmods for the game folders; the badge
+                      counts them (ModUpdateService, checked daily and on request).  -->
+                <NavigationViewItem
+                    x:Name="ModUpdatesNavItem"
+                    x:Uid="Nav_ModUpdates"
+                    AutomationProperties.AutomationId="ModUpdatesNavItem"
+                    Tag="modupdates">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="{StaticResource GlyphModUpdates}" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                     Canvas.ZIndex="1"
                     AutomationProperties.AutomationId="LibrarySelectorBar"
                     Margin="24,16,24,0"

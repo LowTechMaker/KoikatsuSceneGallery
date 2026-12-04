@@ -269,6 +269,7 @@ public partial class App : Application
         var usageRecordService = Services.GetRequiredService<UsageRecordService>();
         var cardStates = Services.GetRequiredService<CardStateService>();
         var studioCompanion = Services.GetRequiredService<StudioCompanionService>();
+        var modUpdates = Services.GetRequiredService<ModUpdateService>();
         List<ShutdownParticipant> shutdownParticipants =
         [
             new(() => Task.WhenAll(characterGalleryViewModel.StopMetadataAsync(), _characterMetadataService.StopAsync()),
@@ -286,6 +287,7 @@ public partial class App : Application
             new(async () => { await studioCompanion.StopAsync().ConfigureAwait(false); await usageRecordService.StopAsync().ConfigureAwait(false); },
                 usageRecordService.Dispose, "UsageRecords"),
             new(settingsViewModel.FlushAsync, settingsViewModel.Dispose, "Settings"),
+            new(modUpdates.StopAsync, modUpdates.Dispose, "ModUpdates"),
             new(async () => { await studioCompanion.StopAsync().ConfigureAwait(false); await cardStates.StopAsync().ConfigureAwait(false); },
                 cardStates.Dispose, "CardStates"),
             // Registered only once the plugins have loaded (AddPluginServices), maybe
@@ -347,6 +349,7 @@ public partial class App : Application
         };
         _mainWindow.Activate();
         studioCompanion.Start();
+        modUpdates.Start();
 
         _pluginService.SetTextDialog((title, message, placeholder, ct) =>
             ShowInputDialogAsync(dispatcherQueue, title, message, placeholder, ct));
@@ -450,22 +453,27 @@ public partial class App : Application
             Services.GetRequiredService<PluginServicesReadiness>().MarkReady();
         }
 
-        try
+        // The plugins' update check runs with the plugin and zipmod update check from here on: once now,
+        // then with the daily check and the updates page's button, under the same activity and page.
+        Services.GetRequiredService<ModUpdateService>().AttachAppPluginCheck(CheckAppPluginUpdatesAsync);
+    }
+
+    /// <summary>Checks SceneGallery's own plugins for newer versions; the plugin list (Settings) shows them too.</summary>
+    private async Task<IReadOnlyList<AppPluginUpdate>> CheckAppPluginUpdatesAsync(CancellationToken ct)
+    {
+        var plugins = _pluginService.Plugins;
+        var updates = await Task.Run(() => new PluginUpdateChecker(_logger).CheckUpdatesAsync(
+            plugins,
+            _pluginService.Capabilities.All<IUpdateSource>(),
+            ct), ct).ConfigureAwait(false);
+        if (updates.Count > 0) _pluginService.ApplyUpdateInfo(updates);
+        var found = new List<AppPluginUpdate>();
+        foreach (var plugin in plugins)
         {
-            var updates = await Task.Run(() => new PluginUpdateChecker(_logger).CheckUpdatesAsync(
-                _pluginService.Plugins,
-                _pluginService.Capabilities.All<IUpdateSource>(),
-                shutdownToken), shutdownToken);
-            if (!shutdownToken.IsCancellationRequested && updates.Count > 0)
-                _pluginService.ApplyUpdateInfo(updates);
+            if (updates.TryGetValue(plugin.Id, out var info) && info.Version is { } version)
+                found.Add(new AppPluginUpdate(plugin.Id, plugin.Name, plugin.Version, version, info.DownloadUrl, info.Changelog));
         }
-        catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("PluginUpdateCheck", ex);
-        }
+        return found;
     }
 
     /// <summary>
@@ -663,6 +671,8 @@ public partial class App : Application
         Services.Add(new TagDictionaryService(_pluginService.Capabilities, _logger));
         Services.Add(_userCardRatings);
         Services.Add(new InstalledModService(_settingsService.LoadConfigAsync, _logger, () => settingsViewModel.ModAnalysisEnabled));
+        // Plugin and zipmod updates from GitHub and mod mirrors; started with the window (OnLaunchedAsync).
+        Services.Add(new ModUpdateService(settingsViewModel, Services.GetRequiredService<InstalledModService>(), _activityCenter, _logger));
         // Built and already loading since the config was read (StartLauncher).
         var launcher = _launcher ?? throw new InvalidOperationException("The launcher starts before the services are registered.");
         Services.Add(launcher);

@@ -54,6 +54,23 @@ public sealed class LauncherToolsTests : IDisposable
     }
 
     [Fact]
+    public void ARealBepInPluginAssemblyListsItsDetailsAndProcesses()
+    {
+        var bytes = ModUpdates.TestArchives.PluginDll("com.example.real", "Real Plugin", "2.3", "Koikatu", "CharaStudio");
+        var path = Path.Combine(_root, @"BepInEx\plugins\Real.dll");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, bytes);
+
+        var entry = Assert.Single(BepInExPluginCatalog.List(_root));
+
+        Assert.Equal("com.example.real", entry.Guid);
+        Assert.Equal("Real Plugin", entry.Name);
+        Assert.Equal("2.3", entry.Version);
+        using var stream = File.OpenRead(path);
+        Assert.Equal(new[] { "Koikatu", "CharaStudio" }, BepInExPluginCatalog.ReadBepInProcesses(stream));
+    }
+
+    [Fact]
     public void TheSamePatcherEnabledTwiceIsAConflictButADisabledCopyIsNot()
     {
         Touch(@"BepInEx\patchers\A\Dup.dll");

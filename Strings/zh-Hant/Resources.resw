@@ -2749,4 +2749,92 @@
   <data name="SC_LauncherCharaToggle.OnContent" xml:space="preserve"><value>顯示</value></data>
   <data name="SC_LauncherCharaToggle.OffContent" xml:space="preserve"><value>隱藏</value></data>
   <data name="Launcher_Appearance" xml:space="preserve"><value>外觀設定…</value></data>
+  <data name="Nav_ModUpdates.Content" xml:space="preserve"><value>更新</value></data>
+  <data name="Nav_ModUpdates.AutomationProperties.Name" xml:space="preserve"><value>插件與模組更新</value></data>
+  <data name="Nav_ModUpdatesAvailable" xml:space="preserve"><value>{0} 個插件或模組有新版本</value></data>
+  <data name="ModUpdates_Header.Title" xml:space="preserve"><value>插件與模組更新</value></data>
+  <data name="ModUpdates_Header.Subtitle" xml:space="preserve"><value>比對設定中遊戲資料夾裡的 BepInEx 插件與 zipmod，找出新版本</value></data>
+  <data name="ModUpdates_InstallAll.Text" xml:space="preserve"><value>全部更新</value></data>
+  <data name="ModUpdates_CheckNow.Text" xml:space="preserve"><value>立即檢查</value></data>
+  <data name="ModUpdates_List.AutomationProperties.Name" xml:space="preserve"><value>可用的更新</value></data>
+  <data name="ModUpdates_Install.Content" xml:space="preserve"><value>下載並安裝</value></data>
+  <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>更新來源</value></data>
+  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>預設會檢查 GitHub 上的 IllusionMods（可關閉）。可以加入 GitHub 擁有者或儲存庫（owner/repo 或 github.com 連結），或列出模組檔案的網頁資料夾（http(s) 連結）。</value></data>
+  <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>每日自動檢查</value></data>
+  <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>移除來源</value></data>
+  <data name="ModUpdates_NewSource.Header" xml:space="preserve"><value>加入來源</value></data>
+  <data name="ModUpdates_NewSource.PlaceholderText" xml:space="preserve"><value>擁有者、owner/repo、github.com 連結或網頁資料夾連結</value></data>
+  <data name="ModUpdates_AddSource.Content" xml:space="preserve"><value>加入</value></data>
+  <data name="ModUpdates_Token.Header" xml:space="preserve"><value>GitHub token（選填）</value></data>
+  <data name="ModUpdates_Token.PlaceholderText" xml:space="preserve"><value>可提高 GitHub 每小時 60 次的請求上限；以目前 Windows 使用者加密保存</value></data>
+  <data name="ModUpdates_RowVersions" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ModUpdates_KindAppPlugin" xml:space="preserve"><value>SceneGallery 外掛</value></data>
+  <data name="ModUpdates_Published" xml:space="preserve"><value>{0} 發佈</value></data>
+  <data name="ModUpdates_Supports" xml:space="preserve"><value>適用：{0}</value></data>
+  <data name="ModUpdates_InstalledIn" xml:space="preserve"><value>已安裝於{0}</value></data>
+  <data name="ModUpdates_SupportAny" xml:space="preserve"><value>不限遊戲</value></data>
+  <data name="ModUpdates_ListSeparator" xml:space="preserve"><value>、</value></data>
+  <data name="ModUpdates_DateUnknown" xml:space="preserve"><value>日期不明</value></data>
+  <data name="ModUpdates_GroupHeader" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="ModUpdates_Grouping.Header" xml:space="preserve"><value>分組</value></data>
+  <data name="ModUpdates_GroupNone.Content" xml:space="preserve"><value>不分組</value></data>
+  <data name="ModUpdates_GroupOwner.Content" xml:space="preserve"><value>組織／使用者</value></data>
+  <data name="ModUpdates_GroupRepository.Content" xml:space="preserve"><value>Repo</value></data>
+  <data name="ModUpdates_GroupKind.Content" xml:space="preserve"><value>插件／zipmod</value></data>
+  <data name="ModUpdates_GroupDate.Content" xml:space="preserve"><value>更新日期</value></data>
+  <data name="ModUpdates_OpenPage.AutomationProperties.Name" xml:space="preserve"><value>開啟發行頁面</value></data>
+  <data name="ModUpdates_OpenPage.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>開啟發行頁面</value></data>
+  <data name="ModUpdates_Download.Content" xml:space="preserve"><value>開啟下載頁</value></data>
+  <data name="ModUpdates_FoundToastTitle" xml:space="preserve"><value>插件與模組更新</value></data>
+  <data name="ModUpdates_FoundToast" xml:space="preserve"><value>找到 {0} 個新的更新，可到「更新」頁查看。</value></data>
+  <data name="Activity_AppPluginUpdateCheck" xml:space="preserve"><value>檢查 SceneGallery 外掛更新</value></data>
+  <data name="ModUpdates_TabUpdates" xml:space="preserve"><value>可更新（{0}）</value></data>
+  <data name="ModUpdates_TabSources.Text" xml:space="preserve"><value>來源與設定</value></data>
+  <data name="ModUpdates_Tabs.AutomationProperties.Name" xml:space="preserve"><value>更新頁面區段</value></data>
+  <data name="ModUpdates_ProblemsBar.Title" xml:space="preserve"><value>部分來源無法檢查</value></data>
+  <data name="ModUpdates_ProblemsRateLimitedHint" xml:space="preserve"><value>清單可能不完整。設定 GitHub token 可提高每小時 60 次的請求上限。</value></data>
+  <data name="ModUpdates_ActionSetToken" xml:space="preserve"><value>設定 GitHub token</value></data>
+  <data name="ModUpdates_ActionViewSources" xml:space="preserve"><value>查看來源</value></data>
+  <data name="ModUpdates_KindPlugin" xml:space="preserve"><value>插件</value></data>
+  <data name="ModUpdates_KindZipmod" xml:space="preserve"><value>Zipmod</value></data>
+  <data name="ModUpdates_GameKoikatsu" xml:space="preserve"><value>戀活</value></data>
+  <data name="ModUpdates_GameSunshine" xml:space="preserve"><value>戀活 Sunshine</value></data>
+  <data name="ModUpdates_SourceKindOwner" xml:space="preserve"><value>GitHub 擁有者：全部儲存庫</value></data>
+  <data name="ModUpdates_SourceKindRepo" xml:space="preserve"><value>GitHub 儲存庫</value></data>
+  <data name="ModUpdates_SourceKindWeb" xml:space="preserve"><value>網頁資料夾</value></data>
+  <data name="ModUpdates_Failure_NotFound" xml:space="preserve"><value>找不到：{0}</value></data>
+  <data name="ModUpdates_Failure_SchemaError" xml:space="preserve"><value>回應格式不符：{0}</value></data>
+  <data name="ModUpdates_Failure_TransientError" xml:space="preserve"><value>暫時無法連線，稍後再試：{0}</value></data>
+  <data name="ModUpdates_Failure_RateLimited" xml:space="preserve"><value>已用完 GitHub 請求上限：{0}</value></data>
+  <data name="ModUpdates_StatusChecking" xml:space="preserve"><value>檢查中…</value></data>
+  <data name="ModUpdates_StatusNoGameFolder" xml:space="preserve"><value>請先在設定中指定戀活或戀活 Sunshine 的遊戲資料夾。</value></data>
+  <data name="ModUpdates_StatusNeverChecked" xml:space="preserve"><value>尚未檢查。</value></data>
+  <data name="ModUpdates_StatusUpToDate" xml:space="preserve"><value>全部都是最新版（{0} 檢查）。</value></data>
+  <data name="ModUpdates_StatusFound" xml:space="preserve"><value>{0} 個檔案有新版本（{1} 檢查）。</value></data>
+  <data name="ModUpdates_ConfirmTitle" xml:space="preserve"><value>要安裝更新嗎？</value></data>
+  <data name="ModUpdates_ConfirmBody" xml:space="preserve"><value>將替換遊戲資料夾中的 {0} 個檔案，原本的檔案會備份到模組備份資料夾。</value></data>
+  <data name="ModUpdates_ConfirmInstall" xml:space="preserve"><value>安裝</value></data>
+  <data name="ModUpdates_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="ModUpdates_Close" xml:space="preserve"><value>關閉</value></data>
+  <data name="ModUpdates_Refused_GameRunning" xml:space="preserve"><value>請先關閉遊戲再安裝更新。</value></data>
+  <data name="ModUpdates_GameRunningTitle" xml:space="preserve"><value>偵測到遊戲正在執行</value></data>
+  <data name="ModUpdates_GameRunningBody" xml:space="preserve"><value>偵測到遊戲進程（{0}）正在執行。為了避免檔案損毀或更新失敗，必須先關閉遊戲才能繼續更新。</value></data>
+  <data name="Settings_ModUpdatesHeader.Text" xml:space="preserve"><value>插件與模組更新</value></data>
+  <data name="SC_ModUpdateAutoCheck.Header" xml:space="preserve"><value>每日自動檢查</value></data>
+  <data name="SC_ModUpdateAutoCheck.Description" xml:space="preserve"><value>每天在背景自動檢查已啟用的更新來源。</value></data>
+  <data name="SC_ModUpdateToken.Header" xml:space="preserve"><value>GitHub token（選填）</value></data>
+  <data name="SC_ModUpdateToken.Description" xml:space="preserve"><value>可提高 GitHub 每小時 60 次的請求上限；以目前 Windows 使用者加密保存。</value></data>
+  <data name="ModUpdates_TokenInput.PlaceholderText" xml:space="preserve"><value>貼上個人存取權杖（PAT）</value></data>
+  <data name="ModUpdates_Filter.PlaceholderText" xml:space="preserve"><value>篩選名稱、倉庫或檔名…</value></data>
+  <data name="ModUpdates_GroupingLabel.Text" xml:space="preserve"><value>分組</value></data>
+  <data name="ModUpdates_OpenSettings.Text" xml:space="preserve"><value>來源與設定</value></data>
+  <data name="ModUpdates_FilterEmpty.Text" xml:space="preserve"><value>沒有符合篩選條件的更新。</value></data>
+  <data name="ModUpdates_Refused_Busy" xml:space="preserve"><value>已有檢查或安裝正在進行。</value></data>
+  <data name="ModUpdates_Refused_Stopping" xml:space="preserve"><value>程式正在關閉。</value></data>
+  <data name="ModUpdates_Installed" xml:space="preserve"><value>已安裝 {0} 個更新。</value></data>
+  <data name="ModUpdates_FailedTitle" xml:space="preserve"><value>{0} 個更新無法安裝</value></data>
+  <data name="ModUpdates_SourceInvalid" xml:space="preserve"><value>不是有效的 GitHub 擁有者、儲存庫或網頁連結。</value></data>
+  <data name="ModUpdates_SourceExists" xml:space="preserve"><value>這個來源已在清單中。</value></data>
+  <data name="Activity_ModUpdateCheck" xml:space="preserve"><value>檢查插件與模組更新</value></data>
+  <data name="Activity_ModUpdateInstall" xml:space="preserve"><value>安裝插件與模組更新</value></data>
 </root>

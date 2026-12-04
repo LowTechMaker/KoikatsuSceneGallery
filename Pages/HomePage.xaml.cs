@@ -174,7 +174,7 @@ public sealed partial class HomePage : Page
             else if (CardKeys.Rating(e.Key) is { } rating && card is SceneCard scene)
             {
                 e.Handled = true;
-                _ = CardRatingActions.RateManyAsync([scene], rating);
+                CardRatingActions.RateManyAsync([scene], rating).Observe(_logger, "Home.Rate");
             }
         };
     }
@@ -281,10 +281,10 @@ public sealed partial class HomePage : Page
 
     // ------------------------------------------------------------ keeping up
 
-    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        try
+        UiEventGuard.Run(_logger, "Home.OnNavigatedTo", async () =>
         {
             PlayEntrance();
             _featured.Resume();
@@ -303,16 +303,13 @@ public sealed partial class HomePage : Page
             // The panels ask for thumbnails of cards the gallery may not have
             // shown, and leaving the gallery cancelled its thumbnail session.
             _gallery.ActivateThumbnailRequests();
-            if (_gallery.Cards.Count == 0) _ = _gallery.LoadCardsCommand.ExecuteAsync(null);
+            if (_gallery.Cards.Count == 0) _gallery.LoadCardsCommand.ExecuteAsync(null).Observe(_logger, "Home.LoadCards");
             UpdateFirstLoad();
             await _states.EnsureLoadedAsync();
             _viewModel.Refresh();
             _stats.Refresh();
-            Reconcile();        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Home.OnNavigatedTo", ex);
-        }
+            Reconcile();
+        });
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -379,7 +376,7 @@ public sealed partial class HomePage : Page
         });
     }
 
-    private async void ToggleFlag(CardBase card, CardFlag flag)
+    private void ToggleFlag(CardBase card, CardFlag flag) => UiEventGuard.Run(_logger, "Home.ToggleFlag", async () =>
     {
         try
         {
@@ -391,5 +388,5 @@ public sealed partial class HomePage : Page
             _logger.LogError("Home.ToggleFlag", ex);
             AppToast.Show(UiText.Get("CardState_SaveFailed"), InfoBarSeverity.Error, key: "card-state");
         }
-    }
+    });
 }

@@ -35,6 +35,7 @@ internal static class Glyphs
     public const string Record = "\uE7C8";
     public const string Import = "\uE896";
     public const string Settings = "\uE713";
+    public const string ModUpdates = "\uE777";
     public const string Posts = "\uE8F1";
 
     // ------------------------------------------------------------ a card's state (the same icon on the pane, the menus and the badges)

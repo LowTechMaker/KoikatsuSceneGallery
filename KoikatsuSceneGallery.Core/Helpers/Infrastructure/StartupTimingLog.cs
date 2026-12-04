@@ -62,9 +62,12 @@ internal static class StartupTimingLog
             var existing = File.Exists(path) ? File.ReadAllLines(path) : [];
             var lines = Trim([.. existing, .. phases.Select(phase => Format(startId, at, phase))], KeepStarts);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var temporary = path + ".tmp";
-            File.WriteAllLines(temporary, lines);
-            File.Move(temporary, path, overwrite: true);
+            // GUID temporary sibling, write-through and retried move (app-conventions §4).
+            AtomicTextFile.Write(path, stream =>
+            {
+                using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
+                foreach (var line in lines) writer.WriteLine(line);
+            });
         }
         catch (Exception)
         {
