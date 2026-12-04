@@ -2837,4 +2837,48 @@
   <data name="ModUpdates_SourceExists" xml:space="preserve"><value>That source is already in the list.</value></data>
   <data name="Activity_ModUpdateCheck" xml:space="preserve"><value>Checking plugin and mod updates</value></data>
   <data name="Activity_ModUpdateInstall" xml:space="preserve"><value>Installing plugin and mod updates</value></data>
+  <!-- Usage Analytics -->
+  <data name="Nav_Analytics.Content" xml:space="preserve"><value>Analytics</value></data>
+  <data name="Analytics_Header.Title" xml:space="preserve"><value>Usage Analytics</value></data>
+  <data name="Analytics_RangeAll.Content" xml:space="preserve"><value>All time</value></data>
+  <data name="Analytics_Range7d.Content" xml:space="preserve"><value>7 days</value></data>
+  <data name="Analytics_Range30d.Content" xml:space="preserve"><value>30 days</value></data>
+  <data name="Analytics_Range90d.Content" xml:space="preserve"><value>90 days</value></data>
+  <data name="Analytics_Refresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Refresh analytics</value></data>
+  <data name="Analytics_RefreshLabel.Text" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Analytics_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Back to analytics</value></data>
+  <data name="Analytics_KindAll.Content" xml:space="preserve"><value>All kinds</value></data>
+  <data name="Analytics_KindScene.Content" xml:space="preserve"><value>Scenes</value></data>
+  <data name="Analytics_KindChara.Content" xml:space="preserve"><value>Characters</value></data>
+  <data name="Analytics_KindCoord.Content" xml:space="preserve"><value>Coordinates</value></data>
+  <data name="Analytics_SourceAll.Content" xml:space="preserve"><value>All sources</value></data>
+  <data name="Analytics_SourceApp.Content" xml:space="preserve"><value>App</value></data>
+  <data name="Analytics_SourceStudio.Content" xml:space="preserve"><value>Studio</value></data>
+  <data name="Analytics_IncludeHidden.Content" xml:space="preserve"><value>Include hidden cards</value></data>
+  <data name="Analytics_KpiTotalTitle.Text" xml:space="preserve"><value>Total uses</value></data>
+  <data name="Analytics_KpiCardsTitle.Text" xml:space="preserve"><value>Cards used</value></data>
+  <data name="Analytics_KpiTopTagTitle.Text" xml:space="preserve"><value>Most used tag</value></data>
+  <data name="Analytics_KpiTopAuthorTitle.Text" xml:space="preserve"><value>Most used author</value></data>
+  <data name="Analytics_SectionTags.Text" xml:space="preserve"><value>Top tags</value></data>
+  <data name="Analytics_SectionAuthors.Text" xml:space="preserve"><value>Top authors</value></data>
+  <data name="Analytics_SectionCards.Text" xml:space="preserve"><value>Most used cards</value></data>
+  <data name="Analytics_NoTagsHint.Text" xml:space="preserve"><value>Used cards in this view have no platform sidecar tags yet.</value></data>
+  <data name="Analytics_NoAuthorsHint.Text" xml:space="preserve"><value>Used cards in this view have no attributed authors yet.</value></data>
+  <data name="Analytics_EmptyTitle.Text" xml:space="preserve"><value>No usage data to analyze yet</value></data>
+  <data name="Analytics_EmptyDescription.Text" xml:space="preserve"><value>Drag, copy, or load cards in CharaStudio to see which tags, authors, and cards you use most.</value></data>
+  <data name="Analytics_ResetFilters.Content" xml:space="preserve"><value>Reset filters</value></data>
+  <data name="Analytics_SubtitleSummary" xml:space="preserve"><value>{0} uses · {1} cards · {2} tags · {3} authors</value></data>
+  <data name="Analytics_SubtitleEmpty" xml:space="preserve"><value>No recorded usage in the current view</value></data>
+  <data name="Analytics_SourceBreakdown" xml:space="preserve"><value>App {0} · Studio {1}</value></data>
+  <data name="Analytics_SourceBreakdownWithLegacy" xml:space="preserve"><value>App {0} · Studio {1} · Legacy {2}</value></data>
+  <data name="Analytics_CardsSummaryDetail" xml:space="preserve"><value>{0} authors · {1} tags</value></data>
+  <data name="Analytics_UseCount" xml:space="preserve"><value>{0} uses</value></data>
+  <data name="Analytics_TagCardCount" xml:space="preserve"><value>{0} / {1} cards</value></data>
+  <data name="Analytics_AuthorCardCount" xml:space="preserve"><value>{0} / {1} cards</value></data>
+  <data name="Analytics_KindLabelScene" xml:space="preserve"><value>Scene</value></data>
+  <data name="Analytics_KindLabelChara" xml:space="preserve"><value>Character</value></data>
+  <data name="Analytics_KindLabelCoord" xml:space="preserve"><value>Coordinate</value></data>
+  <data name="Analytics_NoSelection" xml:space="preserve"><value>—</value></data>
+  <data name="Analytics_DrillDownCount" xml:space="preserve"><value>{0} cards</value></data>
+  <data name="Analytics_KindTabFormat" xml:space="preserve"><value>{0} ({1})</value></data>
 </root>

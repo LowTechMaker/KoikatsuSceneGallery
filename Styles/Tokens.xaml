@@ -168,10 +168,11 @@
     <x:String x:Key="GlyphRating">&#xE734;</x:String>
     <x:String x:Key="GlyphTags">&#xE8EC;</x:String>
     <x:String x:Key="GlyphUsage">&#xE81C;</x:String>
+    <x:String x:Key="GlyphAnalytics">&#xE9D9;</x:String>
     <x:String x:Key="GlyphRecord">&#xE7C8;</x:String>
     <x:String x:Key="GlyphImport">&#xE896;</x:String>
-    <x:String x:Key="GlyphSettings">&#xE713;</x:String>
     <x:String x:Key="GlyphModUpdates">&#xE777;</x:String>
+    <x:String x:Key="GlyphSettings">&#xE713;</x:String>
     <x:String x:Key="GlyphPosts">&#xE8F1;</x:String>
     <x:String x:Key="GlyphQueue">&#xE718;</x:String>
     <x:String x:Key="GlyphLike">&#xEB51;</x:String>

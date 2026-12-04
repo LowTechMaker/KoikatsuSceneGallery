@@ -464,6 +464,16 @@
                         <FontIcon Glyph="{StaticResource GlyphUsage}" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="AnalyticsNavItem"
+                    x:Uid="Nav_Analytics"
+                    AutomationProperties.AutomationId="AnalyticsNavItem"
+                    Tag="analytics"
+                    ToolTipService.ToolTip="{x:Null}">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="{StaticResource GlyphAnalytics}" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <!--  First in the footer: the one entry that brings cards in
@@ -481,16 +491,6 @@
                         <FontIcon Glyph="{StaticResource GlyphImport}" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-            </NavigationView.FooterMenuItems>
-            <Grid>
-                <!--  Same cell as the frame, not a row above it: this is the
-                      page's title, and the page's own controls belong on the
-                      line with it rather than below an empty band. The browser
-                      keeps its left column clear for it, and adds top padding
-                      back when it does need that column (a group drill-down
-                      puts the group's name there).  -->
-                <SelectorBar
-                    x:Name="LibrarySelectorBar"
                 <!--  Newer BepInEx plugins and zipmods for the game folders; the badge
                       counts them (ModUpdateService, checked daily and on request).  -->
                 <NavigationViewItem
@@ -502,6 +502,16 @@
                         <FontIcon Glyph="{StaticResource GlyphModUpdates}" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+            <Grid>
+                <!--  Same cell as the frame, not a row above it: this is the
+                      page's title, and the page's own controls belong on the
+                      line with it rather than below an empty band. The browser
+                      keeps its left column clear for it, and adds top padding
+                      back when it does need that column (a group drill-down
+                      puts the group's name there).  -->
+                <SelectorBar
+                    x:Name="LibrarySelectorBar"
                     Canvas.ZIndex="1"
                     AutomationProperties.AutomationId="LibrarySelectorBar"
                     Margin="24,16,24,0"

@@ -1,0 +1,659 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="KoikatsuSceneGallery.Pages.UsageAnalyticsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:KoikatsuSceneGallery.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:viewmodels="using:KoikatsuSceneGallery.ViewModels"
+    mc:Ignorable="d">
+
+    <Grid Padding="{StaticResource PageContentPadding}" RowSpacing="{StaticResource PageRowSpacing}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!--  Dashboard header (shown when not drilled down into a tag/author)  -->
+        <controls:PageHeader
+            x:Name="Header"
+            x:Uid="Analytics_Header"
+            Subtitle="{x:Bind _viewModel.SubtitleText, Mode=OneWay}">
+            <controls:PageHeader.Actions>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                    <toolkit:Segmented
+                        x:Name="RangeSwitcher"
+                        AutomationProperties.AutomationId="AnalyticsRangeSwitcher"
+                        SelectedIndex="0"
+                        SelectionChanged="RangeSwitcher_SelectionChanged"
+                        SelectionMode="Single">
+                        <toolkit:SegmentedItem x:Uid="Analytics_RangeAll" Tag="AllTime" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_Range7d" Tag="Last7Days" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_Range30d" Tag="Last30Days" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_Range90d" Tag="Last90Days" />
+                    </toolkit:Segmented>
+                    <Button
+                        x:Name="RefreshButton"
+                        x:Uid="Analytics_Refresh"
+                        AutomationProperties.AutomationId="AnalyticsRefreshButton"
+                        Click="RefreshButton_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphRefresh}" />
+                            <TextBlock x:Uid="Analytics_RefreshLabel" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <!--  Drill-down header (replaces dashboard header while inspecting a tag/author's cards)  -->
+        <Grid
+            x:Name="DrillDownHeader"
+            ColumnSpacing="{StaticResource Space12}"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button
+                x:Name="DrillDownBackButton"
+                x:Uid="Analytics_Back"
+                AutomationProperties.AutomationId="AnalyticsDrillDownBackButton"
+                Click="DrillDownBack_Click"
+                Style="{StaticResource SubtleButtonStyle}"
+                VerticalAlignment="Center">
+                <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphBack}" />
+            </Button>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space4}">
+                <TextBlock
+                    x:Name="DrillDownTitle"
+                    Style="{StaticResource PageTitleTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    x:Name="DrillDownSubtitle"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}" />
+            </StackPanel>
+        </Grid>
+
+        <!--  Body  -->
+        <Grid Grid.Row="1">
+            <!--  Dashboard  -->
+            <Grid x:Name="DashboardRoot" RowSpacing="{StaticResource Space12}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!--  Filter strip  -->
+                <Grid
+                    x:Name="FilterBar"
+                    ColumnSpacing="{StaticResource Space12}"
+                    RowSpacing="{StaticResource Space8}"
+                    SizeChanged="FilterBar_SizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <toolkit:Segmented
+                        x:Name="KindSwitcher"
+                        AutomationProperties.AutomationId="AnalyticsKindSwitcher"
+                        SelectedIndex="0"
+                        SelectionChanged="KindSwitcher_SelectionChanged"
+                        SelectionMode="Single">
+                        <toolkit:SegmentedItem x:Uid="Analytics_KindAll" Tag="All" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_KindScene" Tag="Scene" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_KindChara" Tag="Character" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_KindCoord" Tag="Coordinate" />
+                    </toolkit:Segmented>
+
+                    <toolkit:Segmented
+                        x:Name="SourceSwitcher"
+                        Grid.Column="1"
+                        AutomationProperties.AutomationId="AnalyticsSourceSwitcher"
+                        SelectedIndex="0"
+                        SelectionChanged="SourceSwitcher_SelectionChanged"
+                        SelectionMode="Single">
+                        <toolkit:SegmentedItem x:Uid="Analytics_SourceAll" Tag="All" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_SourceApp" Tag="App" />
+                        <toolkit:SegmentedItem x:Uid="Analytics_SourceStudio" Tag="Studio" />
+                    </toolkit:Segmented>
+
+                    <CheckBox
+                        x:Name="IncludeHiddenCheck"
+                        Grid.Column="2"
+                        x:Uid="Analytics_IncludeHidden"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="AnalyticsIncludeHiddenCheck"
+                        Checked="IncludeHidden_Changed"
+                        Unchecked="IncludeHidden_Changed" />
+                </Grid>
+
+                <ScrollViewer
+                    x:Name="DashboardScroll"
+                    Grid.Row="1"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel
+                        x:Name="DashboardContent"
+                        Padding="0,0,0,24"
+                        Spacing="{StaticResource Space16}">
+
+                        <!--  KPI Cards  -->
+                        <Grid
+                            x:Name="KpiGrid"
+                            ColumnSpacing="{StaticResource Space12}"
+                            RowSpacing="{StaticResource Space12}"
+                            SizeChanged="KpiGrid_SizeChanged">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!--  Total Uses  -->
+                            <Border
+                                x:Name="KpiTotalCard"
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource SurfaceCornerRadius}">
+                                <StackPanel Spacing="{StaticResource Space4}">
+                                    <TextBlock
+                                        x:Uid="Analytics_KpiTotalTitle"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <TextBlock
+                                        AutomationProperties.AutomationId="AnalyticsKpiTotalValue"
+                                        Style="{StaticResource SubtitleTextBlockStyle}"
+                                        Text="{x:Bind _viewModel.TotalUsesText, Mode=OneWay}" />
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        MaxLines="1"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{x:Bind _viewModel.SourceBreakdownText, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+
+                            <!--  Used Cards  -->
+                            <Border
+                                x:Name="KpiCardsCard"
+                                Grid.Column="1"
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource SurfaceCornerRadius}">
+                                <StackPanel Spacing="{StaticResource Space4}">
+                                    <TextBlock
+                                        x:Uid="Analytics_KpiCardsTitle"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <TextBlock
+                                        AutomationProperties.AutomationId="AnalyticsKpiCardsValue"
+                                        Style="{StaticResource SubtitleTextBlockStyle}"
+                                        Text="{x:Bind _viewModel.UniqueCardsUsedText, Mode=OneWay}" />
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        MaxLines="1"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{x:Bind _viewModel.CardsSummaryDetailText, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+
+                            <!--  Top Tag  -->
+                            <Button
+                                x:Name="KpiTopTagCard"
+                                Grid.Column="2"
+                                AutomationProperties.AutomationId="AnalyticsKpiTopTagButton"
+                                Click="KpiTopTag_Click"
+                                Style="{StaticResource PlainTileButtonStyle}">
+                                <Border
+                                    Padding="16,14"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource SurfaceCornerRadius}">
+                                    <StackPanel Spacing="{StaticResource Space4}">
+                                        <TextBlock
+                                            x:Uid="Analytics_KpiTopTagTitle"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Style="{StaticResource CaptionTextBlockStyle}" />
+                                        <TextBlock
+                                            MaxLines="1"
+                                            Style="{StaticResource SubtitleTextBlockStyle}"
+                                            Text="{x:Bind _viewModel.TopTagTitleText, Mode=OneWay}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            MaxLines="1"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Text="{x:Bind _viewModel.TopTagDetailText, Mode=OneWay}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+
+                            <!--  Top Author  -->
+                            <Button
+                                x:Name="KpiTopAuthorCard"
+                                Grid.Column="3"
+                                AutomationProperties.AutomationId="AnalyticsKpiTopAuthorButton"
+                                Click="KpiTopAuthor_Click"
+                                Style="{StaticResource PlainTileButtonStyle}">
+                                <Border
+                                    Padding="16,14"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource SurfaceCornerRadius}">
+                                    <StackPanel Spacing="{StaticResource Space4}">
+                                        <TextBlock
+                                            x:Uid="Analytics_KpiTopAuthorTitle"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Style="{StaticResource CaptionTextBlockStyle}" />
+                                        <TextBlock
+                                            MaxLines="1"
+                                            Style="{StaticResource SubtitleTextBlockStyle}"
+                                            Text="{x:Bind _viewModel.TopAuthorTitleText, Mode=OneWay}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            MaxLines="1"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Text="{x:Bind _viewModel.TopAuthorDetailText, Mode=OneWay}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+                        </Grid>
+
+                        <!--  Rankings: Tags + Authors  -->
+                        <Grid
+                            x:Name="RankingsGrid"
+                            ColumnSpacing="{StaticResource Space12}"
+                            RowSpacing="{StaticResource Space12}"
+                            SizeChanged="RankingsGrid_SizeChanged">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!--  Most Used Tags  -->
+                            <Border
+                                x:Name="TagsSectionCard"
+                                Padding="16"
+                                VerticalAlignment="Top"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource SurfaceCornerRadius}">
+                                <StackPanel Spacing="{StaticResource Space12}">
+                                    <TextBlock
+                                        x:Uid="Analytics_SectionTags"
+                                        Style="{StaticResource SectionTitleTextBlockStyle}" />
+                                    <TextBlock
+                                        x:Uid="Analytics_NoTagsHint"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{x:Bind InvertBool(_viewModel.HasTags), Mode=OneWay}" />
+                                    <ItemsControl
+                                        x:Name="TopTagsList"
+                                        AutomationProperties.AutomationId="AnalyticsTopTagsList"
+                                        ItemsSource="{x:Bind _viewModel.TopTags}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="viewmodels:TagUsageRow">
+                                                <Button
+                                                    Margin="0,0,0,6"
+                                                    Click="TagRow_Click"
+                                                    Style="{StaticResource PlainTileButtonStyle}"
+                                                    Tag="{x:Bind}">
+                                                    <Border
+                                                        Padding="10,8"
+                                                        Background="{ThemeResource SubtleFillColorTertiaryBrush}"
+                                                        CornerRadius="{StaticResource ControlCornerRadius}">
+                                                        <StackPanel Spacing="6">
+                                                            <Grid ColumnSpacing="{StaticResource Space8}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="32" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock
+                                                                    VerticalAlignment="Center"
+                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                                    Text="{x:Bind RankText}" />
+                                                                <StackPanel Grid.Column="1" Spacing="2">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                                                        <TextBlock
+                                                                            FontWeight="SemiBold"
+                                                                            MaxLines="1"
+                                                                            Text="{x:Bind DisplayName}"
+                                                                            TextTrimming="CharacterEllipsis" />
+                                                                        <Border
+                                                                            Padding="{StaticResource BadgePadding}"
+                                                                            VerticalAlignment="Center"
+                                                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                                            CornerRadius="{StaticResource ControlCornerRadius}">
+                                                                            <TextBlock
+                                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                                Style="{StaticResource ChipTextStyle}"
+                                                                                Text="{x:Bind ProviderLabel}" />
+                                                                        </Border>
+                                                                    </StackPanel>
+                                                                    <TextBlock
+                                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                        MaxLines="1"
+                                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                                        Text="{x:Bind SecondaryName}"
+                                                                        TextTrimming="CharacterEllipsis"
+                                                                        Visibility="{x:Bind HasSecondaryName}" />
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                                                    <TextBlock
+                                                                        HorizontalAlignment="Right"
+                                                                        FontWeight="SemiBold"
+                                                                        Text="{x:Bind UseCountText}" />
+                                                                    <TextBlock
+                                                                        HorizontalAlignment="Right"
+                                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                                        Text="{x:Bind CardCountText}" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                            <ProgressBar
+                                                                Height="4"
+                                                                Maximum="100"
+                                                                Value="{x:Bind SharePercent}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!--  Most Used Authors  -->
+                            <Border
+                                x:Name="AuthorsSectionCard"
+                                Grid.Column="1"
+                                Padding="16"
+                                VerticalAlignment="Top"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource SurfaceCornerRadius}">
+                                <StackPanel Spacing="{StaticResource Space12}">
+                                    <TextBlock
+                                        x:Uid="Analytics_SectionAuthors"
+                                        Style="{StaticResource SectionTitleTextBlockStyle}" />
+                                    <TextBlock
+                                        x:Uid="Analytics_NoAuthorsHint"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{x:Bind InvertBool(_viewModel.HasAuthors), Mode=OneWay}" />
+                                    <ItemsControl
+                                        x:Name="TopAuthorsList"
+                                        AutomationProperties.AutomationId="AnalyticsTopAuthorsList"
+                                        ItemsSource="{x:Bind _viewModel.TopAuthors}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="viewmodels:AuthorUsageRow">
+                                                <Button
+                                                    Margin="0,0,0,6"
+                                                    Click="AuthorRow_Click"
+                                                    Style="{StaticResource PlainTileButtonStyle}"
+                                                    Tag="{x:Bind}">
+                                                    <Border
+                                                        Padding="10,8"
+                                                        Background="{ThemeResource SubtleFillColorTertiaryBrush}"
+                                                        CornerRadius="{StaticResource ControlCornerRadius}">
+                                                        <StackPanel Spacing="6">
+                                                            <Grid ColumnSpacing="{StaticResource Space8}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="32" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock
+                                                                    VerticalAlignment="Center"
+                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                                    Text="{x:Bind RankText}" />
+                                                                <StackPanel Grid.Column="1" Spacing="2">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                                                        <TextBlock
+                                                                            FontWeight="SemiBold"
+                                                                            MaxLines="1"
+                                                                            Text="{x:Bind DisplayName}"
+                                                                            TextTrimming="CharacterEllipsis" />
+                                                                        <Border
+                                                                            Padding="{StaticResource BadgePadding}"
+                                                                            VerticalAlignment="Center"
+                                                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                                            CornerRadius="{StaticResource ControlCornerRadius}">
+                                                                            <TextBlock
+                                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                                Style="{StaticResource ChipTextStyle}"
+                                                                                Text="{x:Bind ProviderLabel}" />
+                                                                        </Border>
+                                                                    </StackPanel>
+                                                                    <TextBlock
+                                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                        MaxLines="1"
+                                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                                        Text="{x:Bind TopTagsText}"
+                                                                        TextTrimming="CharacterEllipsis"
+                                                                        Visibility="{x:Bind HasTopTags}" />
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                                                    <TextBlock
+                                                                        HorizontalAlignment="Right"
+                                                                        FontWeight="SemiBold"
+                                                                        Text="{x:Bind UseCountText}" />
+                                                                    <TextBlock
+                                                                        HorizontalAlignment="Right"
+                                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                                        Text="{x:Bind CardCountText}" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                            <ProgressBar
+                                                                Height="4"
+                                                                Maximum="100"
+                                                                Value="{x:Bind SharePercent}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!--  Most Used Cards  -->
+                        <Border
+                            x:Name="CardsSectionCard"
+                            Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource SurfaceCornerRadius}"
+                            Visibility="{x:Bind _viewModel.HasCards, Mode=OneWay}">
+                            <StackPanel Spacing="{StaticResource Space12}">
+                                <TextBlock
+                                    x:Uid="Analytics_SectionCards"
+                                    Style="{StaticResource SectionTitleTextBlockStyle}" />
+                                <ItemsControl
+                                    x:Name="TopCardsList"
+                                    AutomationProperties.AutomationId="AnalyticsTopCardsList"
+                                    ItemsSource="{x:Bind _viewModel.TopCards}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="viewmodels:CardUsageRow">
+                                            <Button
+                                                Margin="0,0,0,6"
+                                                Click="CardRow_Click"
+                                                Style="{StaticResource PlainTileButtonStyle}"
+                                                Tag="{x:Bind}">
+                                                <Border
+                                                    Padding="10,8"
+                                                    Background="{ThemeResource SubtleFillColorTertiaryBrush}"
+                                                    CornerRadius="{StaticResource ControlCornerRadius}">
+                                                    <Grid ColumnSpacing="{StaticResource Space12}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="32" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock
+                                                            VerticalAlignment="Center"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                                            Text="{x:Bind RankText}" />
+                                                        <Border
+                                                            Grid.Column="1"
+                                                            Width="64"
+                                                            Height="40"
+                                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                            CornerRadius="{StaticResource ControlCornerRadius}">
+                                                            <Image
+                                                                Source="{x:Bind controls:LibraryBrowser.Thumbnail(ThumbnailUri)}"
+                                                                Stretch="UniformToFill" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                                                            <TextBlock
+                                                                FontWeight="SemiBold"
+                                                                MaxLines="1"
+                                                                Text="{x:Bind Title}"
+                                                                TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                MaxLines="1"
+                                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                                Text="{x:Bind Subtitle}"
+                                                                TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                            <TextBlock
+                                                                HorizontalAlignment="Right"
+                                                                FontWeight="SemiBold"
+                                                                Text="{x:Bind UseCountText}" />
+                                                            <TextBlock
+                                                                HorizontalAlignment="Right"
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                                Text="{x:Bind SourceBreakdownText}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!--  Empty State  -->
+                <StackPanel
+                    x:Name="EmptyPanel"
+                    Grid.Row="1"
+                    MaxWidth="{StaticResource EmptyStateMaxWidth}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="{StaticResource Space12}"
+                    Visibility="{x:Bind _viewModel.IsEmpty, Mode=OneWay}">
+                    <TextBlock
+                        x:Uid="Analytics_EmptyTitle"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Uid="Analytics_EmptyDescription"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <Button
+                        x:Name="ResetFiltersButton"
+                        x:Uid="Analytics_ResetFilters"
+                        HorizontalAlignment="Center"
+                        AutomationProperties.AutomationId="AnalyticsResetFiltersButton"
+                        Click="ResetFilters_Click"
+                        Visibility="{x:Bind _viewModel.HasActiveFilters, Mode=OneWay}" />
+                </StackPanel>
+
+                <!--  Loading Indicator  -->
+                <ProgressRing
+                    x:Name="LoadingRing"
+                    Grid.Row="1"
+                    Width="32"
+                    Height="32"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsActive="{x:Bind _viewModel.IsLoading, Mode=OneWay}"
+                    Visibility="{x:Bind _viewModel.IsLoading, Mode=OneWay}" />
+            </Grid>
+
+            <!--  Drill-down view (lazy LibraryBrowser inside BrowserHost)  -->
+            <Grid
+                x:Name="DrillDownRoot"
+                RowSpacing="{StaticResource Space8}"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <SelectorBar
+                    x:Name="KindSelectorBar"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.AutomationId="AnalyticsDrillDownKindSelectorBar"
+                    SelectionChanged="KindSelectorBar_SelectionChanged"
+                    Visibility="Collapsed">
+                    <SelectorBarItem
+                        x:Name="ScenesKindItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight"
+                        IsSelected="True"
+                        Tag="Scenes" />
+                    <SelectorBarItem
+                        x:Name="CharactersKindItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight"
+                        Tag="Characters" />
+                    <SelectorBarItem
+                        x:Name="CoordinatesKindItem"
+                        FontSize="{StaticResource SelectorBarItemFontSize}"
+                        FontWeight="SemiLight"
+                        Tag="Coordinates" />
+                </SelectorBar>
+
+                <Grid x:Name="BrowserHost" Grid.Row="1" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

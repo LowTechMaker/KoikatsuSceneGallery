@@ -61,23 +61,24 @@ public sealed class UsageRecordService : IDisposable
 
     /// <summary>
     /// Records the given files unconditionally. Returns immediately; the
-    /// append runs in the background.
+    /// append runs in the background. When <paramref name="at"/> is provided
+    /// (e.g. an offline CharaStudio event), that timestamp is preserved.
     /// </summary>
-    public void Record(IEnumerable<string> filePaths, string operation)
+    public void Record(IEnumerable<string> filePaths, string operation, DateTimeOffset? at = null)
     {
         var lease = _operations.TryEnter();
         if (lease is null) return;
 
         try
         {
-            var at = _now();
+            var timestamp = at ?? _now();
             var queued = 0;
             foreach (var path in filePaths)
             {
                 if (string.IsNullOrWhiteSpace(path)) continue;
 
                 var links = FilenameLinkParser.Parse(path);
-                _pending.Enqueue(new(at, operation, path, links.PixivUrl ?? links.BepisDbUrl));
+                _pending.Enqueue(new(timestamp, operation, path, links.PixivUrl ?? links.BepisDbUrl));
                 queued++;
             }
 
@@ -125,7 +126,7 @@ public sealed class UsageRecordService : IDisposable
             var lines = await File.ReadAllLinesAsync(_logPath, Encoding.UTF8).ConfigureAwait(false);
             var records = UsageLogFormat.Parse(lines);
             records.Reverse();
-            return records;
+            return [.. records.OrderByDescending(record => record.At)];
         }
         catch (Exception ex)
         {

@@ -203,4 +203,25 @@ public class UsageRecordServiceTests : IDisposable
         Assert.Equal(RemotePath, records[0].FilePath);
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
     }
+
+    [Fact]
+    public async Task OfflineStudioEventWithExplicitTimestampPreservesTimeAndSortsChronologically()
+    {
+        var now = new DateTimeOffset(2026, 12, 4, 15, 0, 0, TimeSpan.FromHours(8));
+        var offlineAt = now.AddHours(-5);
+        using var service = Create(new SilentLogger(), now: () => now);
+
+        service.Record([RemotePath], "Browser.Drag");
+        await service.DrainAsync();
+        service.Record([LocalPath], UsageOperations.StudioUsed, offlineAt);
+        await service.DrainAsync();
+
+        var records = await service.ReadAsync();
+        Assert.Equal(2, records.Count);
+        Assert.Equal(RemotePath, records[0].FilePath);
+        Assert.Equal(now, records[0].At);
+        Assert.Equal(LocalPath, records[1].FilePath);
+        Assert.Equal(UsageOperations.StudioUsed, records[1].Operation);
+        Assert.Equal(offlineAt, records[1].At);
+    }
 }

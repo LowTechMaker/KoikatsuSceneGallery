@@ -2837,4 +2837,48 @@
   <data name="ModUpdates_SourceExists" xml:space="preserve"><value>这个来源已在列表中。</value></data>
   <data name="Activity_ModUpdateCheck" xml:space="preserve"><value>检查插件与模组更新</value></data>
   <data name="Activity_ModUpdateInstall" xml:space="preserve"><value>安装插件与模组更新</value></data>
+  <!-- Usage Analytics -->
+  <data name="Nav_Analytics.Content" xml:space="preserve"><value>使用分析</value></data>
+  <data name="Analytics_Header.Title" xml:space="preserve"><value>使用分析</value></data>
+  <data name="Analytics_RangeAll.Content" xml:space="preserve"><value>全部</value></data>
+  <data name="Analytics_Range7d.Content" xml:space="preserve"><value>7 天</value></data>
+  <data name="Analytics_Range30d.Content" xml:space="preserve"><value>30 天</value></data>
+  <data name="Analytics_Range90d.Content" xml:space="preserve"><value>90 天</value></data>
+  <data name="Analytics_Refresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>刷新分析数据</value></data>
+  <data name="Analytics_RefreshLabel.Text" xml:space="preserve"><value>刷新</value></data>
+  <data name="Analytics_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>返回使用分析</value></data>
+  <data name="Analytics_KindAll.Content" xml:space="preserve"><value>全部类型</value></data>
+  <data name="Analytics_KindScene.Content" xml:space="preserve"><value>场景</value></data>
+  <data name="Analytics_KindChara.Content" xml:space="preserve"><value>角色</value></data>
+  <data name="Analytics_KindCoord.Content" xml:space="preserve"><value>服装</value></data>
+  <data name="Analytics_SourceAll.Content" xml:space="preserve"><value>全部来源</value></data>
+  <data name="Analytics_SourceApp.Content" xml:space="preserve"><value>本体</value></data>
+  <data name="Analytics_SourceStudio.Content" xml:space="preserve"><value>Studio 插件</value></data>
+  <data name="Analytics_IncludeHidden.Content" xml:space="preserve"><value>包含已隐藏卡片</value></data>
+  <data name="Analytics_KpiTotalTitle.Text" xml:space="preserve"><value>总使用次数</value></data>
+  <data name="Analytics_KpiCardsTitle.Text" xml:space="preserve"><value>使用卡片数</value></data>
+  <data name="Analytics_KpiTopTagTitle.Text" xml:space="preserve"><value>最常使用标签</value></data>
+  <data name="Analytics_KpiTopAuthorTitle.Text" xml:space="preserve"><value>最常使用作者</value></data>
+  <data name="Analytics_SectionTags.Text" xml:space="preserve"><value>常用标签排行</value></data>
+  <data name="Analytics_SectionAuthors.Text" xml:space="preserve"><value>常用作者排行</value></data>
+  <data name="Analytics_SectionCards.Text" xml:space="preserve"><value>最常使用卡片</value></data>
+  <data name="Analytics_NoTagsHint.Text" xml:space="preserve"><value>当前筛选条件下已使用的卡片暂无平台标签数据。</value></data>
+  <data name="Analytics_NoAuthorsHint.Text" xml:space="preserve"><value>当前筛选条件下已使用的卡片暂无作者数据。</value></data>
+  <data name="Analytics_EmptyTitle.Text" xml:space="preserve"><value>暂无可供分析的使用记录</value></data>
+  <data name="Analytics_EmptyDescription.Text" xml:space="preserve"><value>拖出、复制卡片，或在 CharaStudio 中通过 Companion 插件加载后，这里就会统计你最常使用的标签、作者与卡片。</value></data>
+  <data name="Analytics_ResetFilters.Content" xml:space="preserve"><value>重置筛选条件</value></data>
+  <data name="Analytics_SubtitleSummary" xml:space="preserve"><value>共 {0} 次使用 · {1} 张卡片 · {2} 个标签 · {3} 位作者</value></data>
+  <data name="Analytics_SubtitleEmpty" xml:space="preserve"><value>当前筛选范围内没有使用记录</value></data>
+  <data name="Analytics_SourceBreakdown" xml:space="preserve"><value>本体 {0} · Studio {1}</value></data>
+  <data name="Analytics_SourceBreakdownWithLegacy" xml:space="preserve"><value>本体 {0} · Studio {1} · 旧记录 {2}</value></data>
+  <data name="Analytics_CardsSummaryDetail" xml:space="preserve"><value>{0} 位作者 · {1} 个标签</value></data>
+  <data name="Analytics_UseCount" xml:space="preserve"><value>{0} 次</value></data>
+  <data name="Analytics_TagCardCount" xml:space="preserve"><value>{0} / {1} 张</value></data>
+  <data name="Analytics_AuthorCardCount" xml:space="preserve"><value>{0} / {1} 张</value></data>
+  <data name="Analytics_KindLabelScene" xml:space="preserve"><value>场景</value></data>
+  <data name="Analytics_KindLabelChara" xml:space="preserve"><value>角色</value></data>
+  <data name="Analytics_KindLabelCoord" xml:space="preserve"><value>服装</value></data>
+  <data name="Analytics_NoSelection" xml:space="preserve"><value>—</value></data>
+  <data name="Analytics_DrillDownCount" xml:space="preserve"><value>{0} 张卡片</value></data>
+  <data name="Analytics_KindTabFormat" xml:space="preserve"><value>{0} ({1})</value></data>
 </root>

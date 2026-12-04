@@ -28,9 +28,9 @@ public sealed class XamlLightweightingTests
     }
 
     [Fact]
-    public void AuthorDetailAndUsageHistoryPagesDoNotEagerlyDeclareLibraryBrowsers()
+    public void AuthorDetailAndUsagePagesDoNotEagerlyDeclareLibraryBrowsers()
     {
-        foreach (var page in new[] { "AuthorDetailPage.xaml", "UsageHistoryPage.xaml" })
+        foreach (var page in new[] { "AuthorDetailPage.xaml", "UsageHistoryPage.xaml", "UsageAnalyticsPage.xaml" })
         {
             var doc = XDocument.Load(RepoFile("Pages", page));
             Assert.Empty(doc.Descendants(ControlsNs + "LibraryBrowser"));

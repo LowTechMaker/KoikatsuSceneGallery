@@ -244,12 +244,24 @@ internal sealed class CardStateStore
     /// Records that many cards were taken out of the app just now, writing each
     /// touched root's file once. Returns how many entries changed.
     /// </summary>
-    public async Task<int> MarkUsedBatchAsync(
+    public Task<int> MarkUsedBatchAsync(
         IReadOnlyList<(string FullPath, string Hash)> cards,
+        CancellationToken cancellationToken = default)
+        => MarkUsedBatchAsync(
+            [.. cards.Select(card => (card.FullPath, card.Hash, (DateTimeOffset?)null))],
+            cancellationToken);
+
+    /// <summary>
+    /// Records that many cards were used, preserving each event's own
+    /// timestamp when provided (for example offline CharaStudio events) so
+    /// <see cref="CardState.LastUsedAt"/> never drifts ahead of the usage log.
+    /// </summary>
+    public async Task<int> MarkUsedBatchAsync(
+        IReadOnlyList<(string FullPath, string Hash, DateTimeOffset? At)> cards,
         CancellationToken cancellationToken = default)
     {
         if (cards.Count == 0) return 0;
-        foreach (var (_, hash) in cards)
+        foreach (var (_, hash, _) in cards)
             ArgumentException.ThrowIfNullOrWhiteSpace(hash);
 
         var now = _now();
@@ -257,13 +269,20 @@ internal sealed class CardStateStore
         var changed = new List<string>(cards.Count);
         lock (_gate)
         {
-            foreach (var (fullPath, hash) in cards)
+            foreach (var (fullPath, hash, at) in cards)
             {
+                var effectiveAt = at ?? now;
                 var path = Path.GetFullPath(fullPath);
                 if (Apply(
                         path,
                         hash,
-                        state => state with { LastUsedAt = now, UseCount = state.UseCount + 1, Queued = false, UpdatedAt = now },
+                        state => state with
+                        {
+                            LastUsedAt = state.LastUsedAt is { } prev && prev > effectiveAt ? prev : effectiveAt,
+                            UseCount = state.UseCount + 1,
+                            Queued = false,
+                            UpdatedAt = state.UpdatedAt > effectiveAt ? state.UpdatedAt : effectiveAt,
+                        },
                         out var root,
                         out var previousRoot) != ApplyResult.Changed)
                     continue;

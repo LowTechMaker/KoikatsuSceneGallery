@@ -256,7 +256,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The entry groups simple mode hides, by policy.</summary>
     private static bool IsSimpleModeHiddenTag(string tag)
-        => tag is "discovery" or "rating" or "usage" or "tags" or "import";
+        => tag is "discovery" or "rating" or "usage" or "analytics" or "tags" or "import";
 
     /// <summary>Applies simple mode to the pane and the explore header, and leaves any page it just hid.</summary>
     private void ApplySimpleMode(bool enabled)
@@ -264,7 +264,7 @@ public sealed partial class MainWindow : Window
         _simpleMode = enabled;
         // NavigationViewItemHeader never collapses along with its children; set it directly.
         ExploreNavHeader.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var tag in (string[])["discovery", "rating", "usage", "tags", "import"])
+        foreach (var tag in (string[])["discovery", "rating", "usage", "analytics", "tags", "import"])
             SetNavItemVisibility(tag, visible: true);
         LeaveHiddenPage();
     }
@@ -312,6 +312,9 @@ public sealed partial class MainWindow : Window
                 break;
             case "usage":
                 UsageNavItem.Visibility = visibility;
+                break;
+            case "analytics":
+                AnalyticsNavItem.Visibility = visibility;
                 break;
             case "import":
                 ImportNavItem.Visibility = visibility;
@@ -587,6 +590,7 @@ public sealed partial class MainWindow : Window
             || (current == typeof(RandomDiscoveryPage) && DiscoveryNavItem.Visibility != Visibility.Visible)
             || (current == typeof(CardRatingPage) && RatingNavItem.Visibility != Visibility.Visible)
             || (current == typeof(UsageHistoryPage) && UsageNavItem.Visibility != Visibility.Visible)
+            || (current == typeof(UsageAnalyticsPage) && AnalyticsNavItem.Visibility != Visibility.Visible)
             || (current == typeof(ImportPage) && ImportNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "authors" } && AuthorsNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "tags" } && TagsNavItem.Visibility != Visibility.Visible)
@@ -774,6 +778,8 @@ public sealed partial class MainWindow : Window
             NavView.SelectedItem = TagsNavItem;
         else if (e.SourcePageType == typeof(UsageHistoryPage))
             NavView.SelectedItem = UsageNavItem;
+        else if (e.SourcePageType == typeof(UsageAnalyticsPage))
+            NavView.SelectedItem = AnalyticsNavItem;
         else if (e.SourcePageType == typeof(CardRatingPage))
             NavView.SelectedItem = RatingNavItem;
         var isLibraryPage = IsLibraryPage(e.SourcePageType);
@@ -909,9 +915,17 @@ public sealed partial class MainWindow : Window
                 if (NavFrame.CurrentSourcePageType != typeof(UsageHistoryPage))
                     NavFrame.Navigate(typeof(UsageHistoryPage));
                 break;
+            case "analytics":
+                if (NavFrame.CurrentSourcePageType != typeof(UsageAnalyticsPage))
+                    NavFrame.Navigate(typeof(UsageAnalyticsPage));
+                break;
             case "tags":
                 if (NavFrame.CurrentSourcePageType != typeof(TagCloudPage))
                     NavFrame.Navigate(typeof(TagCloudPage));
+                break;
+            case "modupdates":
+                if (NavFrame.CurrentSourcePageType != typeof(ModUpdatesPage))
+                    NavFrame.Navigate(typeof(ModUpdatesPage));
                 break;
             case "import" when App.Services.GetService<ImportViewModel>() is not null:
                 if (NavFrame.CurrentSourcePageType != typeof(ImportPage))
@@ -920,7 +934,3 @@ public sealed partial class MainWindow : Window
         }
     }
 }
-            case "modupdates":
-                if (NavFrame.CurrentSourcePageType != typeof(ModUpdatesPage))
-                    NavFrame.Navigate(typeof(ModUpdatesPage));
-                break;
