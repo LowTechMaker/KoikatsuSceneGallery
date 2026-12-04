@@ -153,6 +153,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool IsRescanningMods { get; set; }
+    /// <summary>The Studio companion index and inbox (see <see cref="SettingsService.ConfigData.StudioCompanionEnabled"/>).</summary>
+    [ObservableProperty]
+    public partial bool StudioCompanionEnabled { get; set; } = true;
+
 
     [ObservableProperty]
     public partial string CacheFolderPath { get; set; } = string.Empty;
@@ -454,6 +458,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         => ResolutionFilterChanged?.Invoke(ResolutionFilterEnabled, [.. AllowedResolutions]);
 
     private void NotifyCharacterResolutionsChanged()
+    public event Action<bool>? StudioCompanionEnabledChanged;
         => CharacterResolutionFilterChanged?.Invoke(CharacterResolutionFilterEnabled, [.. CharacterAllowedResolutions]);
 
     private void NotifyCoordinateResolutionsChanged()
@@ -691,6 +696,13 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (_isLoading) return;
         ScheduleSave();
+    partial void OnStudioCompanionEnabledChanged(bool value)
+    {
+        if (_isLoading) return;
+        ScheduleSave();
+        StudioCompanionEnabledChanged?.Invoke(value);
+    }
+
         BrowseOriginChanged?.Invoke(value);
     }
 
@@ -884,6 +896,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         CacheFolderPath = string.Empty;
         _thumbnailCacheService.SetCacheFolder(string.Empty);
+            StudioCompanionEnabled = config.StudioCompanionEnabled;
         OnPropertyChanged(nameof(CacheFolderDisplay));
         await SaveConfigAsync();
         HasCacheResult = false;
@@ -1126,3 +1139,4 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         return list;
     }
 }
+        StudioCompanionEnabled = StudioCompanionEnabled,

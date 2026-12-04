@@ -268,6 +268,7 @@ public partial class App : Application
         var launcherViewModel = Services.GetRequiredService<LauncherViewModel>();
         var usageRecordService = Services.GetRequiredService<UsageRecordService>();
         var cardStates = Services.GetRequiredService<CardStateService>();
+        var studioCompanion = Services.GetRequiredService<StudioCompanionService>();
         List<ShutdownParticipant> shutdownParticipants =
         [
             new(() => Task.WhenAll(characterGalleryViewModel.StopMetadataAsync(), _characterMetadataService.StopAsync()),
@@ -280,9 +281,13 @@ public partial class App : Application
             new(_characterCardCacheService.StopAsync, _characterCardCacheService.Dispose, "CharacterCardCache"),
             new(_coordinateCardCacheService.StopAsync, _coordinateCardCacheService.Dispose, "CoordinateCardCache"),
             new(launcher.StopAsync, () => { launcherViewModel.Dispose(); launcher.Dispose(); }, "Launcher"),
-            new(usageRecordService.StopAsync, usageRecordService.Dispose, "UsageRecords"),
+            // Before UsageRecords and CardStates: an inbox event being applied finishes its usage and state writes first.
+            new(studioCompanion.StopAsync, studioCompanion.Dispose, "StudioCompanion"),
+            new(async () => { await studioCompanion.StopAsync().ConfigureAwait(false); await usageRecordService.StopAsync().ConfigureAwait(false); },
+                usageRecordService.Dispose, "UsageRecords"),
             new(settingsViewModel.FlushAsync, settingsViewModel.Dispose, "Settings"),
-            new(cardStates.StopAsync, cardStates.Dispose, "CardStates"),
+            new(async () => { await studioCompanion.StopAsync().ConfigureAwait(false); await cardStates.StopAsync().ConfigureAwait(false); },
+                cardStates.Dispose, "CardStates"),
             // Registered only once the plugins have loaded (AddPluginServices), maybe
             // never: looked up when shutdown runs, not now.
             new(() => Services.GetService<ArtworkRefetchService>()?.StopAsync() ?? Task.CompletedTask,
@@ -341,6 +346,7 @@ public partial class App : Application
             _pluginService.ShutdownAsync().Observe(_logger, "App.PluginShutdown");
         };
         _mainWindow.Activate();
+        studioCompanion.Start();
 
         _pluginService.SetTextDialog((title, message, placeholder, ct) =>
             ShowInputDialogAsync(dispatcherQueue, title, message, placeholder, ct));
@@ -692,6 +698,23 @@ public partial class App : Application
         // The gallery also brings the app-wide rating filter and the rule it applies.
         Services.Add(new HomeViewModel(Services.GetRequiredService<LibraryRegistry>(), cardStates,
             galleryViewModel.RatingResolver, authorInfoService, galleryViewModel, usageRecordService));
+        // The CharaStudio plugin's index and inbox in each game install (SceneGallery-InGamePicker).
+        // Started once the window is up (OnLaunchedAsync); stopped with the other services.
+        Services.Add(new StudioCompanionService(
+            galleryViewModel,
+            characterGalleryViewModel,
+            coordinateGalleryViewModel,
+            cardStates,
+            _userCardRatings,
+            launcher,
+            settingsViewModel,
+            _thumbnailCacheService,
+            usageRecordService,
+            _activityCenter,
+            DispatcherQueue.GetForCurrentThread(),
+            _logger,
+            postSidecarCache,
+            _pluginService.Capabilities));
         Services.Add(authorsViewModel);
         Services.Add(localImportViewModel);
         Services.Add(authorSourceCoordinator);

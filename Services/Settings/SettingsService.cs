@@ -242,6 +242,14 @@ public class SettingsService
         /// </summary>
         public bool ModAnalysisEnabled { get; set; } = true;
 
+        /// <summary>
+        /// Whether to keep each game install's Studio companion index
+        /// (<c>UserData\SceneGallery\index.json</c>) up to date and apply what the
+        /// Studio plugin sends back. On by default; it writes nothing outside the
+        /// game folders the launcher already knows.
+        /// </summary>
+        public bool StudioCompanionEnabled { get; set; } = true;
+
         public string CacheFolderPath { get; set; } = "";
 
         /// <summary>API key used for SauceNao reverse image search during import.</summary>

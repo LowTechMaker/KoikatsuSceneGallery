@@ -76,6 +76,9 @@ public sealed partial class SettingsPage : Page
 
     public bool CanRescanMods(bool enabled, bool scanning) => enabled && !scanning;
 
+    public string GetStudioCompanionSummary(bool enabled)
+        => UiText.Get(enabled ? "Settings_StudioCompanionEnabled" : "Settings_StudioCompanionDisabled");
+
     public SettingsPage()
     {
         NavigationCacheMode = NavigationCacheMode.Required;

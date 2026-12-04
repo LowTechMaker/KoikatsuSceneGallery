@@ -1184,6 +1184,24 @@
   <data name="Settings_ModAnalysisDisabled" xml:space="preserve">
     <value>已停用 · 不扫描 mods 文件夹，也不显示缺少的 Mod</value>
   </data>
+  <data name="Settings_StudioCompanionHeader.Text" xml:space="preserve">
+    <value>Studio Companion</value>
+  </data>
+  <data name="Settings_StudioCompanionDesc.Text" xml:space="preserve">
+    <value>在每套游戏安装写入场景、角色与服装卡的索引（UserData\SceneGallery\index.json），供 SceneGallery Studio Companion 插件使用，并应用你在 CharaStudio 中的标记（喜欢、想试、不想再看、分级、已使用）。需要先在启动器页设置游戏安装。</value>
+  </data>
+  <data name="Settings_StudioCompanionToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>启用 Studio Companion</value>
+  </data>
+  <data name="Settings_StudioCompanionEnabled" xml:space="preserve">
+    <value>已启用 · CharaStudio 可以浏览这个收藏库，并回传你的标记</value>
+  </data>
+  <data name="Settings_StudioCompanionDisabled" xml:space="preserve">
+    <value>已停用 · 不写入索引，CharaStudio 中的标记会等到重新启用后才应用</value>
+  </data>
+  <data name="Activity_StudioCompanion" xml:space="preserve">
+    <value>正在更新 Studio Companion 索引</value>
+  </data>
   <data name="Settings_RescanMods.Text" xml:space="preserve">
     <value>重新扫描 Mod</value>
   </data>

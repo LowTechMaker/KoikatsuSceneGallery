@@ -1056,6 +1056,30 @@
                             IsOpen="True"
                             Severity="Warning" />
 
+
+                        <!--  Studio companion: keeps UserData\SceneGallery\index.json in each game
+                              install for the CharaStudio plugin, and applies what it sends back.  -->
+                        <Border Style="{StaticResource FilterCardStyle}" Margin="0,8,0,0">
+                            <StackPanel Spacing="{StaticResource Space12}">
+                                <Grid ColumnSpacing="{StaticResource Space12}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE7FC;" FontSize="20" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
+                                        <TextBlock x:Uid="Settings_StudioCompanionHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind GetStudioCompanionSummary(ViewModel.StudioCompanionEnabled), Mode=OneWay}"
+                                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Uid="Settings_StudioCompanionToggle" Grid.Column="2" VerticalAlignment="Center"
+                                                  IsOn="{x:Bind ViewModel.StudioCompanionEnabled, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="SettingsStudioCompanionToggle" OnContent="" OffContent="" MinWidth="0" />
+                                </Grid>
+                                <TextBlock x:Uid="Settings_StudioCompanionDesc" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </appControls:SettingsTab>

@@ -89,6 +89,7 @@ public static class SettingsSearchIndex
         Heading("Settings_CacheHeader", Advanced),
         Heading("Settings_AdvancedHeader", Advanced),
         Card("SC_CacheFolder", Advanced),
+        Heading("Settings_StudioCompanionHeader", Filters),
         Card("SC_CacheUsage", Advanced),
         Card("SC_CacheActions", Advanced),
         Card("SC_CacheBuffer", Advanced),

@@ -67,7 +67,7 @@ internal static class AppFiles
         DataFolderName, PluginsFolder, ThumbnailCacheFolder, ImportStagingFolder, ImportOverwrittenFolder,
         RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, CharacterCardCache, CoordinateCardCache,
         ScenePostsSnapshot, SceneMetadataCache,
-        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, LauncherState, CrashLog,
+        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, LauncherState, StudioCardFacts, CrashLog,
         PluginsLog, StartupTimingLog, UsageLog, ModInstallLog, LibraryMetadataFolder, PostSidecarFolder,
         CardStates, UserRatings, CharacterAnnotations, LocalSource, DefaultImportSubfolder,
     ];
