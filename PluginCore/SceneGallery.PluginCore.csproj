@@ -56,6 +56,6 @@
       projection is selected explicitly and its native Core.dll is not copied.
     -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" ExcludeAssets="runtime;native" PrivateAssets="all" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.9" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
 </Project>
