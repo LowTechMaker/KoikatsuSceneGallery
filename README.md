@@ -84,22 +84,22 @@ You can drop standalone plugins into the app's plugins folder (accessible from *
 
 ## FAQ
 
-**Will this move, rename, or modify my existing cards?**
+**Will this move, rename, or modify my existing cards?**\
 No. Scanning your existing game folders is read-only. Files are only written when you explicitly use the Import flow — and even then, imports run as a rollback-safe transaction.
 
-**Does it support Honey Select 2 (HS2) or AI-Shoujo?**
+**Does it support Honey Select 2 (HS2) or AI-Shoujo?**\
 No, KoikatsuSceneGallery is built specifically for **Koikatsu (KK)** and **Koikatsu Sunshine (KKS)**.
 
-**Why does the missing-mod indicator say "Checking..." at first?**
+**Why does the missing-mod indicator say "Checking..." at first?**\
 The app waits until your installed mod list is fully verified before reporting missing mods — better to wait a couple of seconds and be right than flash false "missing mod" warnings.
 
-**Do I need to log into Pixiv, Fanbox, or Patreon to use this?**
+**Do I need to log into Pixiv, Fanbox, or Patreon to use this?**\
 Not at all. Those integrations only exist if you choose to install their optional plugins. Any API keys or browser sessions you configure stay strictly on your local PC (protected via Windows DPAPI and isolated WebView2 profiles).
 
-**Where can I see screenshots before downloading?**
+**Where can I see screenshots before downloading?**\
 Check out the [Feature Showcase](https://lowtechmaker.github.io/KoikatsuSceneGallery/) page for dark/light screenshots of the main workflow.
 
-Found a bug or have a suggestion? Feel free to open an [Issue](https://github.com/LowTechMaker/KoikatsuSceneGallery/issues).
+**Found a bug or have a suggestion? Feel free to open an [Issue](https://github.com/LowTechMaker/KoikatsuSceneGallery/issues).**
 
 ---
 
