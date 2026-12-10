@@ -90,12 +90,14 @@ internal sealed class ModUpdateService : IDisposable
     public int UpdateCount => GetVisibleCandidates().Count + GetVisibleAppPluginUpdates().Count;
 
     /// <summary>
-    /// Hands over the app's own plugin update check once the plugins are loaded, and runs it once.
+    /// Hands over the app's own plugin update check once the plugins are loaded, and runs it once
+    /// unless the updates section is hidden by simple mode.
     /// From then on it runs with every check (the daily one and the page's button).
     /// </summary>
     public void AttachAppPluginCheck(Func<CancellationToken, Task<IReadOnlyList<AppPluginUpdate>>> check)
     {
         Volatile.Write(ref _appPluginCheck, check);
+        if (_settings.IsSimpleModeHidden("modupdates")) return;
         RunAppPluginCheckAsync().Observe(_logger, "ModUpdates.AppPlugins");
     }
 
@@ -341,7 +343,7 @@ internal sealed class ModUpdateService : IDisposable
         while (!ct.IsCancellationRequested)
         {
             await Task.Delay(delay, ct).ConfigureAwait(false);
-            if (_settings.ModUpdateAutoCheck)
+            if (_settings.ModUpdateAutoCheck && !_settings.IsSimpleModeHidden("modupdates"))
             {
                 var checkedAt = LastResult?.CheckedAt;
                 if (checkedAt is null || DateTimeOffset.Now - checkedAt.Value >= AppTiming.ModUpdateAutoCheckInterval)

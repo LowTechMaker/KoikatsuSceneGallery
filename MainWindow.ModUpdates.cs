@@ -34,7 +34,7 @@ public sealed partial class MainWindow
     // Raised on any thread, by a check the user did not start: the badge alone is easy to miss.
     private void OnModUpdatesFound(int count) => DispatcherQueue.TryEnqueue(() =>
     {
-        if (_modUpdatesClosed) return;
+        if (_modUpdatesClosed || _settings.IsSimpleModeHidden("modupdates")) return;
         AppToast.Show(
             UiText.Format("ModUpdates_FoundToast", count),
             InfoBarSeverity.Informational,

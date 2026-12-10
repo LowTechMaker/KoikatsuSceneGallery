@@ -30,6 +30,10 @@ public sealed partial class MainWindow : Window
     private const double CompactOriginSelectorWidth = UiMetrics.WideLayoutWidth;
 
     /// <summary>The app's one window, for controls that open a section (the library's "More" menu).</summary>
+    private ElementTheme _userTheme = ElementTheme.Default;
+    private Action<string>? _onThemeChanged;
+    private readonly SettingsViewModel _settings;
+
     internal static MainWindow? Instance { get; private set; }
 
     public MainWindow()
@@ -40,6 +44,8 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        UpdateTitleBarCaptionTheme();
+        RootLayout.ActualThemeChanged += (_, _) => UpdateTitleBarCaptionTheme();
         // The frame is worked out again after a scale or resolution change (MainWindow.Frame.cs).
         InitializeFrameRefresh();
         AppWindow.SetIcon("Assets/AppIcon.ico");
@@ -57,6 +63,10 @@ public sealed partial class MainWindow : Window
         InitializeActivity();
 
         var settings = App.Services.GetRequiredService<SettingsViewModel>();
+        _settings = settings;
+        _onThemeChanged = theme => DispatcherQueue.TryEnqueue(() => ApplyUserTheme(ParseElementTheme(theme)));
+        settings.ThemeChanged += _onThemeChanged;
+        ApplyUserTheme(ParseElementTheme(settings.SelectedTheme));
 
         // Play-first: the title bar no longer offers an origin switch. The user
         // browses everything and found a platform switch beside the rating
@@ -102,6 +112,8 @@ public sealed partial class MainWindow : Window
         settings.RatingFilterChanged += () => DispatcherQueue.TryEnqueue(ApplyRatingFilter);
         Closed += (_, _) =>
         {
+            if (_onThemeChanged is not null)
+                settings.ThemeChanged -= _onThemeChanged;
             pluginServices.Ready -= OnPluginServicesReady;
             CleanupFrameRefresh();
             CleanupLauncherChrome();
@@ -110,7 +122,7 @@ public sealed partial class MainWindow : Window
         };
 
         HookModUpdates();
-        NavFrame.Navigate(typeof(LauncherPage));
+        NavigateToStartPage();
     }
 
     private bool _importHooked;
@@ -189,6 +201,48 @@ public sealed partial class MainWindow : Window
         return badge;
     }
 
+    private static ElementTheme ParseElementTheme(string? value) => value switch
+    {
+        "light" => ElementTheme.Light,
+        "dark" => ElementTheme.Dark,
+        _ => ElementTheme.Default,
+    };
+
+    private void ApplyUserTheme(ElementTheme theme)
+    {
+        _userTheme = theme;
+        if (!_launcherChrome)
+        {
+            RootLayout.RequestedTheme = _userTheme;
+            UpdateTitleBarCaptionTheme();
+        }
+    }
+
+    internal void UpdateTitleBarCaptionTheme()
+    {
+        var titleBar = AppWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        if (RootLayout.ActualTheme == ElementTheme.Light)
+        {
+            titleBar.ButtonForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0x1A, 0x1A, 0x1A);
+            titleBar.ButtonHoverForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
+            titleBar.ButtonPressedForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0x5C, 0x5C, 0x5C);
+            titleBar.ButtonInactiveForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x8A, 0x8A);
+            titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(0x0A, 0x00, 0x00, 0x00);
+            titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(0x14, 0x00, 0x00, 0x00);
+        }
+        else
+        {
+            titleBar.ButtonForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+            titleBar.ButtonHoverForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+            titleBar.ButtonPressedForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0xC8, 0xC8, 0xC8);
+            titleBar.ButtonInactiveForegroundColor = Windows.UI.Color.FromArgb(0xFF, 0x7A, 0x7A, 0x7A);
+            titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF);
+            titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF);
+        }
+    }
+
     private void TitleBar_PaneToggleRequested(TitleBar sender, object args)
     {
         NavView.IsPaneOpen = !NavView.IsPaneOpen;
@@ -234,6 +288,7 @@ public sealed partial class MainWindow : Window
         // section when the platform has any (or a plugin would bring them).
         SetNavItemVisibility("authors", true);
         SetNavItemVisibility("tags", _tagsEntry != NavEntryState.Hidden);
+        UpdateExploreHeaderVisibility();
     }
 
     /// <summary>
@@ -252,21 +307,27 @@ public sealed partial class MainWindow : Window
     private NavEntryState _authorsEntry = NavEntryState.Hidden;
     private NavEntryState _tagsEntry = NavEntryState.Hidden;
     private NavEntryState _importEntry = NavEntryState.Hidden;
-    private bool _simpleMode;
-
-    /// <summary>The entry groups simple mode hides, by policy.</summary>
-    private static bool IsSimpleModeHiddenTag(string tag)
-        => tag is "discovery" or "rating" or "usage" or "analytics" or "tags" or "import";
 
     /// <summary>Applies simple mode to the pane and the explore header, and leaves any page it just hid.</summary>
-    private void ApplySimpleMode(bool enabled)
+    private void ApplySimpleMode(bool _)
     {
-        _simpleMode = enabled;
-        // NavigationViewItemHeader never collapses along with its children; set it directly.
-        ExploreNavHeader.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var tag in (string[])["discovery", "rating", "usage", "analytics", "tags", "import"])
+        ApplyNavVisibility();
+        foreach (var tag in (string[])["home", "recommended", "discovery", "rating", "usage", "analytics", "import", "modupdates"])
             SetNavItemVisibility(tag, visible: true);
+        UpdateExploreHeaderVisibility();
         LeaveHiddenPage();
+    }
+
+    private void UpdateExploreHeaderVisibility()
+    {
+        // NavigationViewItemHeader never collapses along with its children; set it directly.
+        var anyExploreVisible =
+            DiscoveryNavItem.Visibility == Visibility.Visible
+            || TagsNavItem.Visibility == Visibility.Visible
+            || RatingNavItem.Visibility == Visibility.Visible
+            || UsageNavItem.Visibility == Visibility.Visible
+            || AnalyticsNavItem.Visibility == Visibility.Visible;
+        ExploreNavHeader.Visibility = anyExploreVisible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnNavItemVisibilityChanged(string tag, bool visible)
@@ -278,14 +339,20 @@ public sealed partial class MainWindow : Window
     {
         // Simple mode is the single exit point for the policy-hidden entries:
         // re-checking here keeps ApplyNavVisibility's later calls from showing
-        // tags again.
-        if (_simpleMode && IsSimpleModeHiddenTag(tag))
+        // tags or authors again.
+        if (_settings.IsSimpleModeHidden(tag))
             visible = false;
 
         var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
         switch (tag)
         {
+            case "home":
+                HomeNavItem.Visibility = visibility;
+                break;
+            case "recommended":
+                RecommendedNavItem.Visibility = visibility;
+                break;
             case "gallery":
                 ScenesSelectorItem.Visibility = visibility;
                 UpdateLibraryNavVisibility();
@@ -318,6 +385,9 @@ public sealed partial class MainWindow : Window
                 break;
             case "import":
                 ImportNavItem.Visibility = visibility;
+                break;
+            case "modupdates":
+                ModUpdatesNavItem.Visibility = visibility;
                 break;
         }
     }
@@ -576,18 +646,44 @@ public sealed partial class MainWindow : Window
     private void LeaveHiddenPage()
     {
         var current = NavFrame?.CurrentSourcePageType;
+        if (current == typeof(LauncherPage) && HomeNavItem.Visibility != Visibility.Visible)
+        {
+            NavigateToStartPage();
+            return;
+        }
+
         var stranded =
-            (current == typeof(AuthorsPage) && AuthorsNavItem.Visibility != Visibility.Visible)
+            ((current == typeof(HomePage) || current == typeof(ShelfPage)) && RecommendedNavItem.Visibility != Visibility.Visible)
+            || ((current == typeof(AuthorsPage) || current == typeof(AuthorDetailPage)) && AuthorsNavItem.Visibility != Visibility.Visible)
             || (current == typeof(TagCloudPage) && TagsNavItem.Visibility != Visibility.Visible)
             || (current == typeof(RandomDiscoveryPage) && DiscoveryNavItem.Visibility != Visibility.Visible)
             || (current == typeof(CardRatingPage) && RatingNavItem.Visibility != Visibility.Visible)
             || (current == typeof(UsageHistoryPage) && UsageNavItem.Visibility != Visibility.Visible)
             || (current == typeof(UsageAnalyticsPage) && AnalyticsNavItem.Visibility != Visibility.Visible)
             || (current == typeof(ImportPage) && ImportNavItem.Visibility != Visibility.Visible)
+            || (current == typeof(ModUpdatesPage) && ModUpdatesNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "authors" } && AuthorsNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "tags" } && TagsNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "import" } && ImportNavItem.Visibility != Visibility.Visible);
         if (stranded) NavigateToSelectedLibraryPage();
+    }
+
+    private void NavigateToStartPage()
+    {
+        switch (_settings.SimpleModeStartPage)
+        {
+            case "home":
+                if (NavFrame.CurrentSourcePageType != typeof(LauncherPage))
+                    NavFrame.Navigate(typeof(LauncherPage));
+                break;
+            case "recommended":
+                if (NavFrame.CurrentSourcePageType != typeof(HomePage))
+                    NavFrame.Navigate(typeof(HomePage));
+                break;
+            default:
+                NavigateToSelectedLibraryPage();
+                break;
+        }
     }
 
     /// <summary>
@@ -774,6 +870,8 @@ public sealed partial class MainWindow : Window
             NavView.SelectedItem = AnalyticsNavItem;
         else if (e.SourcePageType == typeof(CardRatingPage))
             NavView.SelectedItem = RatingNavItem;
+        else if (e.SourcePageType == typeof(ModUpdatesPage))
+            NavView.SelectedItem = ModUpdatesNavItem;
         var isLibraryPage = IsLibraryPage(e.SourcePageType);
         LibrarySelectorBar.Visibility = isLibraryPage
             ? Visibility.Visible
@@ -864,7 +962,7 @@ public sealed partial class MainWindow : Window
         // Simple mode: the pages are hidden by policy, and every entry point
         // (the title bar's recording button, the home stats, the palette) funnels
         // through here, so one guard covers them all.
-        if (_simpleMode && IsSimpleModeHiddenTag(tag))
+        if (_settings.IsSimpleModeHidden(tag))
             return;
 
         switch (tag)

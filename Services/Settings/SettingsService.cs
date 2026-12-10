@@ -303,11 +303,16 @@ public class SettingsService
         public List<string> HiddenNavItems { get; set; } = [];
 
         /// <summary>
-        /// Browsing without the classification and online features: hides the
-        /// explore, rating, usage, tags, local-source and import entries and
-        /// narrows the home page's theme shelves to usage-based ones.
+        /// Browsing without the selected sections: hides the pages checked in
+        /// <see cref="SimpleModeHiddenItems"/> and adjusts the home page accordingly.
         /// </summary>
         public bool SimpleModeEnabled { get; set; }
+
+        /// <summary>
+        /// Section tags hidden when <see cref="SimpleModeEnabled"/> is true;
+        /// <c>null</c> means not yet persisted and falls back to the legacy six-item default.
+        /// </summary>
+        public List<string>? SimpleModeHiddenItems { get; set; }
 
         /// <summary>
         /// The platform the galleries are filtered to: a provider id, or empty
@@ -316,6 +321,9 @@ public class SettingsService
         /// <see cref="CardOriginSelection.Parse"/>.
         /// </summary>
         public string BrowseOrigin { get; set; } = "";
+
+        /// <summary>The app-wide theme override ("light", "dark", or empty for system default).</summary>
+        public string Theme { get; set; } = string.Empty;
 
         /// <summary>The app-wide rating filter choice (<see cref="Helpers.RatingFilterRule.Parse"/>); empty is All.</summary>
         public string RatingFilter { get; set; } = "";

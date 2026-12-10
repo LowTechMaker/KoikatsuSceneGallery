@@ -30,6 +30,7 @@ public sealed partial class MainWindow
 
     private bool AcceptsWindowDrop(DragEventArgs e) =>
         App.Services.GetService<ImportViewModel>() is not null
+        && !_settings.IsSimpleModeHidden("import")
         && NavFrame.Content is not ImportPage
         && NavFrame.Content is not AuthorsPage { IsLocalImportTarget: true }
         && NavFrame.Content is not AuthorDetailPage { IsLocalDropTarget: true }

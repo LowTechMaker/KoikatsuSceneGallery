@@ -82,7 +82,7 @@ public sealed partial class MainWindow
             // the palette still offers every page there is — except the ones
             // simple mode hides by policy.
             var tag = item.Tag as string ?? "";
-            if (_simpleMode && IsSimpleModeHiddenTag(tag)) continue;
+            if (_settings.IsSimpleModeHidden(tag)) continue;
             if (tag == "tags" && !TagsOffered) continue;
             if (tag is "home" or "recommended" or "authors" or "import" && item.Visibility != Visibility.Visible) continue;
             var target = item;

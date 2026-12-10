@@ -169,6 +169,30 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string SelectedLanguage { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string SelectedTheme { get; set; } = string.Empty;
+
+    public int SelectedThemeIndex
+    {
+        get => SelectedTheme switch
+        {
+            "light" => 1,
+            "dark" => 2,
+            _ => 0
+        };
+        set
+        {
+            if (value is < 0 or > 2)
+                return;
+            SelectedTheme = value switch
+            {
+                1 => "light",
+                2 => "dark",
+                _ => string.Empty
+            };
+        }
+    }
+
     // Match the language picker order. An empty language code means system default;
     // binding an empty ComboBoxItem.Tag through SelectedValue can leave no selection.
     public int SelectedLanguageIndex
@@ -501,15 +525,59 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public partial bool ShowCoordinatesNav { get; set; } = true;
 
     /// <summary>
-    /// Browsing without the classification and online features: the explore,
-    /// rating, usage, tags, local-source and import nav entries hide and the
-    /// home page's theme shelves keep only the usage-based ones. MainWindow
-    /// follows <see cref="SimpleModeChanged"/>; <see cref="NavItemVisibilityChanged"/>
-    /// does not fire for it, because the entries are hidden by policy, not by
-    /// the user's per-page choice.
+    /// Browsing without the selected sections: hides the pages checked in the
+    /// simple-mode list and adjusts the home page and mod-update checks
+    /// accordingly. MainWindow, HomePage and HomeStats follow
+    /// <see cref="SimpleModeChanged"/>; <see cref="NavItemVisibilityChanged"/>
+    /// does not fire for it, because the entries are hidden by simple-mode
+    /// policy rather than the navigation-tab toggles.
     /// </summary>
     [ObservableProperty]
     public partial bool SimpleModeEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideLauncher { get; set; }
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideRecommended { get; set; }
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideAuthors { get; set; }
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideDiscovery { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideTags { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideRating { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideUsage { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideAnalytics { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideImport { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SimpleModeHideModUpdates { get; set; }
+
+    private volatile HashSet<string> _simpleModeHiddenSnapshot = SimpleModePolicy.Normalize(null);
+
+    /// <summary>
+    /// Thread-safe check of whether <paramref name="tag"/> is currently hidden by simple mode.
+    /// </summary>
+    public bool IsSimpleModeHidden(string tag)
+        => SimpleModePolicy.IsHidden(SimpleModeEnabled, _simpleModeHiddenSnapshot, tag);
+
+    /// <summary>
+    /// Which section to open at startup (or when leaving a newly hidden launcher).
+    /// </summary>
+    public string SimpleModeStartPage
+        => SimpleModePolicy.StartPage(SimpleModeEnabled, _simpleModeHiddenSnapshot);
 
     /// <summary>
     /// The global online/local browse mode. Unlike the per-browser filters this
@@ -591,6 +659,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public event Action<CardOriginSelection>? BrowseOriginChanged;
     /// <summary>Raised on the setter's thread when simple mode toggles; MainWindow enqueues to the UI thread.</summary>
     public event Action<bool>? SimpleModeChanged;
+    /// <summary>Raised when the user switches the app theme ("light", "dark", or empty for system default).</summary>
+    public event Action<string>? ThemeChanged;
     /// <summary>Raised on the UI thread when <see cref="EffectiveRatingFilter"/> or the switch changed.</summary>
     public event Action? RatingFilterChanged;
 
@@ -837,6 +907,16 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ShowRestartHint = true;
     }
 
+    partial void OnSelectedThemeChanged(string value)
+    {
+        OnPropertyChanged(nameof(SelectedThemeIndex));
+        if (_isLoading)
+            return;
+
+        ScheduleSave();
+        ThemeChanged?.Invoke(value);
+    }
+
     partial void OnUseVisualSimilarityChanged(bool value)
     {
         if (!_isLoading)
@@ -943,6 +1023,41 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         SimpleModeChanged?.Invoke(value);
     }
 
+    partial void OnSimpleModeHideLauncherChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideRecommendedChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideAuthorsChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideDiscoveryChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideTagsChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideRatingChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideUsageChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideAnalyticsChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideImportChanged(bool value) => OnSimpleModeItemChanged();
+    partial void OnSimpleModeHideModUpdatesChanged(bool value) => OnSimpleModeItemChanged();
+
+    private void OnSimpleModeItemChanged()
+    {
+        RebuildSimpleModeHiddenSnapshot();
+        if (_isLoading) return;
+        ScheduleSave();
+        SimpleModeChanged?.Invoke(SimpleModeEnabled);
+    }
+
+    private void RebuildSimpleModeHiddenSnapshot()
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        if (SimpleModeHideLauncher) set.Add("home");
+        if (SimpleModeHideRecommended) set.Add("recommended");
+        if (SimpleModeHideAuthors) set.Add("authors");
+        if (SimpleModeHideDiscovery) set.Add("discovery");
+        if (SimpleModeHideTags) set.Add("tags");
+        if (SimpleModeHideRating) set.Add("rating");
+        if (SimpleModeHideUsage) set.Add("usage");
+        if (SimpleModeHideAnalytics) set.Add("analytics");
+        if (SimpleModeHideImport) set.Add("import");
+        if (SimpleModeHideModUpdates) set.Add("modupdates");
+        _simpleModeHiddenSnapshot = set;
+    }
+
     partial void OnSauceNaoApiKeyChanged(string value)
     {
         if (_isLoading)
@@ -1034,6 +1149,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             ModAnalysisEnabled = config.ModAnalysisEnabled;
             StudioCompanionEnabled = config.StudioCompanionEnabled;
             SelectedLanguage = config.Language;
+            SelectedTheme = config.Theme;
             CacheLength = config.CacheLength;
             ThumbnailSize = config.ThumbnailSize;
             SauceNaoApiKey = config.SauceNaoApiKey;
@@ -1042,6 +1158,18 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             ShowGalleryNav = !hidden.Contains("gallery");
             ShowCharactersNav = !hidden.Contains("characters");
             ShowCoordinatesNav = !hidden.Contains("coordinates");
+            var simpleHidden = SimpleModePolicy.Normalize(config.SimpleModeHiddenItems);
+            SimpleModeHideLauncher = simpleHidden.Contains("home");
+            SimpleModeHideRecommended = simpleHidden.Contains("recommended");
+            SimpleModeHideAuthors = simpleHidden.Contains("authors");
+            SimpleModeHideDiscovery = simpleHidden.Contains("discovery");
+            SimpleModeHideTags = simpleHidden.Contains("tags");
+            SimpleModeHideRating = simpleHidden.Contains("rating");
+            SimpleModeHideUsage = simpleHidden.Contains("usage");
+            SimpleModeHideAnalytics = simpleHidden.Contains("analytics");
+            SimpleModeHideImport = simpleHidden.Contains("import");
+            SimpleModeHideModUpdates = simpleHidden.Contains("modupdates");
+            _simpleModeHiddenSnapshot = simpleHidden;
             SimpleModeEnabled = config.SimpleModeEnabled;
 
             BrowseOrigin = CardOriginSelection.Parse(config.BrowseOrigin);
@@ -1342,6 +1470,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         CacheFolderPath = CacheFolderPath,
         SauceNaoApiKey = SauceNaoApiKey,
         Language = SelectedLanguage,
+        Theme = SelectedTheme,
         ImportSubfolder = ImportSubfolder,
         LocalFolderName = LocalFolderName,
         KoikatsuGameFolder = KoikatsuGameFolder,
@@ -1359,6 +1488,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         AutoImportIdentifiedPosts = AutoImportIdentifiedPosts,
         AuthorLiveTilesEnabled = AuthorLiveTilesEnabled,
         SimpleModeEnabled = SimpleModeEnabled,
+        SimpleModeHiddenItems = SimpleModePolicy.ToOrderedList(_simpleModeHiddenSnapshot),
         HiddenNavItems = GetHiddenNavItems(),
         BrowseOrigin = BrowseOrigin.ToConfigValue(),
         AuthorFolderFormat = AuthorFolderFormat,
