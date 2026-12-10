@@ -14,6 +14,11 @@
             <SolidColorBrush x:Key="RatingR18GBadgeBrush" Color="#FF4060" />
             <SolidColorBrush x:Key="RatingR18BadgeBrush" Color="#FF4060" />
             <SolidColorBrush x:Key="RatingAllAgesBadgeBrush" Color="#2E7D32" />
+            <!--  The title bar filter's semantic dots: one colour per rating, kept
+                  apart so R-18 and R-18G do not merge into one red block.  -->
+            <SolidColorBrush x:Key="RatingFilterDotGeneralBrush" Color="#6CCB5F" />
+            <SolidColorBrush x:Key="RatingFilterDotR18Brush" Color="#FF6B81" />
+            <SolidColorBrush x:Key="RatingFilterDotR18GBrush" Color="#C94A8C" />
             <SolidColorBrush x:Key="RatingBadgeForegroundBrush" Color="White" />
             <SolidColorBrush x:Key="LiveTileOverlayForegroundBrush" Color="White" />
             <SolidColorBrush x:Key="LiveTileOverlaySecondaryBrush" Color="#CCFFFFFF" />
@@ -39,11 +44,28 @@
             <SolidColorBrush x:Key="CardRackRailBrush" Color="#FF2C2C2C" />
             <SolidColorBrush x:Key="CardRackGrooveBrush" Color="#59000000" />
             <SolidColorBrush x:Key="CardDeckBackBrush" Color="#FF2E2E2E" />
+            <!--  Launcher: the two start buttons' own colours, the only place the app uses brand colours instead of the system accent.  -->
+            <SolidColorBrush x:Key="LauncherGameButtonBackgroundBrush" Color="#E04F82" />
+            <SolidColorBrush x:Key="LauncherGameButtonPointerOverBrush" Color="#EA6493" />
+            <SolidColorBrush x:Key="LauncherGameButtonPressedBrush" Color="#C73D6E" />
+            <SolidColorBrush x:Key="LauncherGameButtonDisabledBrush" Color="#59E04F82" />
+            <SolidColorBrush x:Key="LauncherGameButtonForegroundBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="LauncherGameButtonDisabledForegroundBrush" Color="#B3FFFFFF" />
+            <SolidColorBrush x:Key="LauncherStudioButtonBackgroundBrush" Color="#2E9B5F" />
+            <SolidColorBrush x:Key="LauncherStudioButtonPointerOverBrush" Color="#39AF6E" />
+            <SolidColorBrush x:Key="LauncherStudioButtonPressedBrush" Color="#237F4C" />
+            <SolidColorBrush x:Key="LauncherStudioButtonDisabledBrush" Color="#592E9B5F" />
+            <SolidColorBrush x:Key="LauncherStudioButtonForegroundBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="LauncherStudioButtonDisabledForegroundBrush" Color="#B3FFFFFF" />
+            <SolidColorBrush x:Key="LauncherActionButtonBorderBrush" Color="#33FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="RatingR18GBadgeBrush" Color="#FF4060" />
             <SolidColorBrush x:Key="RatingR18BadgeBrush" Color="#FF4060" />
             <SolidColorBrush x:Key="RatingAllAgesBadgeBrush" Color="#2E7D32" />
+            <SolidColorBrush x:Key="RatingFilterDotGeneralBrush" Color="#0F7B0F" />
+            <SolidColorBrush x:Key="RatingFilterDotR18Brush" Color="#C42B1C" />
+            <SolidColorBrush x:Key="RatingFilterDotR18GBrush" Color="#8E1F5A" />
             <SolidColorBrush x:Key="RatingBadgeForegroundBrush" Color="White" />
             <SolidColorBrush x:Key="LiveTileOverlayForegroundBrush" Color="White" />
             <SolidColorBrush x:Key="LiveTileOverlaySecondaryBrush" Color="#CCFFFFFF" />
@@ -61,11 +83,28 @@
             <SolidColorBrush x:Key="CardRackRailBrush" Color="#FFFBFBFB" />
             <SolidColorBrush x:Key="CardRackGrooveBrush" Color="#1A000000" />
             <SolidColorBrush x:Key="CardDeckBackBrush" Color="#FFFFFFFF" />
+            <!--  Launcher: the two start buttons' own colours, the only place the app uses brand colours instead of the system accent.  -->
+            <SolidColorBrush x:Key="LauncherGameButtonBackgroundBrush" Color="#E04F82" />
+            <SolidColorBrush x:Key="LauncherGameButtonPointerOverBrush" Color="#EA6493" />
+            <SolidColorBrush x:Key="LauncherGameButtonPressedBrush" Color="#C73D6E" />
+            <SolidColorBrush x:Key="LauncherGameButtonDisabledBrush" Color="#59E04F82" />
+            <SolidColorBrush x:Key="LauncherGameButtonForegroundBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="LauncherGameButtonDisabledForegroundBrush" Color="#B3FFFFFF" />
+            <SolidColorBrush x:Key="LauncherStudioButtonBackgroundBrush" Color="#2E9B5F" />
+            <SolidColorBrush x:Key="LauncherStudioButtonPointerOverBrush" Color="#39AF6E" />
+            <SolidColorBrush x:Key="LauncherStudioButtonPressedBrush" Color="#237F4C" />
+            <SolidColorBrush x:Key="LauncherStudioButtonDisabledBrush" Color="#592E9B5F" />
+            <SolidColorBrush x:Key="LauncherStudioButtonForegroundBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="LauncherStudioButtonDisabledForegroundBrush" Color="#B3FFFFFF" />
+            <SolidColorBrush x:Key="LauncherActionButtonBorderBrush" Color="#33FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="RatingR18GBadgeBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="RatingR18BadgeBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="RatingAllAgesBadgeBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="RatingFilterDotGeneralBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="RatingFilterDotR18Brush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="RatingFilterDotR18GBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="RatingBadgeForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
             <SolidColorBrush x:Key="LiveTileOverlayForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
             <SolidColorBrush x:Key="LiveTileOverlaySecondaryBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
@@ -81,6 +120,20 @@
             <SolidColorBrush x:Key="CardRackRailBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="CardRackGrooveBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="CardDeckBackBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <!--  Launcher: the two start buttons' own colours, the only place the app uses brand colours instead of the system accent.  -->
+            <SolidColorBrush x:Key="LauncherGameButtonBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LauncherGameButtonPointerOverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LauncherGameButtonPressedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LauncherGameButtonDisabledBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="LauncherGameButtonForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="LauncherGameButtonDisabledForegroundBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="LauncherStudioButtonBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LauncherStudioButtonPointerOverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LauncherStudioButtonPressedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LauncherStudioButtonDisabledBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="LauncherStudioButtonForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="LauncherStudioButtonDisabledForegroundBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="LauncherActionButtonBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

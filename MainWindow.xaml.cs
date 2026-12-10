@@ -464,24 +464,16 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Rounds the outer corners of the first and last segments' fill to the
-    /// frame's inside, so a coloured end segment does not poke out of it. Read
+    /// Gives all three pills the frame's inside corner, so a lifted pill's
+    /// fill follows the track instead of poking past its rounded ends. Read
     /// from the resource, so the square-corners setting squares them too.
     /// </summary>
     private void ShapeRatingSegments()
     {
         var frame = (CornerRadius)Application.Current.Resources["ControlCornerRadius"];
-        var inner = Math.Max(0, frame.TopLeft - RatingFilterBorder.BorderThickness.Left);
-        var toggles = RatingToggles;
-        for (var i = 0; i < toggles.Length; i++)
-        {
-            var left = i == 0 ? inner : 0;
-            var right = i == toggles.Length - 1 ? inner : 0;
-            var radius = new CornerRadius(left, right, right, left);
-            toggles[i].Button.CornerRadius = radius;
-            if (toggles[i].On is Border on) on.CornerRadius = radius;
-            if (toggles[i].Off is Border off) off.CornerRadius = radius;
-        }
+        var radius = new CornerRadius(Math.Max(0, frame.TopLeft - 2));
+        foreach (var (button, _, _, _, _) in RatingToggles)
+            button.CornerRadius = radius;
     }
 
     /// <summary>

@@ -61,60 +61,93 @@
                         Text="Koikatsu Scene Gallery"
                         VerticalAlignment="Center"
                         Style="{StaticResource CaptionTextBlockStyle}" />
-                    <!--  One control in three joined segments (user request, redesigned):
-                          a rounded frame, a rating's own colour filling its segment when
-                          it is shown, grey letters on nothing when it is not. Plain
-                          ToggleButtons (Toggle pattern); arrow keys move between them.
-                          All three segments share equal Grid columns and the outer 1px
-                          border is drawn as an overlay so rounded outer edges and
-                          internal dividers align cleanly.  -->
-                    <Grid
+                    <!--  One control in three joined segments, in the WinUI 3 Fluent
+                          language: an inset track holding three equal pills. A pill
+                          lifts onto a control fill with an elevation border when its
+                          rating is shown and stays flat when it is not; a small
+                          semantic dot plus the letters keep the meaning off colour
+                          alone. Plain ToggleButtons (Toggle pattern); arrow keys move
+                          between them.  -->
+                    <Border
                         x:Name="RatingFilterFrame"
-                        VerticalAlignment="Center">
-                        <Border
-                            x:Name="RatingFilterSurface"
-                            Background="{ThemeResource ControlFillColorDefaultBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}" />
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource ControlCornerRadius}"
+                        Padding="2">
                         <Grid
                             x:Name="RatingFilterGroup"
-                            Margin="1"
                             AutomationProperties.AutomationId="TitleBarRatingFilter"
-                            XYFocusKeyboardNavigation="Enabled">
+                            XYFocusKeyboardNavigation="Enabled"
+                            ColumnSpacing="2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Grid.Resources>
-                                <Thickness x:Key="RatingSegmentPadding">12,5</Thickness>
-                                <Style x:Key="RatingSegmentTextStyle" TargetType="TextBlock">
-                                    <Setter Property="FontSize" Value="13" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                    <Setter Property="HorizontalAlignment" Value="Center" />
-                                    <Setter Property="VerticalAlignment" Value="Center" />
-                                </Style>
                                 <Style x:Key="RatingSegmentStyle" TargetType="ToggleButton">
                                     <Setter Property="Padding" Value="0" />
-                                    <Setter Property="MinHeight" Value="30" />
+                                    <Setter Property="MinHeight" Value="24" />
                                     <Setter Property="HorizontalAlignment" Value="Stretch" />
                                     <Setter Property="VerticalAlignment" Value="Stretch" />
                                     <Setter Property="UseSystemFocusVisuals" Value="True" />
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="ToggleButton">
-                                                <Grid x:Name="Root" Background="Transparent">
+                                                <Border
+                                                    x:Name="PillSurface"
+                                                    Background="Transparent"
+                                                    BorderBrush="Transparent"
+                                                    BorderThickness="1"
+                                                    CornerRadius="{TemplateBinding CornerRadius}">
                                                     <VisualStateManager.VisualStateGroups>
                                                         <VisualStateGroup x:Name="CommonStates">
-                                                            <VisualState x:Name="Normal" />
-                                                            <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                                                            <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1" /><Setter Target="Root.Opacity" Value="0.8" /></VisualState.Setters></VisualState>
-                                                            <VisualState x:Name="Checked" />
-                                                            <VisualState x:Name="CheckedPointerOver"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                                                            <VisualState x:Name="CheckedPressed"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1" /><Setter Target="Root.Opacity" Value="0.8" /></VisualState.Setters></VisualState>
-                                                            <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Root.Opacity" Value="0.5" /></VisualState.Setters></VisualState>
-                                                            <VisualState x:Name="CheckedDisabled"><VisualState.Setters><Setter Target="Root.Opacity" Value="0.5" /></VisualState.Setters></VisualState>
+                                                            <VisualState x:Name="Normal">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Background" Value="Transparent" />
+                                                                    <Setter Target="PillSurface.BorderBrush" Value="Transparent" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
+                                                            <VisualState x:Name="PointerOver">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
+                                                            <VisualState x:Name="Pressed">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
+                                                            <VisualState x:Name="Checked">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+                                                                    <Setter Target="PillSurface.BorderBrush" Value="{ThemeResource ControlElevationBorderBrush}" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
+                                                            <VisualState x:Name="CheckedPointerOver">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+                                                                    <Setter Target="PillSurface.BorderBrush" Value="{ThemeResource ControlElevationBorderBrush}" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
+                                                            <VisualState x:Name="CheckedPressed">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Background" Value="{ThemeResource ControlFillColorTertiaryBrush}" />
+                                                                    <Setter Target="PillSurface.BorderBrush" Value="{ThemeResource ControlElevationBorderBrush}" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
+                                                            <VisualState x:Name="Disabled">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Opacity" Value="0.5" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
+                                                            <VisualState x:Name="CheckedDisabled">
+                                                                <VisualState.Setters>
+                                                                    <Setter Target="PillSurface.Opacity" Value="0.5" />
+                                                                </VisualState.Setters>
+                                                            </VisualState>
                                                             <VisualState x:Name="Indeterminate" />
                                                             <VisualState x:Name="IndeterminatePointerOver" />
                                                             <VisualState x:Name="IndeterminatePressed" />
@@ -123,16 +156,9 @@
                                                     </VisualStateManager.VisualStateGroups>
                                                     <ContentPresenter
                                                         Content="{TemplateBinding Content}"
-                                                        HorizontalContentAlignment="Stretch"
-                                                        VerticalContentAlignment="Stretch" />
-                                                    <!--  A light wash over the segment under the pointer, matching the segment's outer corners.  -->
-                                                    <Border
-                                                        x:Name="Hover"
-                                                        Opacity="0"
-                                                        IsHitTestVisible="False"
-                                                        CornerRadius="{TemplateBinding CornerRadius}"
-                                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}" />
-                                                </Grid>
+                                                        HorizontalContentAlignment="Center"
+                                                        VerticalContentAlignment="Center" />
+                                                </Border>
                                             </ControlTemplate>
                                         </Setter.Value>
                                     </Setter>
@@ -147,58 +173,125 @@
                                 Checked="RatingToggle_Changed"
                                 Unchecked="RatingToggle_Changed">
                                 <Grid>
-                                    <Border x:Name="RatingToggleGOn" Padding="{StaticResource RatingSegmentPadding}" Background="{ThemeResource RatingAllAgesBadgeBrush}">
-                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.General}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" />
-                                    </Border>
-                                    <Border x:Name="RatingToggleGOff" Padding="{StaticResource RatingSegmentPadding}" Background="Transparent" Visibility="Collapsed">
-                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.General}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </Border>
+                                    <StackPanel
+                                        x:Name="RatingToggleGOn"
+                                        Padding="10,3"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource RatingFilterDotGeneralBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind helpers:RatingLabels.General}"
+                                            FontSize="12"
+                                            FontWeight="SemiBold"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        x:Name="RatingToggleGOff"
+                                        Padding="10,3"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Visibility="Collapsed">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="Transparent" Stroke="{ThemeResource ControlStrongStrokeColorDisabledBrush}" StrokeThickness="1" />
+                                        <TextBlock
+                                            Text="{x:Bind helpers:RatingLabels.General}"
+                                            FontSize="12"
+                                            FontWeight="Normal"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
                                 </Grid>
                             </ToggleButton>
-                            <Border Grid.Column="1" Width="1" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
                             <ToggleButton
                                 x:Name="RatingToggleR18"
-                                Grid.Column="2"
+                                Grid.Column="1"
                                 AutomationProperties.AutomationId="TitleBarRatingFilter_R18"
                                 Style="{StaticResource RatingSegmentStyle}"
                                 Tag="R18"
                                 Checked="RatingToggle_Changed"
                                 Unchecked="RatingToggle_Changed">
                                 <Grid>
-                                    <Border x:Name="RatingToggleR18On" Padding="{StaticResource RatingSegmentPadding}" Background="{ThemeResource RatingR18BadgeBrush}">
-                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" />
-                                    </Border>
-                                    <Border x:Name="RatingToggleR18Off" Padding="{StaticResource RatingSegmentPadding}" Background="Transparent" Visibility="Collapsed">
-                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </Border>
+                                    <StackPanel
+                                        x:Name="RatingToggleR18On"
+                                        Padding="10,3"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource RatingFilterDotR18Brush}" />
+                                        <TextBlock
+                                            Text="{x:Bind helpers:RatingLabels.R18}"
+                                            FontSize="12"
+                                            FontWeight="SemiBold"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        x:Name="RatingToggleR18Off"
+                                        Padding="10,3"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Visibility="Collapsed">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="Transparent" Stroke="{ThemeResource ControlStrongStrokeColorDisabledBrush}" StrokeThickness="1" />
+                                        <TextBlock
+                                            Text="{x:Bind helpers:RatingLabels.R18}"
+                                            FontSize="12"
+                                            FontWeight="Normal"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
                                 </Grid>
                             </ToggleButton>
-                            <Border Grid.Column="3" Width="1" Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
                             <ToggleButton
                                 x:Name="RatingToggleR18G"
-                                Grid.Column="4"
+                                Grid.Column="2"
                                 AutomationProperties.AutomationId="TitleBarRatingFilter_R18G"
                                 Style="{StaticResource RatingSegmentStyle}"
                                 Tag="R18G"
                                 Checked="RatingToggle_Changed"
                                 Unchecked="RatingToggle_Changed">
                                 <Grid>
-                                    <Border x:Name="RatingToggleR18GOn" Padding="{StaticResource RatingSegmentPadding}" Background="{ThemeResource RatingR18GBadgeBrush}">
-                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18G}" Foreground="{ThemeResource RatingBadgeForegroundBrush}" />
-                                    </Border>
-                                    <Border x:Name="RatingToggleR18GOff" Padding="{StaticResource RatingSegmentPadding}" Background="Transparent" Visibility="Collapsed">
-                                        <TextBlock Style="{StaticResource RatingSegmentTextStyle}" Text="{x:Bind helpers:RatingLabels.R18G}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </Border>
+                                    <StackPanel
+                                        x:Name="RatingToggleR18GOn"
+                                        Padding="10,3"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource RatingFilterDotR18GBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind helpers:RatingLabels.R18G}"
+                                            FontSize="12"
+                                            FontWeight="SemiBold"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        x:Name="RatingToggleR18GOff"
+                                        Padding="10,3"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Visibility="Collapsed">
+                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="Transparent" Stroke="{ThemeResource ControlStrongStrokeColorDisabledBrush}" StrokeThickness="1" />
+                                        <TextBlock
+                                            Text="{x:Bind helpers:RatingLabels.R18G}"
+                                            FontSize="12"
+                                            FontWeight="Normal"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
                                 </Grid>
                             </ToggleButton>
                         </Grid>
-                        <Border
-                            x:Name="RatingFilterBorder"
-                            IsHitTestVisible="False"
-                            BorderThickness="1"
-                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}" />
-                    </Grid>
+                    </Border>
                 </StackPanel>
             </TitleBar.LeftHeader>
             <!--  Inside TitleBar.Content, not beside AppTitleBar: the control
