@@ -19,9 +19,17 @@ public sealed record GameSettingsSnapshot(
     bool? ConsoleEnabled,
     IReadOnlyList<PluginToggle> Plugins);
 
+/// <summary>Result of a <see cref="LauncherService.LaunchAsync"/> attempt.</summary>
+public enum LaunchOutcome
+{
+    Started,
+    AlreadyRunning,
+    Unavailable,
+}
+
 /// <summary>
 /// The launcher's state for the whole app: which game installs there are, which one
-/// is active, and the game it started, if still running. Pure .NET so unit tests
+/// is active, and the game/Studio processes it started, if still running. Pure .NET so unit tests
 /// can exercise every state transition and async I/O path without WinUI.
 /// </summary>
 public sealed class LauncherService(
@@ -35,13 +43,15 @@ public sealed class LauncherService(
     Func<DateTimeOffset>? now = null,
     IBackgroundActivityCenter? activities = null,
     Func<string>? gameRunningTitle = null,
-    Func<string, CancellationToken, IReadOnlyList<string>>? listScreenshots = null) : IDisposable
+    Func<string, CancellationToken, IReadOnlyList<string>>? listScreenshots = null,
+    Func<GameInstallInfo, LaunchSlot, bool>? isSlotRunning = null) : IDisposable
 {
     private readonly Func<string, CancellationToken, IReadOnlyList<string>> _listScreenshots =
         listScreenshots ?? LauncherCustomization.ListScreenshots;
     private readonly ICurrentUserRegistry? _currentUserRegistry = currentUserRegistry;
     private readonly Func<int, (int Width, int Height)?>? _displaySize = displaySize;
-    private readonly Func<GameInstallInfo, bool> _isAnyGameRunning = isAnyGameRunning ?? IsAnyGameRunning;
+    private readonly Func<GameInstallInfo, bool>? _isAnyGameRunning = isAnyGameRunning;
+    private readonly Func<GameInstallInfo, LaunchSlot, bool>? _isSlotRunning = isSlotRunning;
     private readonly Func<bool> _runsAtLowIntegrity = runsAtLowIntegrity ?? (() => false);
     private readonly Func<ProcessStartInfo, Process?> _startProcess = startProcess ?? (info => Process.Start(info));
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.Now);
@@ -51,8 +61,12 @@ public sealed class LauncherService(
     private readonly Lock _sync = new();
     private readonly HashSet<Task> _inFlight = [];
     private Task _saveQueue = Task.CompletedTask;
-    private Process? _running;
+    private Process? _runningGame;
+    private Process? _runningStudio;
     private IBackgroundActivityScope? _gameActivity;
+    private IBackgroundActivityScope? _studioActivity;
+    private bool _launchingGame;
+    private bool _launchingStudio;
     private bool _stopping;
     private bool _disposed;
 
@@ -70,7 +84,21 @@ public sealed class LauncherService(
     public GameInstallInfo? ActiveInfo { get; private set; }
 
     /// <summary>The install whose game this app started and that has not exited yet.</summary>
-    public string? RunningInstallId { get; private set; }
+    public string? RunningGameInstallId { get; private set; }
+
+    /// <summary>The install whose Studio this app started and that has not exited yet.</summary>
+    public string? RunningStudioInstallId { get; private set; }
+
+    /// <summary>The install whose game (or Studio) this app started and that has not exited yet.</summary>
+    public string? RunningInstallId => RunningGameInstallId ?? RunningStudioInstallId;
+
+    public bool IsGameRunning { get { lock (_sync) return _runningGame is not null; } }
+    public bool IsStudioRunning { get { lock (_sync) return _runningStudio is not null; } }
+    public bool IsGameBusy { get { lock (_sync) return _launchingGame || _runningGame is not null; } }
+    public bool IsStudioBusy { get { lock (_sync) return _launchingStudio || _runningStudio is not null; } }
+    public bool IsAnyRunning { get { lock (_sync) return _runningGame is not null || _runningStudio is not null; } }
+    public bool IsSlotRunning(LaunchSlot slot) => slot == LaunchSlot.Studio ? IsStudioRunning : IsGameRunning;
+    public bool IsSlotBusy(LaunchSlot slot) => slot == LaunchSlot.Studio ? IsStudioBusy : IsGameBusy;
 
     /// <summary>The last run that ended while the app was open; the launcher page shows it.</summary>
     public SessionReport? LastSession { get; private set; }
@@ -177,97 +205,143 @@ public sealed class LauncherService(
         Changed?.Invoke();
     }
 
-    public async Task LaunchAsync(LaunchOption option, CancellationToken ct = default)
+    public Task<bool> IsSlotExternalProcessRunningAsync(LaunchSlot slot, CancellationToken ct = default)
     {
+        GameInstallInfo? info;
+        GameInstallation? active;
+        lock (_sync)
+        {
+            if (_stopping || _disposed) return Task.FromResult(false);
+            info = ActiveInfo;
+            active = Active;
+        }
+        if (info is null && active is null) return Task.FromResult(false);
+        return Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            var targetInfo = info ?? GameInstallProbe.Probe(active!.Folder, active.Game);
+            return CheckSlotExternalProcessRunning(targetInfo, slot);
+        }, ct);
+    }
+
+    public async Task<LaunchOutcome> LaunchAsync(LaunchOption option, CancellationToken ct = default)
+    {
+        var slot = option.Slot;
         GameInstallation? install;
+        GameInstallInfo? activeInfo;
         lock (_sync)
         {
-            if (_stopping || _disposed) return;
+            if (_stopping || _disposed || Active is null) return LaunchOutcome.Unavailable;
+            if (GetLaunching(slot) || GetRunning(slot) is not null) return LaunchOutcome.AlreadyRunning;
             install = Active;
+            activeInfo = ActiveInfo;
+            SetLaunching(slot, true);
         }
-        if (install is null) return;
-
-        if (install.MatchDisplayResolution)
-            await Task.Run(() => MatchDisplayResolution(install), ct).ConfigureAwait(false);
-
-        var start = new ProcessStartInfo(option.ExePath)
-        {
-            Arguments = option.Arguments,
-            WorkingDirectory = install.Folder,
-            UseShellExecute = false,
-        };
-        var started = _now();
-        var process = _startProcess(start) ?? throw new InvalidOperationException($"'{option.ExePath}' did not start.");
-
-        var exitHandled = 0;
-        void HandleExited()
-        {
-            if (Interlocked.Exchange(ref exitHandled, 1) != 0) return;
-            bool isCurrent;
-            IBackgroundActivityScope? finishedActivity = null;
-            lock (_sync)
-            {
-                isCurrent = ReferenceEquals(_running, process);
-                if (isCurrent)
-                {
-                    _running = null;
-                    RunningInstallId = null;
-                    finishedActivity = _gameActivity;
-                    _gameActivity = null;
-                }
-            }
-            finishedActivity?.Dispose();
-            if (!isCurrent)
-            {
-                process.Dispose();
-                return;
-            }
-            Changed?.Invoke();
-            _ = TrackAsync(EndSessionAsync(install, option, process, started));
-        }
-
-        var activity = _activities.Begin("launcher-game", _gameRunningTitle(), cancel: null, detail: install.Name);
-        Process? previous;
-        IBackgroundActivityScope? previousActivity;
-        var rejected = false;
-        lock (_sync)
-        {
-            if (_stopping || _disposed)
-            {
-                rejected = true;
-                previous = null;
-                previousActivity = null;
-            }
-            else
-            {
-                previous = _running;
-                previousActivity = _gameActivity;
-                _running = process;
-                _gameActivity = activity;
-                RunningInstallId = install.Id;
-            }
-        }
-        if (rejected)
-        {
-            activity.Dispose();
-            process.Dispose();
-            return;
-        }
-        previousActivity?.Dispose();
-        previous?.Dispose();
-
-        process.EnableRaisingEvents = true;
-        process.Exited += (_, _) => HandleExited();
         Changed?.Invoke();
-        GameStarted?.Invoke();
 
-        // Close the race window if the process exited before Exited was subscribed.
         try
         {
-            if (process.HasExited) HandleExited();
+            var externalRunning = await Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                var targetInfo = activeInfo ?? GameInstallProbe.Probe(install.Folder, install.Game);
+                return CheckSlotExternalProcessRunning(targetInfo, slot);
+            }, ct).ConfigureAwait(false);
+            if (externalRunning) return LaunchOutcome.AlreadyRunning;
+
+            if (install.MatchDisplayResolution)
+                await Task.Run(() => MatchDisplayResolution(install), ct).ConfigureAwait(false);
+
+            ct.ThrowIfCancellationRequested();
+
+            var start = new ProcessStartInfo(option.ExePath)
+            {
+                Arguments = option.Arguments,
+                WorkingDirectory = install.Folder,
+                UseShellExecute = false,
+            };
+            var started = _now();
+            var process = _startProcess(start) ?? throw new InvalidOperationException($"'{option.ExePath}' did not start.");
+
+            var exitHandled = 0;
+            void HandleExited()
+            {
+                if (Interlocked.Exchange(ref exitHandled, 1) != 0) return;
+                bool isCurrent;
+                IBackgroundActivityScope? finishedActivity = null;
+                lock (_sync)
+                {
+                    isCurrent = ReferenceEquals(GetRunning(slot), process);
+                    if (isCurrent)
+                    {
+                        SetRunning(slot, null);
+                        SetRunningInstallId(slot, null);
+                        finishedActivity = GetActivity(slot);
+                        SetActivity(slot, null);
+                    }
+                }
+                finishedActivity?.Dispose();
+                if (!isCurrent)
+                {
+                    process.Dispose();
+                    return;
+                }
+                Changed?.Invoke();
+                _ = TrackAsync(EndSessionAsync(install, option, process, started));
+            }
+
+            var activityId = slot == LaunchSlot.Studio ? "launcher-studio" : "launcher-game";
+            var activity = _activities.Begin(activityId, _gameRunningTitle(), cancel: null, detail: install.Name);
+            var rejected = false;
+            lock (_sync)
+            {
+                if (_stopping || _disposed)
+                {
+                    rejected = true;
+                }
+                else
+                {
+                    SetRunning(slot, process);
+                    SetActivity(slot, activity);
+                    SetRunningInstallId(slot, install.Id);
+                    SetLaunching(slot, false);
+                }
+            }
+            if (rejected)
+            {
+                activity.Dispose();
+                process.Dispose();
+                return LaunchOutcome.Unavailable;
+            }
+
+            process.EnableRaisingEvents = true;
+            process.Exited += (_, _) => HandleExited();
+            Changed?.Invoke();
+            GameStarted?.Invoke();
+
+            // Close the race window if the process exited before Exited was subscribed.
+            try
+            {
+                if (process.HasExited) HandleExited();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+            {
+            }
+
+            return LaunchOutcome.Started;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        finally
         {
+            var cleared = false;
+            lock (_sync)
+            {
+                if (GetLaunching(slot))
+                {
+                    SetLaunching(slot, false);
+                    cleared = true;
+                }
+            }
+            if (cleared) Changed?.Invoke();
         }
     }
 
@@ -349,13 +423,23 @@ public sealed class LauncherService(
         GameInstallation install,
         GameInstallInfo info,
         CancellationToken ct = default)
+        => RunFullHealthCheckAsync(install, info, slot: null, ct);
+
+    public Task<IReadOnlyList<HealthFinding>> RunFullHealthCheckAsync(
+        GameInstallation install,
+        GameInstallInfo info,
+        LaunchSlot? slot,
+        CancellationToken ct = default)
         => Task.Run<IReadOnlyList<HealthFinding>>(() =>
         {
             ct.ThrowIfCancellationRequested();
             var plugins = info.HasBepInEx ? BepInExPluginCatalog.List(install.Folder, ct) : null;
             ct.ThrowIfCancellationRequested();
             var found = HealthCheck.Run(install, info, plugins).ToList();
-            if (_isAnyGameRunning(info)) found.Insert(0, new HealthFinding(HealthIssue.AlreadyRunning, HealthSeverity.Warning));
+            var alreadyRunning = slot is { } targetSlot
+                ? CheckSlotExternalProcessRunning(info, targetSlot)
+                : CheckSlotExternalProcessRunning(info, LaunchSlot.Game) || CheckSlotExternalProcessRunning(info, LaunchSlot.Studio);
+            if (alreadyRunning) found.Insert(0, new HealthFinding(HealthIssue.AlreadyRunning, HealthSeverity.Warning));
             if (_runsAtLowIntegrity()) found.Add(new HealthFinding(HealthIssue.LowIntegrity, HealthSeverity.Warning));
             return found;
         }, ct);
@@ -433,8 +517,22 @@ public sealed class LauncherService(
 
     /// <summary>Names of the game processes, for spotting one already running before a start.</summary>
     public static bool IsAnyGameRunning(GameInstallInfo info)
+        => IsSlotProcessRunning(info, LaunchSlot.Game) || IsSlotProcessRunning(info, LaunchSlot.Studio);
+
+    /// <summary>Checks whether any process belonging to <paramref name="slot"/> is currently running.</summary>
+    public static bool IsSlotProcessRunning(
+        GameInstallInfo info,
+        LaunchSlot slot,
+        IEnumerable<GameInstallInfo>? allInstalls = null)
     {
-        foreach (var name in info.Options.Select(option => Path.GetFileNameWithoutExtension(option.ExePath)).Distinct(StringComparer.OrdinalIgnoreCase))
+        var infos = allInstalls is null ? new[] { info } : allInstalls.Prepend(info);
+        var names = infos
+            .SelectMany(item => item.Options)
+            .Where(option => option.Slot == slot)
+            .Select(option => Path.GetFileNameWithoutExtension(option.ExePath))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in names)
         {
             var processes = Process.GetProcessesByName(name);
             var running = processes.Length > 0;
@@ -442,6 +540,47 @@ public sealed class LauncherService(
             if (running) return true;
         }
         return false;
+    }
+
+    private bool CheckSlotExternalProcessRunning(GameInstallInfo info, LaunchSlot slot)
+    {
+        if (_isSlotRunning is not null) return _isSlotRunning(info, slot);
+        if (_isAnyGameRunning is not null) return _isAnyGameRunning(info);
+
+        IReadOnlyList<GameInstallation> installs;
+        lock (_sync)
+        {
+            installs = State.Installs;
+        }
+        var allInfos = installs.Select(item => GameInstallProbe.Probe(item.Folder, item.Game)).ToList();
+        return IsSlotProcessRunning(info, slot, allInfos);
+    }
+
+    private Process? GetRunning(LaunchSlot slot) => slot == LaunchSlot.Studio ? _runningStudio : _runningGame;
+    private void SetRunning(LaunchSlot slot, Process? value)
+    {
+        if (slot == LaunchSlot.Studio) _runningStudio = value;
+        else _runningGame = value;
+    }
+
+    private bool GetLaunching(LaunchSlot slot) => slot == LaunchSlot.Studio ? _launchingStudio : _launchingGame;
+    private void SetLaunching(LaunchSlot slot, bool value)
+    {
+        if (slot == LaunchSlot.Studio) _launchingStudio = value;
+        else _launchingGame = value;
+    }
+
+    private IBackgroundActivityScope? GetActivity(LaunchSlot slot) => slot == LaunchSlot.Studio ? _studioActivity : _gameActivity;
+    private void SetActivity(LaunchSlot slot, IBackgroundActivityScope? value)
+    {
+        if (slot == LaunchSlot.Studio) _studioActivity = value;
+        else _gameActivity = value;
+    }
+
+    private void SetRunningInstallId(LaunchSlot slot, string? id)
+    {
+        if (slot == LaunchSlot.Studio) RunningStudioInstallId = id;
+        else RunningGameInstallId = id;
     }
 
     public async Task StopAsync()
@@ -465,21 +604,32 @@ public sealed class LauncherService(
 
     public void Dispose()
     {
-        Process? running;
+        Process? runningGame;
+        Process? runningStudio;
         IBackgroundActivityScope? gameActivity;
+        IBackgroundActivityScope? studioActivity;
         lock (_sync)
         {
             if (_disposed) return;
             _disposed = true;
             _stopping = true;
-            running = _running;
-            _running = null;
+            runningGame = _runningGame;
+            _runningGame = null;
+            runningStudio = _runningStudio;
+            _runningStudio = null;
             gameActivity = _gameActivity;
             _gameActivity = null;
-            RunningInstallId = null;
+            studioActivity = _studioActivity;
+            _studioActivity = null;
+            _launchingGame = false;
+            _launchingStudio = false;
+            RunningGameInstallId = null;
+            RunningStudioInstallId = null;
         }
         gameActivity?.Dispose();
-        running?.Dispose();
+        studioActivity?.Dispose();
+        runningGame?.Dispose();
+        runningStudio?.Dispose();
         store.Dispose();
     }
 

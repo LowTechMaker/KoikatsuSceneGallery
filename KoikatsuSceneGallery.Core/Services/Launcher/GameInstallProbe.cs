@@ -15,10 +15,27 @@ public enum LaunchTarget
     VrTheater,
 }
 
+/// <summary>Independent launcher execution slots: one Game and one Studio may run concurrently.</summary>
+public enum LaunchSlot
+{
+    Game,
+    Studio,
+}
+
+public static class LaunchTargetExtensions
+{
+    public static LaunchSlot ToSlot(this LaunchTarget target) => target switch
+    {
+        LaunchTarget.Studio or LaunchTarget.StudioVr => LaunchSlot.Studio,
+        _ => LaunchSlot.Game,
+    };
+}
+
 /// <summary>One thing the launcher can start: an exe in the game folder and its arguments.</summary>
 public sealed record LaunchOption(LaunchTarget Target, string ExePath, string Arguments = "")
 {
     public bool IsVr => Target is not (LaunchTarget.Game or LaunchTarget.Studio);
+    public LaunchSlot Slot => Target.ToSlot();
 }
 
 /// <summary>What a game folder holds, as far as the launcher cares.</summary>

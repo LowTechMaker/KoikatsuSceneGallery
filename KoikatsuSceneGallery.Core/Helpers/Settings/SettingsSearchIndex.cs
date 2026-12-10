@@ -69,6 +69,7 @@ public static class SettingsSearchIndex
         Card("SC_ModUpdateAutoCheck", Folders),
         Card("SC_ModUpdateToken", Folders),
         Heading("ModUpdates_SourcesHeader", Folders),
+        Heading("ModUpdates_IgnoredHeader", Folders),
         Heading("Settings_LauncherHeader", Launcher),
         Card("SC_LauncherInstalls", Launcher),
         Card("SC_LauncherHideVr", Launcher),

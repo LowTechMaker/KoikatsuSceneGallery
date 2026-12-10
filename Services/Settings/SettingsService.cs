@@ -348,6 +348,10 @@ public class SettingsService
         public bool ModUpdateBuiltInEnabled { get; set; } = true;
         /// <summary>The sources the user added (GitHub owners or repositories, web directory listings).</summary>
         public List<ModUpdates.ModUpdateSource> ModUpdateSources { get; set; } = [];
+        /// <summary>Ordered source IDs (including the built-in IllusionMods ID); higher entries take strict priority.</summary>
+        public List<string> ModUpdateSourceOrder { get; set; } = [];
+        /// <summary>Plugins and zipmods the user chose not to update.</summary>
+        public List<ModUpdates.ModUpdateIgnoreEntry> ModUpdateIgnoredItems { get; set; } = [];
         /// <summary>How the updates page groups its list: None, Owner, Repository, Kind or Date.</summary>
         public string ModUpdateGrouping { get; set; } = "None";
         /// <summary>

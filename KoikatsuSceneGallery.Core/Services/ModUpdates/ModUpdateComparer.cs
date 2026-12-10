@@ -14,12 +14,11 @@ public static class ModUpdateComparer
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(sources);
 
-        // Keep source order for the tie-break (built-in source first, then the order they were given in).
+        // Strict source priority: follow the order the sources were given in.
         var ordered = sources.ToList();
         var sourceRank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < ordered.Count; i++)
             sourceRank.TryAdd(ordered[i].SourceId, i);
-        var builtInRank = sourceRank.GetValueOrDefault(ModUpdateSource.BuiltInId, int.MaxValue);
 
         var candidates = new List<ModUpdateCandidate>();
         var remotes = ordered.SelectMany(result => result.Artifacts).ToList();
@@ -41,7 +40,6 @@ public static class ModUpdateComparer
 
             RemoteArtifact? best = null;
             var bestRank = int.MaxValue;
-            var bestBuiltIn = false;
 
             foreach (var remote in remotes)
             {
@@ -51,24 +49,10 @@ public static class ModUpdateComparer
                 if (ModVersion.Compare(remote.Version, installed.Version) <= 0) continue;
 
                 var rank = sourceRank.GetValueOrDefault(remote.SourceId, int.MaxValue);
-                var isBuiltIn = string.Equals(remote.SourceId, ModUpdateSource.BuiltInId, StringComparison.OrdinalIgnoreCase);
-
-                if (best is null)
+                if (best is null || rank < bestRank || (rank == bestRank && ModVersion.Compare(remote.Version, best.Version) > 0))
                 {
                     best = remote;
                     bestRank = rank;
-                    bestBuiltIn = isBuiltIn;
-                    continue;
-                }
-
-                var comparison = ModVersion.Compare(remote.Version, best.Version);
-                var better = comparison > 0
-                             || (comparison == 0 && ((isBuiltIn && !bestBuiltIn) || (isBuiltIn == bestBuiltIn && rank < bestRank)));
-                if (better)
-                {
-                    best = remote;
-                    bestRank = rank;
-                    bestBuiltIn = isBuiltIn;
                 }
             }
 

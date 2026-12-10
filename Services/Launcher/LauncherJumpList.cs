@@ -97,7 +97,10 @@ internal static class LauncherJumpList
         {
             var state = await new LauncherStateStore(stateFile).LoadAsync(null, null);
             if (state.Installs.FirstOrDefault(install => install.Id == id) is not { } install) return false;
-            if (GameInstallProbe.Probe(install.Folder, install.Game).Option(target) is not { } option) return false;
+            var info = GameInstallProbe.Probe(install.Folder, install.Game);
+            if (info.Option(target) is not { } option) return false;
+            var allInfos = state.Installs.Select(item => GameInstallProbe.Probe(item.Folder, item.Game));
+            if (LauncherService.IsSlotProcessRunning(info, option.Slot, allInfos)) return true;
             using var _ = Process.Start(new ProcessStartInfo(option.ExePath)
             {
                 Arguments = option.Arguments,

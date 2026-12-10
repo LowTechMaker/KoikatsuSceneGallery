@@ -604,8 +604,7 @@ public partial class App : Application
             _logger,
             LauncherPlatform.CurrentUserRegistry,
             LauncherPlatform.DisplaySize,
-            LauncherService.IsAnyGameRunning,
-            () => LauncherPlatform.RunsAtLowIntegrity,
+            runsAtLowIntegrity: () => LauncherPlatform.RunsAtLowIntegrity,
             activities: _activityCenter,
             gameRunningTitle: () => UiText.Get("Activity_LauncherRunning"));
         _launcher.LoadAsync(config?.KoikatsuGameFolder, config?.KoikatsuSunshineGameFolder, AppShutdownToken)

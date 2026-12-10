@@ -76,15 +76,17 @@ internal sealed class MissingModsPanel : StackPanel
             if (version != _version) return;
         }
 
-        var own = _installed.Check(required.Own);
-        var embedded = _installed.Check(required.Embedded);
+        var own = _installed.Check(required.OwnDetails);
+        var embedded = _installed.Check(required.EmbeddedDetails);
         if (own.State == ModAvailabilityState.Scanning) { Display([]); return; }
         if (own.State == ModAvailabilityState.NotConfigured) { Display([Note(UiText.Get("Mods_NotConfigured"))]); return; }
 
         var parts = new List<UIElement>();
         if (own.Missing.Count > 0 || embedded.Missing.Count > 0)
             parts.Add(CompactMissingCard(own.Missing, embedded.Missing));
-        else
+        if (own.Outdated.Count > 0 || embedded.Outdated.Count > 0)
+            parts.Add(CompactOutdatedCard(own.Outdated, embedded.Outdated));
+        if (parts.Count == 0)
             parts.Add(Note(UiText.Format("Mods_AllInstalled", all.Length)));
         Display(parts);
     }
@@ -105,7 +107,35 @@ internal sealed class MissingModsPanel : StackPanel
             (true, false) => UiText.Format("Mods_Missing", own.Count),
             _ => UiText.Format("Mods_MissingEmbedded", embedded.Count),
         };
+        return CompactAlertCard(headerText, "Mods_MissingHint", own, embedded, allMissing, "Mods_Missing", "Mods_MissingEmbedded");
+    }
 
+    private static UIElement CompactOutdatedCard(IReadOnlyList<OutdatedMod> own, IReadOnlyList<OutdatedMod> embedded)
+    {
+        string[] ownLines = [.. own.Select(FormatOutdated)];
+        string[] embeddedLines = [.. embedded.Select(FormatOutdated)];
+        string[] allOutdated = [.. own.Concat(embedded).DistinctBy(m => m.Guid, StringComparer.OrdinalIgnoreCase).Select(FormatOutdated)];
+        var headerText = (own.Count > 0, embedded.Count > 0) switch
+        {
+            (true, true) => UiText.Format("Mods_Outdated", allOutdated.Length),
+            (true, false) => UiText.Format("Mods_Outdated", own.Count),
+            _ => UiText.Format("Mods_OutdatedEmbedded", embedded.Count),
+        };
+        return CompactAlertCard(headerText, "Mods_OutdatedHint", ownLines, embeddedLines, allOutdated, "Mods_Outdated", "Mods_OutdatedEmbedded");
+    }
+
+    private static string FormatOutdated(OutdatedMod mod)
+        => string.IsNullOrWhiteSpace(mod.InstalledVersion) ? mod.Guid : $"{mod.Guid} (v{mod.InstalledVersion})";
+
+    private static UIElement CompactAlertCard(
+        string headerText,
+        string hintKey,
+        IReadOnlyList<string> own,
+        IReadOnlyList<string> embedded,
+        IReadOnlyList<string> allCopyLines,
+        string ownGroupKey,
+        string embeddedGroupKey)
+    {
         var header = new Grid { ColumnSpacing = 8 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -128,7 +158,7 @@ internal sealed class MissingModsPanel : StackPanel
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        copy.Click += (_, _) => DetailNavigationHelper.CopyText(string.Join(Environment.NewLine, allMissing));
+        copy.Click += (_, _) => DetailNavigationHelper.CopyText(string.Join(Environment.NewLine, allCopyLines));
         Grid.SetColumn(copy, 1);
         header.Children.Add(copy);
 
@@ -136,8 +166,8 @@ internal sealed class MissingModsPanel : StackPanel
         if (own.Count > 0 && embedded.Count > 0)
         {
             var groups = new StackPanel { Spacing = 4 };
-            groups.Children.Add(LabeledGuids("Mods_Missing", own));
-            groups.Children.Add(LabeledGuids("Mods_MissingEmbedded", embedded));
+            groups.Children.Add(LabeledGuids(ownGroupKey, own));
+            groups.Children.Add(LabeledGuids(embeddedGroupKey, embedded));
             listContent = groups;
         }
         else
@@ -165,7 +195,7 @@ internal sealed class MissingModsPanel : StackPanel
             Padding = new Thickness(10, 8, 10, 8),
             Child = content,
         };
-        ToolTipService.SetToolTip(card, UiText.Get("Mods_MissingHint"));
+        ToolTipService.SetToolTip(card, UiText.Get(hintKey));
         return card;
     }
 

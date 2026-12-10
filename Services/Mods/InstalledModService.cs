@@ -70,6 +70,11 @@ internal sealed class InstalledModService
             ? ModAvailabilityChecker.Check(required, _snapshots)
             : ModAvailability.Of(_state);
 
+    public ModAvailability Check(IEnumerable<CardModRequirement> required)
+        => _state == ModAvailabilityState.Ready
+            ? ModAvailabilityChecker.Check(required, _snapshots)
+            : ModAvailability.Of(_state);
+
     private async Task ScanAsync(bool force, bool respectSwitch, CancellationToken ct)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -100,7 +105,7 @@ internal sealed class InstalledModService
             {
                 var previous = saved.FirstOrDefault(game => game.Game == target.Game.ToString()
                     && string.Equals(game.ModsDirectory, target.ModsDirectory, StringComparison.OrdinalIgnoreCase))?.Files ?? [];
-                var files = InstalledModCatalog.Scan(target.ModsDirectory, previous, ZipmodManifestReader.TryRead, ct);
+                var files = InstalledModCatalog.Scan(target.ModsDirectory, previous, ZipmodManifestReader.TryReadWithSlots, ct);
                 return new InstalledModSnapshot(target.Game, target.ModsDirectory, files);
             }).ToList(), ct).ConfigureAwait(false);
 

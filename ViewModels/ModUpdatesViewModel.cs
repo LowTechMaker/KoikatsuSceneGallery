@@ -32,6 +32,7 @@ public sealed partial class ModUpdateRow : ObservableObject
         KindText = UiText.Get(installed.Kind == ArtifactKind.Plugin ? "ModUpdates_KindPlugin" : "ModUpdates_KindZipmod");
         Versions = UiText.Format("ModUpdates_RowVersions", installed.Version ?? "?", remote.Version);
         FileName = installed.FileName;
+        IgnoreKey = ModUpdateIgnoreKey.Of(candidate);
 
         var origin = remote.Origin;
         OwnerKey = origin?.Owner ?? sourceName;
@@ -59,6 +60,7 @@ public sealed partial class ModUpdateRow : ObservableObject
         KindText = UiText.Get("ModUpdates_KindAppPlugin");
         Versions = UiText.Format("ModUpdates_RowVersions", update.CurrentVersion, update.NewVersion);
         FileName = update.Id;
+        IgnoreKey = ModUpdateIgnoreKey.OfAppPlugin(update.Id);
         OwnerKey = "SceneGallery";
         RepositoryKey = "SceneGallery";
         PageUrl = TryHttpUri(update.DownloadUrl);
@@ -72,6 +74,10 @@ public sealed partial class ModUpdateRow : ObservableObject
     public string KindText { get; }
     public string Versions { get; }
     public string FileName { get; }
+    public string IgnoreKey { get; }
+
+    public ModUpdateIgnoreEntry ToIgnoreEntry()
+        => new(IgnoreKey, Name, KindText, HasDistinctFileName ? FileName : (HasDetail ? Detail : null));
     /// <summary>Shown alongside the name when the DLL/zipmod filename differs from the display name (helps distinguish duplicate-name plugins).</summary>
     public bool HasDistinctFileName => !string.IsNullOrWhiteSpace(FileName) && !FileName.Equals(Name, StringComparison.OrdinalIgnoreCase);
     /// <summary>Where the new version comes from: repository (or web folder), release, publish date.</summary>
@@ -160,12 +166,14 @@ public sealed class ModUpdateGroup(string header, IEnumerable<ModUpdateRow> rows
 /// <summary>One update source with what the last check said about it.</summary>
 public sealed class ModUpdateSourceRow
 {
-    internal ModUpdateSourceRow(ModUpdateSource source, SourceFailure? failure)
+    internal ModUpdateSourceRow(ModUpdateSource source, SourceFailure? failure, bool canMoveUp = false, bool canMoveDown = false)
     {
         Id = source.Id;
         Location = source.Location;
         IsBuiltIn = source.IsBuiltIn;
         Enabled = source.Enabled;
+        CanMoveUp = canMoveUp;
+        CanMoveDown = canMoveDown;
         KindText = UiText.Get(source.Kind switch
         {
             ModUpdateSourceKind.GitHubOwner => "ModUpdates_SourceKindOwner",
@@ -180,6 +188,8 @@ public sealed class ModUpdateSourceRow
     public string KindText { get; }
     public bool IsBuiltIn { get; }
     public bool CanRemove => !IsBuiltIn;
+    public bool CanMoveUp { get; }
+    public bool CanMoveDown { get; }
     public bool Enabled { get; }
     public string Problem { get; }
     public bool HasProblem => Problem.Length > 0;
@@ -341,6 +351,8 @@ public sealed partial class ModUpdatesViewModel : ObservableObject, IDisposable
 
     public void RemoveSource(string id) => _settings.RemoveModUpdateSource(id);
 
+    public void IgnoreRow(ModUpdateRow row) => _settings.IgnoreModUpdate(row.ToIgnoreEntry());
+
     public void SetSourceEnabled(string id, bool enabled) => _settings.SetModUpdateSourceEnabled(id, enabled);
 
     internal static (ModUpdateSourceKind Kind, string Location)? ParseSource(string text)
@@ -440,9 +452,9 @@ public sealed partial class ModUpdatesViewModel : ObservableObject, IDisposable
         var names = sources.ToDictionary(source => source.Id, source => source.Location);
 
         Updates.Clear();
-        foreach (var update in _service.AppPluginUpdates)
+        foreach (var update in _service.GetVisibleAppPluginUpdates())
             Updates.Add(new ModUpdateRow(update));
-        foreach (var candidate in result?.Updates ?? [])
+        foreach (var candidate in _service.GetVisibleCandidates())
             Updates.Add(new ModUpdateRow(candidate, names.GetValueOrDefault(candidate.Remote.SourceId, candidate.Remote.SourceId)));
         HasUpdates = Updates.Count > 0;
         HasInstallable = Updates.Any(row => row.IsInstallable);

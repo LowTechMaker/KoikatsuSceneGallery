@@ -2530,6 +2530,9 @@
   <data name="Mods_Missing" xml:space="preserve"><value>缺少的 Mod（{0}）</value></data>
   <data name="Mods_MissingEmbedded" xml:space="preserve"><value>場景內角色缺少的 Mod（{0}）</value></data>
   <data name="Mods_MissingHint" xml:space="preserve"><value>已安裝的 zipmod 中找不到這些 GUID。</value></data>
+  <data name="Mods_Outdated" xml:space="preserve"><value>{0} 個模組版本過舊</value></data>
+  <data name="Mods_OutdatedEmbedded" xml:space="preserve"><value>角色使用 {0} 個版本過舊的模組</value></data>
+  <data name="Mods_OutdatedHint" xml:space="preserve"><value>這些模組已安裝，但缺少此卡片引用的部分道具 Slot，可能是已安裝版本過舊，更新模組即可修復。</value></data>
   <data name="Mods_Scanning" xml:space="preserve"><value>正在檢查已安裝的 Mod…</value></data>
   <data name="Mods_NotConfigured" xml:space="preserve"><value>請在設定中指定遊戲資料夾，才能檢查缺少的 Mod。</value></data>
   <data name="Mods_AllInstalled" xml:space="preserve"><value>此卡片需要的 {0} 個 Mod 都已安裝。</value></data>
@@ -2614,6 +2617,9 @@
   <data name="Launcher_NoInstallHint" xml:space="preserve"><value>新增一份即可從這裡啟動遊戲</value></data>
   <data name="Launcher_SetUp" xml:space="preserve"><value>設定</value></data>
   <data name="Launcher_Running" xml:space="preserve"><value>執行中</value></data>
+  <data name="Launcher_StudioRunning" xml:space="preserve"><value>Studio 執行中</value></data>
+  <data name="Launcher_GameAlreadyRunning" xml:space="preserve"><value>遊戲已在執行中，無法同時啟動兩個遊戲。</value></data>
+  <data name="Launcher_StudioAlreadyRunning" xml:space="preserve"><value>Studio 已在執行中，無法同時啟動兩個 Studio。</value></data>
   <data name="Launcher_Start" xml:space="preserve"><value>開始遊戲</value></data>
   <data name="Launcher_ManageInstalls" xml:space="preserve"><value>管理安裝…</value></data>
   <data name="Launcher_NothingElse" xml:space="preserve"><value>沒有其他可啟動的程式</value></data>
@@ -2759,15 +2765,23 @@
   <data name="ModUpdates_List.AutomationProperties.Name" xml:space="preserve"><value>可用的更新</value></data>
   <data name="ModUpdates_Install.Content" xml:space="preserve"><value>下載並安裝</value></data>
   <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>更新來源</value></data>
-  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>預設會檢查 GitHub 上的 IllusionMods（可關閉）。可以加入 GitHub 擁有者或儲存庫（owner/repo 或 github.com 連結），或列出模組檔案的網頁資料夾（http(s) 連結）。</value></data>
+  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>預設會檢查 GitHub 上的 IllusionMods（可關閉）。越靠上的來源優先級越高，可拖曳或點擊上下鍵調整順序。可以加入 GitHub 擁有者或儲存庫（owner/repo 或 github.com 連結），或列出模組檔案的網頁資料夾（http(s) 連結）。</value></data>
   <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>每日自動檢查</value></data>
   <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>移除來源</value></data>
+  <data name="ModUpdates_MoveUp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上移</value></data>
+  <data name="ModUpdates_MoveDown.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>下移</value></data>
   <data name="ModUpdates_NewSource.Header" xml:space="preserve"><value>加入來源</value></data>
   <data name="ModUpdates_NewSource.PlaceholderText" xml:space="preserve"><value>擁有者、owner/repo、github.com 連結或網頁資料夾連結</value></data>
   <data name="ModUpdates_AddSource.Content" xml:space="preserve"><value>加入</value></data>
   <data name="ModUpdates_Token.Header" xml:space="preserve"><value>GitHub token（選填）</value></data>
   <data name="ModUpdates_Token.PlaceholderText" xml:space="preserve"><value>可提高 GitHub 每小時 60 次的請求上限；以目前 Windows 使用者加密保存</value></data>
   <data name="ModUpdates_RowVersions" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ModUpdates_IgnoreUpdate.Text" xml:space="preserve"><value>不要更新</value></data>
+  <data name="ModUpdates_IgnoredToast" xml:space="preserve"><value>已停止更新「{0}」，可在設定中解除。</value></data>
+  <data name="ModUpdates_IgnoredHeader.Text" xml:space="preserve"><value>不更新清單</value></data>
+  <data name="ModUpdates_IgnoredDesc.Text" xml:space="preserve"><value>已設定為不要更新的插件與模組；解除後會重新顯示其更新。</value></data>
+  <data name="ModUpdates_IgnoredEmpty.Text" xml:space="preserve"><value>目前沒有停用更新的項目。在更新頁面於項目上按右鍵即可選擇不要更新。</value></data>
+  <data name="ModUpdates_Unignore.Content" xml:space="preserve"><value>解除</value></data>
   <data name="ModUpdates_KindAppPlugin" xml:space="preserve"><value>SceneGallery 外掛</value></data>
   <data name="ModUpdates_Published" xml:space="preserve"><value>{0} 發佈</value></data>
   <data name="ModUpdates_Supports" xml:space="preserve"><value>適用：{0}</value></data>

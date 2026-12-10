@@ -95,6 +95,13 @@ public sealed partial class ModUpdatesPage : Page
         UiEventGuard.Run(_logger, "ModUpdates.Install", () => InstallAsync([row]));
     }
 
+    private void IgnoreOne_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not ModUpdateRow row) return;
+        ViewModel.IgnoreRow(row);
+        AppToast.Show(UiText.Format("ModUpdates_IgnoredToast", row.Name), InfoBarSeverity.Informational, key: "mod-updates-ignore");
+    }
+
     private async Task InstallAsync(IReadOnlyList<ModUpdateRow>? rows)
     {
         if (_installFlowActive) return;

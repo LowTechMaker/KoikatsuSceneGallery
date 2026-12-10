@@ -265,12 +265,82 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>The sources the user added; the built-in one is not in this list (<see cref="GetModUpdateSources"/> adds it).</summary>
     public IReadOnlyList<ModUpdateSource> ModUpdateUserSources { get; private set; } = [];
 
+    private readonly Lock _modUpdateIgnoreSync = new();
+    private readonly Lock _modUpdateSourceOrderSync = new();
+    private List<ModUpdateIgnoreEntry> _modUpdateIgnoredItems = [];
+    private List<string> _modUpdateSourceOrder = [];
+
     /// <summary>Raised when a setting that changes which sources are checked, or how, changed.</summary>
     public event Action? ModUpdateSettingsChanged;
 
-    /// <summary>Every source in check order: the built-in one first, then the user's.</summary>
+    public IReadOnlyList<ModUpdateIgnoreEntry> GetIgnoredModUpdates()
+    {
+        lock (_modUpdateIgnoreSync) return [.. _modUpdateIgnoredItems];
+    }
+
+    public bool IsModUpdateIgnored(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return false;
+        lock (_modUpdateIgnoreSync) return _modUpdateIgnoredItems.Any(entry => ModUpdateIgnoreKey.Comparer.Equals(entry.Key, key));
+    }
+
+    public bool IgnoreModUpdate(ModUpdateIgnoreEntry entry)
+    {
+        if (string.IsNullOrWhiteSpace(entry.Key)) return false;
+        lock (_modUpdateIgnoreSync)
+        {
+            if (_modUpdateIgnoredItems.Any(existing => ModUpdateIgnoreKey.Comparer.Equals(existing.Key, entry.Key)))
+                return false;
+            _modUpdateIgnoredItems.Add(entry);
+        }
+        if (!_isLoading)
+        {
+            ScheduleSave();
+            ModUpdateSettingsChanged?.Invoke();
+        }
+        return true;
+    }
+
+    public bool UnignoreModUpdate(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return false;
+        bool removed;
+        lock (_modUpdateIgnoreSync)
+        {
+            removed = _modUpdateIgnoredItems.RemoveAll(entry => ModUpdateIgnoreKey.Comparer.Equals(entry.Key, key)) > 0;
+        }
+        if (!removed) return false;
+        if (!_isLoading)
+        {
+            ScheduleSave();
+            ModUpdateSettingsChanged?.Invoke();
+        }
+        return true;
+    }
+
+    /// <summary>Every source in check priority order (highest first).</summary>
     public IReadOnlyList<ModUpdateSource> GetModUpdateSources()
-        => [ModUpdateSource.BuiltIn with { Enabled = ModUpdateBuiltInEnabled }, .. ModUpdateUserSources];
+    {
+        ModUpdateSource[] all = [ModUpdateSource.BuiltIn with { Enabled = ModUpdateBuiltInEnabled }, .. ModUpdateUserSources];
+        List<string> order;
+        lock (_modUpdateSourceOrderSync)
+        {
+            if (_modUpdateSourceOrder.Count == 0) return all;
+            order = [.. _modUpdateSourceOrder];
+        }
+
+        var byId = all.ToDictionary(source => source.Id, StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ModUpdateSource>(all.Length);
+        foreach (var id in order)
+        {
+            if (byId.Remove(id, out var source)) ordered.Add(source);
+        }
+        foreach (var remaining in all)
+        {
+            if (byId.ContainsKey(remaining.Id)) ordered.Add(remaining);
+        }
+        return ordered;
+    }
 
     /// <summary>Adds a source unless one with the same kind and location is already there.</summary>
     public bool AddModUpdateSource(ModUpdateSourceKind kind, string location)
@@ -280,7 +350,12 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         if (GetModUpdateSources().Any(source => source.Kind == kind
                 && string.Equals(source.Location, location, StringComparison.OrdinalIgnoreCase)))
             return false;
-        ModUpdateUserSources = [.. ModUpdateUserSources, new ModUpdateSource(Guid.NewGuid().ToString("N"), kind, location)];
+        var added = new ModUpdateSource(Guid.NewGuid().ToString("N"), kind, location);
+        ModUpdateUserSources = [.. ModUpdateUserSources, added];
+        lock (_modUpdateSourceOrderSync)
+        {
+            if (_modUpdateSourceOrder.Count > 0) _modUpdateSourceOrder.Add(added.Id);
+        }
         OnModUpdateSourcesChanged();
         return true;
     }
@@ -289,7 +364,56 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (ModUpdateUserSources.All(source => source.Id != id)) return;
         ModUpdateUserSources = [.. ModUpdateUserSources.Where(source => source.Id != id)];
+        lock (_modUpdateSourceOrderSync)
+        {
+            _modUpdateSourceOrder.RemoveAll(existing => string.Equals(existing, id, StringComparison.OrdinalIgnoreCase));
+        }
         OnModUpdateSourcesChanged();
+    }
+
+    public bool MoveModUpdateSource(string id, int delta)
+    {
+        if (delta == 0 || string.IsNullOrWhiteSpace(id)) return false;
+        var current = GetModUpdateSources().Select(source => source.Id).ToList();
+        var index = current.FindIndex(existing => string.Equals(existing, id, StringComparison.OrdinalIgnoreCase));
+        var targetIndex = index + delta;
+        if (index < 0 || targetIndex < 0 || targetIndex >= current.Count) return false;
+        var item = current[index];
+        current.RemoveAt(index);
+        current.Insert(targetIndex, item);
+        return ReorderModUpdateSources(current);
+    }
+
+    public bool ReorderModUpdateSources(IReadOnlyList<string> orderedIds)
+    {
+        List<string> validIds = [ModUpdateSource.BuiltInId, .. ModUpdateUserSources.Select(source => source.Id)];
+        var validSet = new HashSet<string>(validIds, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var normalized = new List<string>(validIds.Count);
+
+        foreach (var id in orderedIds)
+        {
+            if (validSet.Contains(id) && seen.Add(id)) normalized.Add(id);
+        }
+        foreach (var id in validIds)
+        {
+            if (seen.Add(id)) normalized.Add(id);
+        }
+
+        var currentOrder = GetModUpdateSources().Select(source => source.Id).ToList();
+        if (currentOrder.SequenceEqual(normalized, StringComparer.OrdinalIgnoreCase)) return false;
+
+        lock (_modUpdateSourceOrderSync)
+        {
+            _modUpdateSourceOrder = normalized;
+        }
+        OnModUpdateSourcesChanged();
+        return true;
+    }
+
+    private List<string> GetModUpdateSourceOrder()
+    {
+        lock (_modUpdateSourceOrderSync) return [.. _modUpdateSourceOrder];
     }
 
     public void SetModUpdateSourceEnabled(string id, bool enabled)
@@ -875,6 +999,18 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             ModUpdateAutoCheck = config.ModUpdateAutoCheck;
             ModUpdateBuiltInEnabled = config.ModUpdateBuiltInEnabled;
             ModUpdateUserSources = [.. (config.ModUpdateSources ?? []).Where(source => source is { Id.Length: > 0, Location.Length: > 0 } && !source.IsBuiltIn)];
+            lock (_modUpdateSourceOrderSync)
+            {
+                _modUpdateSourceOrder = [.. (config.ModUpdateSourceOrder ?? [])
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)];
+            }
+            lock (_modUpdateIgnoreSync)
+            {
+                _modUpdateIgnoredItems = [.. (config.ModUpdateIgnoredItems ?? [])
+                    .Where(entry => entry is { Key.Length: > 0, DisplayName.Length: > 0 })
+                    .DistinctBy(entry => entry.Key, ModUpdateIgnoreKey.Comparer)];
+            }
             OnPropertyChanged(nameof(ModUpdateUserSources));
             ModUpdateGrouping = config.ModUpdateGrouping is { Length: > 0 } grouping ? grouping : "None";
             // Only the field name is logged when the token cannot be decrypted (another user or computer).
@@ -1214,6 +1350,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ModUpdateAutoCheck = ModUpdateAutoCheck,
         ModUpdateBuiltInEnabled = ModUpdateBuiltInEnabled,
         ModUpdateSources = [.. ModUpdateUserSources],
+        ModUpdateSourceOrder = GetModUpdateSourceOrder(),
+        ModUpdateIgnoredItems = [.. GetIgnoredModUpdates()],
         ModUpdateGrouping = ModUpdateGrouping,
         ModUpdateGitHubToken = DpapiSecretProtector.Protect(ModUpdateGitHubToken.Trim()) ?? string.Empty,
         ArtworkSubfolderThreshold = (int)ArtworkSubfolderThreshold,

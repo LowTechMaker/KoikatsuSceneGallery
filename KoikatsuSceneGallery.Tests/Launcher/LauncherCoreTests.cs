@@ -84,6 +84,19 @@ public sealed class LauncherCoreTests : IDisposable
         Assert.NotNull(GameInstallProbe.Probe(_root).KKManagerPath);
     }
 
+    [Theory]
+    [InlineData(LaunchTarget.Game, LaunchSlot.Game)]
+    [InlineData(LaunchTarget.GameVr, LaunchSlot.Game)]
+    [InlineData(LaunchTarget.OfficialVr, LaunchSlot.Game)]
+    [InlineData(LaunchTarget.VrTheater, LaunchSlot.Game)]
+    [InlineData(LaunchTarget.Studio, LaunchSlot.Studio)]
+    [InlineData(LaunchTarget.StudioVr, LaunchSlot.Studio)]
+    public void LaunchTargetToSlotAndOptionSlotMapCorrectly(LaunchTarget target, LaunchSlot expected)
+    {
+        Assert.Equal(expected, target.ToSlot());
+        Assert.Equal(expected, new LaunchOption(target, @"C:\game\app.exe").Slot);
+    }
+
     // ------------------------------------------------------------ setup.xml
 
     [Fact]

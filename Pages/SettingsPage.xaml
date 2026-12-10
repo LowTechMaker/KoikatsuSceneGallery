@@ -8,6 +8,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:KoikatsuSceneGallery.Pages"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:modUpdates="using:KoikatsuSceneGallery.Services.ModUpdates"
     xmlns:viewmodels="using:KoikatsuSceneGallery.ViewModels"
     mc:Ignorable="d">
 
@@ -539,16 +540,32 @@
                                         TextWrapping="Wrap" />
                                 </StackPanel>
 
-                                <ItemsControl ItemsSource="{x:Bind ModUpdateSources}">
-                                    <ItemsControl.ItemTemplate>
+                                <ListView
+                                    AllowDrop="True"
+                                    CanDragItems="True"
+                                    CanReorderItems="True"
+                                    DragItemsCompleted="ModUpdateSources_DragItemsCompleted"
+                                    ItemContainerStyle="{StaticResource SettingsListItemStyle}"
+                                    ItemsSource="{x:Bind ModUpdateSources}"
+                                    ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                    ScrollViewer.VerticalScrollMode="Disabled"
+                                    SelectionMode="None">
+                                    <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="viewmodels:ModUpdateSourceRow">
                                             <Grid Padding="0,4" ColumnSpacing="{StaticResource Space12}">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
+                                                <FontIcon
+                                                    VerticalAlignment="Center"
+                                                    FontSize="{StaticResource IconSize}"
+                                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                    Glyph="&#xE76F;" />
                                                 <ToggleSwitch
+                                                    Grid.Column="1"
                                                     MinWidth="0"
                                                     VerticalAlignment="Center"
                                                     AutomationProperties.Name="{x:Bind Location}"
@@ -557,7 +574,7 @@
                                                     OnContent=""
                                                     Tag="{x:Bind Id}"
                                                     Toggled="ModUpdateSourceEnabled_Toggled" />
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space4}">
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="{StaticResource Space4}">
                                                     <TextBlock Text="{x:Bind Location}" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock
                                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -570,19 +587,33 @@
                                                         TextWrapping="Wrap"
                                                         Visibility="{x:Bind HasProblem}" />
                                                 </StackPanel>
-                                                <Button
-                                                    x:Uid="ModUpdates_RemoveSource"
-                                                    Grid.Column="2"
-                                                    VerticalAlignment="Center"
-                                                    Click="ModUpdateRemoveSource_Click"
-                                                    Tag="{x:Bind Id}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE74D;" />
-                                                </Button>
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space4}" VerticalAlignment="Center">
+                                                    <Button
+                                                        x:Uid="ModUpdates_MoveUp"
+                                                        Click="ModUpdateMoveSourceUp_Click"
+                                                        IsEnabled="{x:Bind CanMoveUp}"
+                                                        Tag="{x:Bind Id}">
+                                                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE70E;" />
+                                                    </Button>
+                                                    <Button
+                                                        x:Uid="ModUpdates_MoveDown"
+                                                        Click="ModUpdateMoveSourceDown_Click"
+                                                        IsEnabled="{x:Bind CanMoveDown}"
+                                                        Tag="{x:Bind Id}">
+                                                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE70D;" />
+                                                    </Button>
+                                                    <Button
+                                                        x:Uid="ModUpdates_RemoveSource"
+                                                        Click="ModUpdateRemoveSource_Click"
+                                                        Tag="{x:Bind Id}"
+                                                        Visibility="{x:Bind CanRemove}">
+                                                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE74D;" />
+                                                    </Button>
+                                                </StackPanel>
                                             </Grid>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </ListView.ItemTemplate>
+                                </ListView>
 
                                 <Grid ColumnSpacing="{StaticResource Space8}">
                                     <Grid.ColumnDefinitions>
@@ -601,6 +632,69 @@
                                         AutomationProperties.AutomationId="ModUpdatesAddSourceButton"
                                         Click="ModUpdateAddSource_Click" />
                                 </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border
+                            Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource OverlayCornerRadius}">
+                            <StackPanel Spacing="{StaticResource Space12}">
+                                <StackPanel Spacing="{StaticResource Space4}">
+                                    <TextBlock x:Uid="ModUpdates_IgnoredHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock
+                                        x:Uid="ModUpdates_IgnoredDesc"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <TextBlock
+                                    x:Name="ModUpdateIgnoredEmptyText"
+                                    x:Uid="ModUpdates_IgnoredEmpty"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+
+                                <ItemsControl ItemsSource="{x:Bind IgnoredModUpdates}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="modUpdates:ModUpdateIgnoreEntry">
+                                            <Grid Padding="0,4" ColumnSpacing="{StaticResource Space12}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space4}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
+                                                        <Border
+                                                            Padding="{StaticResource BadgePadding}"
+                                                            VerticalAlignment="Center"
+                                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                            CornerRadius="{ThemeResource ControlCornerRadius}">
+                                                            <TextBlock
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                                Text="{x:Bind KindLabel}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{x:Bind Detail}"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        Visibility="{x:Bind HasDetail}" />
+                                                </StackPanel>
+                                                <Button
+                                                    x:Uid="ModUpdates_Unignore"
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Click="ModUpdateUnignore_Click"
+                                                    Tag="{x:Bind Key}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
 

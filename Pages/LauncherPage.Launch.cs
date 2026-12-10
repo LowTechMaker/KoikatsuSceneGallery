@@ -41,6 +41,16 @@ public sealed partial class LauncherPage
     /// </summary>
     private async Task LaunchGameAsync(LaunchOption option)
     {
+        if (_stage.Phase == LauncherStagePhase.GameRunningHidden)
+        {
+            var outcome = await _viewModel.LaunchAsync(option);
+            if (outcome == LaunchOutcome.AlreadyRunning)
+                ShowAlreadyRunningToast(option.Slot);
+            ShowImmediateChrome();
+            SyncStageWithGame();
+            return;
+        }
+
         var animate = _onPage && CardMotion.AnimationsEnabled;
         if (!_stage.TryBeginLaunch(animate)) return;
         if (animate)
@@ -61,7 +71,14 @@ public sealed partial class LauncherPage
         if (!_stage.TryTakeStart()) return;
         try
         {
-            await _viewModel.LaunchAsync(option);
+            var outcome = await _viewModel.LaunchAsync(option);
+            if (outcome != LaunchOutcome.Started)
+            {
+                if (_stage.LaunchFailed() == LauncherStageChange.Restored) RestoreFromGame();
+                if (outcome == LaunchOutcome.AlreadyRunning) ShowAlreadyRunningToast(option.Slot);
+                ShowImmediateChrome();
+                return;
+            }
             _stage.LaunchStarted();
         }
         catch
@@ -83,7 +100,7 @@ public sealed partial class LauncherPage
     private void SyncStageWithGame()
     {
         if (!_onPage) return;
-        switch (_stage.Observe(_viewModel.Service.RunningInstallId is not null))
+        switch (_stage.Observe(_viewModel.Service.IsAnyRunning))
         {
             case LauncherStageChange.Hidden:
                 EnterGameRunning();

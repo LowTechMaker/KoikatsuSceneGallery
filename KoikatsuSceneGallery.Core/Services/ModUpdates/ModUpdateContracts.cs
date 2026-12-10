@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace KoikatsuSceneGallery.Services.ModUpdates;
 
 /// <summary>Where a source lists its files.</summary>
@@ -142,3 +144,41 @@ public interface IModUpdateSourceReader
 
 /// <summary>The outcome of installing one update.</summary>
 public sealed record ModUpdateInstallOutcome(ModUpdateCandidate Candidate, bool Succeeded, string? InstalledPath, string? BackupPath, string? Error);
+
+/// <summary>An installed plugin, zipmod, or app plugin the user chose not to update.</summary>
+public sealed record ModUpdateIgnoreEntry
+{
+    [JsonConstructor]
+    public ModUpdateIgnoreEntry(string key, string displayName, string kindLabel, string? detail = null)
+    {
+        Key = key;
+        DisplayName = displayName;
+        KindLabel = kindLabel;
+        Detail = detail;
+    }
+
+    public string Key { get; }
+    public string DisplayName { get; }
+    public string KindLabel { get; }
+    public string? Detail { get; }
+
+    [JsonIgnore]
+    public bool HasDetail => !string.IsNullOrWhiteSpace(Detail);
+}
+
+/// <summary>Stable, case-insensitive ignore keys for update candidates and app plugins.</summary>
+public static class ModUpdateIgnoreKey
+{
+    public static StringComparer Comparer => StringComparer.OrdinalIgnoreCase;
+
+    public static string Of(InstalledArtifact installed)
+    {
+        var prefix = installed.Kind == ArtifactKind.Plugin ? "plugin" : "zipmod";
+        var id = !string.IsNullOrWhiteSpace(installed.Guid) ? installed.Guid : installed.FileName;
+        return $"{prefix}:{installed.Game}:{id}";
+    }
+
+    public static string Of(ModUpdateCandidate candidate) => Of(candidate.Installed);
+
+    public static string OfAppPlugin(string pluginId) => $"app-plugin:{pluginId}";
+}

@@ -56,6 +56,7 @@ internal sealed class ModUpdateService : IDisposable
         _gameDetector = isGameRunning is not null
             ? new GameProcessDetector(() => isGameRunning(GameFolders()) ? ["Game"] : [])
             : new GameProcessDetector(() => FindRunningGames(GameFolders()));
+        _settings.ModUpdateSettingsChanged += OnSettingsChanged;
     }
 
     /// <summary>Raised (on any thread, outside every lock) when the result or the busy state changed.</summary>
@@ -79,8 +80,14 @@ internal sealed class ModUpdateService : IDisposable
         get { lock (_gate) return _appPluginUpdates; }
     }
 
+    public IReadOnlyList<ModUpdateCandidate> GetVisibleCandidates()
+        => [.. (LastResult?.Updates ?? []).Where(candidate => !_settings.IsModUpdateIgnored(ModUpdateIgnoreKey.Of(candidate)))];
+
+    public IReadOnlyList<AppPluginUpdate> GetVisibleAppPluginUpdates()
+        => [.. AppPluginUpdates.Where(update => !_settings.IsModUpdateIgnored(ModUpdateIgnoreKey.OfAppPlugin(update.Id)))];
+
     /// <summary>The number of files and app plugins that have a newer version, for the navigation badge.</summary>
-    public int UpdateCount => (LastResult?.Updates.Count ?? 0) + AppPluginUpdates.Count;
+    public int UpdateCount => GetVisibleCandidates().Count + GetVisibleAppPluginUpdates().Count;
 
     /// <summary>
     /// Hands over the app's own plugin update check once the plugins are loaded, and runs it once.
@@ -129,7 +136,7 @@ internal sealed class ModUpdateService : IDisposable
             _appPluginUpdates = found;
         }
         var known = before.Select(update => update.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return found.Count(update => !known.Contains(update.Key));
+        return found.Count(update => !known.Contains(update.Key) && !_settings.IsModUpdateIgnored(ModUpdateIgnoreKey.OfAppPlugin(update.Id)));
     }
 
     private static string Key(ModUpdateCandidate candidate) => candidate.Installed.Path + "|" + candidate.Remote.Version;
@@ -144,7 +151,6 @@ internal sealed class ModUpdateService : IDisposable
     public void Start()
     {
         if (Interlocked.Exchange(ref _started, 1) != 0) return;
-        _settings.ModUpdateSettingsChanged += OnSettingsChanged;
         _autoCheckLoop = RunAutoCheckLoopAsync(_stopCts.Token);
         _autoCheckLoop.Observe(_logger, "ModUpdates.AutoCheck");
     }
@@ -185,7 +191,7 @@ internal sealed class ModUpdateService : IDisposable
                 known = (_lastResult?.Updates ?? []).Select(Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 _lastResult = result;
             }
-            fresh = result.Updates.Count(candidate => !known.Contains(Key(candidate)))
+            fresh = result.Updates.Count(candidate => !known.Contains(Key(candidate)) && !_settings.IsModUpdateIgnored(ModUpdateIgnoreKey.Of(candidate)))
                 + await appPlugins.ConfigureAwait(false);
             return result;
         }
@@ -230,7 +236,8 @@ internal sealed class ModUpdateService : IDisposable
     /// </summary>
     public async Task<ModUpdateInstallResult> InstallAsync(IReadOnlyList<ModUpdateCandidate> candidates, CancellationToken ct = default)
     {
-        if (candidates.Count == 0) return ModUpdateInstallResult.Nothing;
+        var targets = candidates.Where(candidate => !_settings.IsModUpdateIgnored(ModUpdateIgnoreKey.Of(candidate))).ToList();
+        if (targets.Count == 0) return ModUpdateInstallResult.Nothing;
         using var lease = _operations.TryEnter();
         if (lease is null) return ModUpdateInstallResult.Refused(ModUpdateRefusal.Stopping);
         if (!await _busy.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
@@ -255,7 +262,7 @@ internal sealed class ModUpdateService : IDisposable
             var log = Path.Combine(AppPaths.LocalFolder, AppFiles.ModUpdateLog);
             try
             {
-                for (var i = 0; i < candidates.Count; i++)
+                for (var i = 0; i < targets.Count; i++)
                 {
                     linked.Token.ThrowIfCancellationRequested();
                     if (i > 0)
@@ -267,11 +274,11 @@ internal sealed class ModUpdateService : IDisposable
                             break;
                         }
                     }
-                    var candidate = candidates[i];
+                    var candidate = targets[i];
                     var index = i;
-                    activity.Report(candidate.Remote.Name ?? candidate.Remote.FileName, (double)index / candidates.Count);
+                    activity.Report(candidate.Remote.Name ?? candidate.Remote.FileName, (double)index / targets.Count);
                     var progress = new Progress<double>(fraction =>
-                        activity?.Report(null, (index + Math.Clamp(fraction, 0, 1)) / candidates.Count));
+                        activity?.Report(null, (index + Math.Clamp(fraction, 0, 1)) / targets.Count));
                     var outcome = await _engine.InstallAsync(candidate, backup, log, progress, linked.Token).ConfigureAwait(false);
                     if (!outcome.Succeeded)
                         _logger.LogError("ModUpdates.Install", new IOException(outcome.Error), candidate.Installed.Path);
@@ -408,7 +415,7 @@ internal sealed class ModUpdateService : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        if (Volatile.Read(ref _started) != 0) _settings.ModUpdateSettingsChanged -= OnSettingsChanged;
+        _settings.ModUpdateSettingsChanged -= OnSettingsChanged;
         try { _stopCts.Cancel(); }
         catch (ObjectDisposedException) { }
         _engine.Dispose();

@@ -211,4 +211,93 @@ public sealed class InstalledModCatalogTests : IDisposable
         File.WriteAllText(path, "{\"schemaVersion\":1,\"games\":[{\"game\":\"Koikatsu\",\"modsDirectory\":\"kk\",\"files\":[{\"path\":\"p\",\"length\":5,\"writeUtcTicks\":7,\"guid\":\"g\"}]}]}");
         Assert.Empty(InstalledModsFile.Load(path));
     }
+
+    [Fact]
+    public void TryReadWithSlotsParsesCharacustomAndStudioCsvsAndIgnoresCategoryGroup()
+    {
+        var zipPath = Path.Combine(_root, "items.zipmod");
+        using (var archive = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            WriteZipEntry(archive, "manifest.xml", "<manifest><guid>csv.mod</guid><version>1.0</version></manifest>");
+            WriteZipEntry(archive, "abdata/list/characustom/00/co_top_00.csv",
+                "10\n0\n0\nID,Name\n10,ShirtA\n20,ShirtB\n");
+            WriteZipEntry(archive, "abdata/studio/info/00/itemlist_00.csv",
+                "ID,Name\n30,PropA\n10,PropB\n");
+            WriteZipEntry(archive, "abdata/studio/info/00/itemcategory_00.csv", "999,Cat\n");
+            WriteZipEntry(archive, "abdata/studio/info/00/ItemGroup_00.csv", "888,Group\n");
+        }
+
+        var (manifest, slots) = ZipmodManifestReader.TryReadWithSlots(zipPath);
+
+        Assert.NotNull(manifest);
+        Assert.Equal("csv.mod", manifest.Guid);
+        Assert.Equal([10, 20, 30], slots);
+    }
+
+    [Fact]
+    public void TryReadWithSlotsReturnsNullSlotsWhenNoCsvOrNoSlotsPresent()
+    {
+        var zipPath = Path.Combine(_root, "nocsv.zipmod");
+        using (var archive = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            WriteZipEntry(archive, "manifest.xml", "<manifest><guid>nocsv.mod</guid></manifest>");
+        }
+
+        var (manifest, slots) = ZipmodManifestReader.TryReadWithSlots(zipPath);
+
+        Assert.NotNull(manifest);
+        Assert.Null(slots);
+    }
+
+    [Fact]
+    public void ModAvailabilityCheckerDetectsMissingAndOutdatedModsWithoutFalsePositives()
+    {
+        var migrating = new ZipmodManifest("new.mod", null, "2.0", null, [], [new ModMigration("old.mod", "new.mod")]);
+        var snapshot1 = new InstalledModSnapshot(ModGame.Koikatsu, "kk", [
+            new ModFileEntry("m1", 1, 1, new ZipmodManifest("outdated.mod", null, "1.0", null, []), [1]),
+            new ModFileEntry("m2", 1, 1, new ZipmodManifest("ok.mod", null, "2.0", null, []), [1, 2, 3]),
+            new ModFileEntry("m3", 1, 1, new ZipmodManifest("nocsv.mod", null, "1.0", null, []), null),
+            new ModFileEntry("m4", 1, 1, migrating, [1]),
+        ]);
+        var snapshot2 = new InstalledModSnapshot(ModGame.KoikatsuSunshine, "kks", [
+            new ModFileEntry("m5", 1, 1, new ZipmodManifest("outdated.mod", null, "1.5", null, []), [2]),
+        ]);
+
+        var result = ModAvailabilityChecker.Check([
+            new CardModRequirement("missing.mod", [1]),
+            new CardModRequirement("ok.mod", [1, 3]),
+            new CardModRequirement("outdated.mod", [1, 2, 3]),
+            new CardModRequirement("nocsv.mod", [99]),
+            new CardModRequirement("ok.mod", []),
+            new CardModRequirement("old.mod", [99]),
+        ], [snapshot1, snapshot2]);
+
+        Assert.Equal(["missing.mod"], result.Missing);
+        Assert.Equal(5, result.Present);
+        var outdated = Assert.Single(result.Outdated);
+        Assert.Equal("outdated.mod", outdated.Guid);
+        Assert.Equal("1.5", outdated.InstalledVersion);
+        Assert.Equal([3], outdated.MissingSlots);
+    }
+
+    [Fact]
+    public async Task SchemaVersion3PersistsSlotsAndDropsSchemaVersion2()
+    {
+        var path = Path.Combine(_root, "index3", AppFiles.InstalledModsIndex);
+        var manifest = new ZipmodManifest("g", "Name", "1.2", "Author", [], null);
+        await InstalledModsFile.SaveAsync(path, [new InstalledModsGame("Koikatsu", "kk", [new ModFileEntry("p", 5, 7, manifest, [1, 5])])], CancellationToken.None);
+
+        var loadedEntry = Assert.Single(Assert.Single(InstalledModsFile.Load(path)).Files);
+        Assert.Equal([1, 5], loadedEntry.Slots);
+
+        File.WriteAllText(path, "{\"schemaVersion\":2,\"games\":[{\"game\":\"Koikatsu\",\"modsDirectory\":\"kk\",\"files\":[{\"path\":\"p\",\"length\":5,\"writeUtcTicks\":7,\"manifest\":{\"guid\":\"g\"}}]}]}");
+        Assert.Empty(InstalledModsFile.Load(path));
+    }
+
+    private static void WriteZipEntry(System.IO.Compression.ZipArchive archive, string name, string content)
+    {
+        var entry = archive.CreateEntry(name);
+        using var writer = new StreamWriter(entry.Open());
+        writer.Write(content);
+    }
 }

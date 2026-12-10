@@ -47,27 +47,51 @@ public sealed class ModUpdateComparerTests
     }
 
     [Fact]
-    public void KeepsHighestVersionAndPrefersBuiltInOnTie()
+    public void StrictSourcePriorityPrefersEarlierSourceOverHigherVersionInLaterSource()
     {
         var installed = InstalledInventoryBuilderFor(Installed(ArtifactKind.Plugin, ModGame.Koikatsu, "g", "1.0"));
         SourceScanResult[] sources =
         [
-            new("custom", [Remote("custom", ArtifactKind.Plugin, null, "g", "3.0")]),
-            new(ModUpdateSource.BuiltInId, [Remote(ModUpdateSource.BuiltInId, ArtifactKind.Plugin, null, "g", "2.0")]),
-            new("other", [Remote("other", ArtifactKind.Plugin, null, "g", "3.0")]),
+            new("top", [Remote("top", ArtifactKind.Plugin, null, "g", "1.2")]),
+            new("lower", [Remote("lower", ArtifactKind.Plugin, null, "g", "1.5")]),
+        ];
+
+        var update = Assert.Single(ModUpdateComparer.Compare(installed, sources));
+        Assert.Equal("1.2", update.Remote.Version);
+        Assert.Equal("top", update.Remote.SourceId);
+    }
+
+    [Fact]
+    public void CustomSourceAboveBuiltInWinsOverBuiltIn()
+    {
+        var installed = InstalledInventoryBuilderFor(Installed(ArtifactKind.Plugin, ModGame.Koikatsu, "g", "1.0"));
+        SourceScanResult[] sources =
+        [
+            new("custom", [Remote("custom", ArtifactKind.Plugin, null, "g", "2.0")]),
+            new(ModUpdateSource.BuiltInId, [Remote(ModUpdateSource.BuiltInId, ArtifactKind.Plugin, null, "g", "3.0")]),
+        ];
+
+        var update = Assert.Single(ModUpdateComparer.Compare(installed, sources));
+        Assert.Equal("2.0", update.Remote.Version);
+        Assert.Equal("custom", update.Remote.SourceId);
+    }
+
+    [Fact]
+    public void PicksHighestVersionWithinSameSourceAndFallsBackWhenEarlierSourceHasNoUpdate()
+    {
+        var installed = InstalledInventoryBuilderFor(Installed(ArtifactKind.Plugin, ModGame.Koikatsu, "g", "2.0"));
+        SourceScanResult[] sources =
+        [
+            new("top", [Remote("top", ArtifactKind.Plugin, null, "g", "2.0")]),
+            new("lower", [
+                Remote("lower", ArtifactKind.Plugin, null, "g", "2.5"),
+                Remote("lower", ArtifactKind.Plugin, null, "g", "3.0"),
+            ]),
         ];
 
         var update = Assert.Single(ModUpdateComparer.Compare(installed, sources));
         Assert.Equal("3.0", update.Remote.Version);
-        Assert.Equal("custom", update.Remote.SourceId);
-
-        sources =
-        [
-            new("custom", [Remote("custom", ArtifactKind.Plugin, null, "g", "3.0")]),
-            new(ModUpdateSource.BuiltInId, [Remote(ModUpdateSource.BuiltInId, ArtifactKind.Plugin, null, "g", "3.0")]),
-        ];
-        update = Assert.Single(ModUpdateComparer.Compare(installed, sources));
-        Assert.Equal(ModUpdateSource.BuiltInId, update.Remote.SourceId);
+        Assert.Equal("lower", update.Remote.SourceId);
     }
 
     private static InstalledInventory InstalledInventoryBuilderFor(params InstalledArtifact[] artifacts)

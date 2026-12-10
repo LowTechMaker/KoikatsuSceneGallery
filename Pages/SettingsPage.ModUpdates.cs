@@ -22,6 +22,7 @@ public sealed partial class SettingsPage
     private bool _pendingModUpdateFocusToken;
 
     public ObservableCollection<ModUpdateSourceRow> ModUpdateSources { get; } = [];
+    public ObservableCollection<ModUpdateIgnoreEntry> IgnoredModUpdates { get; } = [];
 
     private void AttachModUpdateSettings()
     {
@@ -94,9 +95,23 @@ public sealed partial class SettingsPage
 
         var failures = (_modUpdateService?.LastResult?.Sources ?? [])
             .ToDictionary(scan => scan.SourceId, scan => scan.Failure);
+        var sources = ViewModel.GetModUpdateSources();
         ModUpdateSources.Clear();
-        foreach (var source in ViewModel.GetModUpdateSources())
-            ModUpdateSources.Add(new ModUpdateSourceRow(source, failures.GetValueOrDefault(source.Id)));
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var source = sources[i];
+            ModUpdateSources.Add(new ModUpdateSourceRow(
+                source,
+                failures.GetValueOrDefault(source.Id),
+                canMoveUp: i > 0,
+                canMoveDown: i < sources.Count - 1));
+        }
+
+        IgnoredModUpdates.Clear();
+        foreach (var entry in ViewModel.GetIgnoredModUpdates())
+            IgnoredModUpdates.Add(entry);
+        if (ModUpdateIgnoredEmptyText is not null)
+            ModUpdateIgnoredEmptyText.Visibility = IgnoredModUpdates.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ModUpdateAddSource_Click(object sender, RoutedEventArgs e) => AddModUpdateSource();
@@ -140,5 +155,28 @@ public sealed partial class SettingsPage
     {
         if (_loadingModUpdateToken || ModUpdateTokenBox is null) return;
         ViewModel.ModUpdateGitHubToken = ModUpdateTokenBox.Password;
+    }
+
+    private void ModUpdateUnignore_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is string key)
+            ViewModel.UnignoreModUpdate(key);
+    }
+
+    private void ModUpdateMoveSourceUp_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is string id)
+            ViewModel.MoveModUpdateSource(id, -1);
+    }
+
+    private void ModUpdateMoveSourceDown_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is string id)
+            ViewModel.MoveModUpdateSource(id, 1);
+    }
+
+    private void ModUpdateSources_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        ViewModel.ReorderModUpdateSources([.. ModUpdateSources.Select(row => row.Id)]);
     }
 }

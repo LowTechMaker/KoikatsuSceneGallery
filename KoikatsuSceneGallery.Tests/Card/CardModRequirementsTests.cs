@@ -171,6 +171,49 @@ public sealed class CardModRequirementsTests : IDisposable
         Assert.Null(CardModRequirementsReader.TryRead(Path.Combine(_root, "missing.png")));
     }
 
+    [Fact]
+    public void OwnDetailsAndEmbeddedDetailsExtractAndMergeSlotsAndExcludeInfoGuidSlots()
+    {
+        static byte[] InfoWithSlot(string modId, int slot) => Bytes((ref MessagePackWriter w) =>
+        {
+            w.WriteMapHeader(2);
+            w.Write("ModID"); w.Write(modId);
+            w.Write("Slot"); w.Write(slot);
+        });
+
+        var embedded = Bytes((ref MessagePackWriter w) =>
+        {
+            w.Write(UarKey);
+            w.WriteArrayHeader(2);
+            w.Write(0);
+            w.WriteMapHeader(1);
+            WriteList(ref w, "info", InfoWithSlot("hair.mod", 2), InfoWithSlot("SHARED.MOD", 10));
+        });
+
+        var scene = Bytes((ref MessagePackWriter w) =>
+        {
+            w.Write(UarKey);
+            w.WriteArrayHeader(2);
+            w.Write(0);
+            w.WriteMapHeader(3);
+            WriteList(ref w, "itemInfo", InfoWithSlot("shared.mod", 5), InfoWithSlot("shared.mod", 10));
+            w.Write("mapInfoGUID"); w.Write("map.mod");
+            WriteList(ref w, "patternInfo", PatternInfo("pattern.mod"));
+        });
+
+        var result = CardModRequirementsReader.Parse(Join(Noise, embedded, Token, scene));
+
+        Assert.Equal(["map.mod", "pattern.mod", "shared.mod"], result.Own);
+        Assert.Equal(["hair.mod"], result.Embedded);
+        Assert.Collection(result.OwnDetails,
+            item => { Assert.Equal("map.mod", item.Guid); Assert.Empty(item.Slots); },
+            item => { Assert.Equal("pattern.mod", item.Guid); Assert.Equal([3], item.Slots); },
+            item => { Assert.Equal("shared.mod", item.Guid, StringComparer.OrdinalIgnoreCase); Assert.Equal([5, 10], item.Slots); });
+        var emb = Assert.Single(result.EmbeddedDetails);
+        Assert.Equal("hair.mod", emb.Guid);
+        Assert.Equal([2], emb.Slots);
+    }
+
     private static byte[] Png()
     {
         byte[] Chunk(string type, int length) =>

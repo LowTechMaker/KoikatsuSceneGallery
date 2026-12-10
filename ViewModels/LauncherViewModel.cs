@@ -114,7 +114,13 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>False until the installs are read; the page shows no install state before that.</summary>
     public bool IsLoaded => _launcher.IsLoaded;
 
-    public bool IsActiveGameRunning => Active is { } install && _launcher.RunningInstallId == install.Id;
+    public bool IsGameRunning => _launcher.IsGameRunning;
+    public bool IsStudioRunning => _launcher.IsStudioRunning;
+    public bool IsGameBusy => _launcher.IsGameBusy;
+    public bool IsStudioBusy => _launcher.IsStudioBusy;
+    public bool IsSlotBusy(LaunchSlot slot) => _launcher.IsSlotBusy(slot);
+    public bool IsActiveGameRunning => Active is { } install && _launcher.RunningGameInstallId == install.Id;
+    public bool IsActiveStudioRunning => Active is { } install && _launcher.RunningStudioInstallId == install.Id;
     public bool RunsAtLowIntegrity => _launcher.RunsAtLowIntegrity;
 
     public SessionReport? ActiveLastSession =>
@@ -359,7 +365,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasVisibleHealthFindings));
     }
 
-    public async Task<PreLaunchEvaluation?> EvaluatePreLaunchAsync(CancellationToken ct = default)
+    public Task<PreLaunchEvaluation?> EvaluatePreLaunchAsync(CancellationToken ct = default)
+        => EvaluatePreLaunchAsync(slot: null, ct);
+
+    public async Task<PreLaunchEvaluation?> EvaluatePreLaunchAsync(LaunchSlot? slot, CancellationToken ct = default)
     {
         if (_disposed) return null;
         if (_launcher.Active is not { } install || _launcher.ActiveInfo is not { } info) return null;
@@ -368,7 +377,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         BeginHealthCheck();
         try
         {
-            var findings = await _launcher.RunFullHealthCheckAsync(install, info, linked.Token);
+            var findings = await _launcher.RunFullHealthCheckAsync(install, info, slot, linked.Token);
             if (_disposed) return new PreLaunchEvaluation([], [], Cancelled: true);
             HealthFindings = FilterBannerFindings(findings);
             var blocking = findings.Where(IsBlockingFinding).ToList();
@@ -427,7 +436,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public Task SetActiveAsync(string id) => _launcher.SetActiveAsync(id);
     public Task SetMinimizeWhileRunningAsync(bool minimize) => _launcher.SetMinimizeWhileRunningAsync(minimize);
     public void DismissLastSession() => _launcher.DismissLastSession();
-    public Task LaunchAsync(LaunchOption option, CancellationToken ct = default) => _launcher.LaunchAsync(option, ct);
+    public Task<LaunchOutcome> LaunchAsync(LaunchOption option, CancellationToken ct = default) => _launcher.LaunchAsync(option, ct);
     public Task RefreshAsync(CancellationToken ct = default) => _launcher.RefreshAsync(ct);
 
     public void Dispose()

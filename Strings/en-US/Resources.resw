@@ -2530,6 +2530,9 @@
   <data name="Mods_Missing" xml:space="preserve"><value>Missing mods ({0})</value></data>
   <data name="Mods_MissingEmbedded" xml:space="preserve"><value>Missing mods of the characters inside this scene ({0})</value></data>
   <data name="Mods_MissingHint" xml:space="preserve"><value>Their GUIDs are not among the installed zipmods.</value></data>
+  <data name="Mods_Outdated" xml:space="preserve"><value>{0} outdated zipmods</value></data>
+  <data name="Mods_OutdatedEmbedded" xml:space="preserve"><value>{0} outdated zipmods (in characters)</value></data>
+  <data name="Mods_OutdatedHint" xml:space="preserve"><value>These zipmods are installed, but do not contain all item slots referenced by this card. Updating them may fix missing items.</value></data>
   <data name="Mods_Scanning" xml:space="preserve"><value>Checking installed mods…</value></data>
   <data name="Mods_NotConfigured" xml:space="preserve"><value>Set a game folder in Settings to check for missing mods.</value></data>
   <data name="Mods_AllInstalled" xml:space="preserve"><value>All {0} mods this card needs are installed.</value></data>
@@ -2614,6 +2617,9 @@
   <data name="Launcher_NoInstallHint" xml:space="preserve"><value>Add one to start the game from here</value></data>
   <data name="Launcher_SetUp" xml:space="preserve"><value>Set up</value></data>
   <data name="Launcher_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Launcher_StudioRunning" xml:space="preserve"><value>Studio running</value></data>
+  <data name="Launcher_GameAlreadyRunning" xml:space="preserve"><value>A game is already running. You cannot launch two games at once.</value></data>
+  <data name="Launcher_StudioAlreadyRunning" xml:space="preserve"><value>Studio is already running. You cannot launch two Studio instances at once.</value></data>
   <data name="Launcher_Start" xml:space="preserve"><value>Start game</value></data>
   <data name="Launcher_ManageInstalls" xml:space="preserve"><value>Manage installs…</value></data>
   <data name="Launcher_NothingElse" xml:space="preserve"><value>Nothing else to start</value></data>
@@ -2759,15 +2765,23 @@
   <data name="ModUpdates_List.AutomationProperties.Name" xml:space="preserve"><value>Available updates</value></data>
   <data name="ModUpdates_Install.Content" xml:space="preserve"><value>Download and install</value></data>
   <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>Update sources</value></data>
-  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>IllusionMods on GitHub is always checked unless switched off. Add a GitHub owner or repository (owner/repo or a github.com link) or a web folder listing mods (an http(s) link).</value></data>
+  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>IllusionMods on GitHub is checked unless switched off. Higher sources take strict priority; drag or use the up/down buttons to reorder. Add a GitHub owner or repository (owner/repo or a github.com link) or a web folder listing mods (an http(s) link).</value></data>
   <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>Check daily</value></data>
   <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>Remove source</value></data>
+  <data name="ModUpdates_MoveUp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Move up</value></data>
+  <data name="ModUpdates_MoveDown.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Move down</value></data>
   <data name="ModUpdates_NewSource.Header" xml:space="preserve"><value>Add a source</value></data>
   <data name="ModUpdates_NewSource.PlaceholderText" xml:space="preserve"><value>owner, owner/repo, a github.com link or a web folder link</value></data>
   <data name="ModUpdates_AddSource.Content" xml:space="preserve"><value>Add</value></data>
   <data name="ModUpdates_Token.Header" xml:space="preserve"><value>GitHub token (optional)</value></data>
   <data name="ModUpdates_Token.PlaceholderText" xml:space="preserve"><value>Raises GitHub's limit of 60 requests an hour; stored encrypted for this Windows user</value></data>
   <data name="ModUpdates_RowVersions" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ModUpdates_IgnoreUpdate.Text" xml:space="preserve"><value>Do not update</value></data>
+  <data name="ModUpdates_IgnoredToast" xml:space="preserve"><value>Stopped updating "{0}". You can re-enable it in Settings.</value></data>
+  <data name="ModUpdates_IgnoredHeader.Text" xml:space="preserve"><value>Skipped updates</value></data>
+  <data name="ModUpdates_IgnoredDesc.Text" xml:space="preserve"><value>Plugins and zipmods you chose not to update. Remove an entry to receive updates for it again.</value></data>
+  <data name="ModUpdates_IgnoredEmpty.Text" xml:space="preserve"><value>No skipped items. Right-click any item on the Updates page to stop updating it.</value></data>
+  <data name="ModUpdates_Unignore.Content" xml:space="preserve"><value>Resume updates</value></data>
   <data name="ModUpdates_KindAppPlugin" xml:space="preserve"><value>SceneGallery plugin</value></data>
   <data name="ModUpdates_Published" xml:space="preserve"><value>published {0}</value></data>
   <data name="ModUpdates_Supports" xml:space="preserve"><value>For {0}</value></data>

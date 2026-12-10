@@ -248,12 +248,17 @@ public sealed partial class LauncherPage
     }
 
     /// <summary>True to go ahead: nothing serious, or the user said start anyway.</summary>
-    private async Task<bool> ConfirmLaunchAsync()
+    private async Task<bool> ConfirmLaunchAsync(LaunchSlot slot)
     {
-        var evaluation = await _viewModel.EvaluatePreLaunchAsync();
+        var evaluation = await _viewModel.EvaluatePreLaunchAsync(slot);
         ShowFindings();
         if (evaluation is null) return true;
         if (evaluation.Cancelled) return false;
+        if (evaluation.AllFindings.Any(finding => finding.Issue == HealthIssue.AlreadyRunning))
+        {
+            ShowAlreadyRunningToast(slot);
+            return false;
+        }
         if (!evaluation.NeedsConfirmation) return true;
 
         var dialog = new ContentDialog

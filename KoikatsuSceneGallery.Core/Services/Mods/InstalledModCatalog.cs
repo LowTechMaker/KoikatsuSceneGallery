@@ -11,7 +11,12 @@ namespace KoikatsuSceneGallery.Services;
 /// is not a mod. The whole manifest is kept (not only the GUID) so that planning an install can
 /// compare versions from this index instead of opening every archive again.
 /// </summary>
-public sealed record ModFileEntry(string Path, long Length, long WriteUtcTicks, ZipmodManifest? Manifest)
+public sealed record ModFileEntry(
+    string Path,
+    long Length,
+    long WriteUtcTicks,
+    ZipmodManifest? Manifest,
+    IReadOnlyList<int>? Slots = null)
 {
     [JsonIgnore]
     public string? Guid => Manifest?.Guid;
@@ -22,6 +27,7 @@ public sealed class InstalledModSnapshot
 {
     private readonly HashSet<string> _guids;
     private readonly HashSet<string> _takenOver;
+    private readonly Dictionary<string, (string? BestVersion, IReadOnlySet<int>? Slots)> _directDetails;
 
     public InstalledModSnapshot(ModGame game, string modsDirectory, IReadOnlyList<ModFileEntry> files)
     {
@@ -29,6 +35,29 @@ public sealed class InstalledModSnapshot
         ModsDirectory = modsDirectory;
         Files = files;
         _guids = new HashSet<string>(files.Where(file => file.Guid is not null).Select(file => file.Guid!), StringComparer.OrdinalIgnoreCase);
+
+        var details = new Dictionary<string, (string? BestVersion, HashSet<int>? Slots)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            if (file.Guid is not { } guid) continue;
+            details.TryGetValue(guid, out var current);
+            var version = file.Manifest?.Version;
+            var bestVersion = current.BestVersion is null || ModVersion.Compare(version, current.BestVersion) > 0
+                ? version ?? current.BestVersion
+                : current.BestVersion;
+            var slots = current.Slots;
+            if (file.Slots is { Count: > 0 } fileSlots)
+            {
+                slots ??= [];
+                slots.UnionWith(fileSlots);
+            }
+            details[guid] = (bestVersion, slots);
+        }
+        _directDetails = details.ToDictionary(
+            kv => kv.Key,
+            kv => (kv.Value.BestVersion, (IReadOnlySet<int>?)kv.Value.Slots),
+            StringComparer.OrdinalIgnoreCase);
+
         // An old id counts as installed when the mod it migrates to is here (or it is stripped).
         _takenOver = new HashSet<string>(
             files.SelectMany(file => file.Manifest?.Migrations ?? [])
@@ -47,6 +76,22 @@ public sealed class InstalledModSnapshot
     /// </summary>
     public bool Contains(string guid) => _guids.Contains(guid) || _takenOver.Contains(guid);
 
+    /// <summary>
+    /// Gets the highest installed version and merged CSV slots for a directly installed GUID (not migration-only).
+    /// </summary>
+    public bool TryGetDirectDetails(string guid, out string? bestVersion, out IReadOnlySet<int>? slots)
+    {
+        if (_directDetails.TryGetValue(guid, out var entry))
+        {
+            bestVersion = entry.BestVersion;
+            slots = entry.Slots;
+            return true;
+        }
+        bestVersion = null;
+        slots = null;
+        return false;
+    }
+
     /// <summary>The same files as an <see cref="InstalledModIndex"/>, for planning an install.</summary>
     public InstalledModIndex ToIndex()
         => InstalledModIndex.From(Files.Where(file => file.Manifest is not null).Select(file => new InstalledMod(file.Path, file.Manifest!)));
@@ -63,6 +108,17 @@ public static class InstalledModCatalog
         string modsDirectory,
         IReadOnlyList<ModFileEntry> previous,
         Func<string, ZipmodManifest?> readManifest,
+        CancellationToken ct)
+        => Scan(modsDirectory, previous, path => (readManifest(path), (IReadOnlyList<int>?)null), ct);
+
+    /// <summary>
+    /// Every <c>.zip</c> and <c>.zipmod</c> below <paramref name="modsDirectory"/>. A file whose size and
+    /// write time match <paramref name="previous"/> keeps what was read from it; the others are opened.
+    /// </summary>
+    public static IReadOnlyList<ModFileEntry> Scan(
+        string modsDirectory,
+        IReadOnlyList<ModFileEntry> previous,
+        Func<string, (ZipmodManifest? Manifest, IReadOnlyList<int>? Slots)> readManifest,
         CancellationToken ct)
     {
         if (!Directory.Exists(modsDirectory)) return [];
@@ -91,7 +147,10 @@ public static class InstalledModCatalog
         }
 
         Parallel.ForEach(changed, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = AppLimits.IoWorkers }, file =>
-            result.Add(new ModFileEntry(file.Path, file.Length, file.Ticks, readManifest(file.Path))));
+        {
+            var (manifest, slots) = readManifest(file.Path);
+            result.Add(new ModFileEntry(file.Path, file.Length, file.Ticks, manifest, slots));
+        });
 
         return [.. result.OrderBy(entry => entry.Path, StringComparer.OrdinalIgnoreCase)];
     }
@@ -104,8 +163,8 @@ public sealed record InstalledModsGame(string Game, string ModsDirectory, IReadO
 
 public static class InstalledModsFile
 {
-    /// <summary>2: entries keep the whole manifest (version, games, migrations), not only the GUID.</summary>
-    public const int CurrentSchemaVersion = 2;
+    /// <summary>3: entries also keep CSV item slots for outdated-mod detection.</summary>
+    public const int CurrentSchemaVersion = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -143,10 +202,18 @@ public enum ModAvailabilityState
     NotConfigured,
 }
 
+public sealed record OutdatedMod(string Guid, string? InstalledVersion, IReadOnlyList<int> MissingSlots);
+
 /// <param name="Missing">Empty unless <paramref name="State"/> is <see cref="ModAvailabilityState.Ready"/>.</param>
-public sealed record ModAvailability(ModAvailabilityState State, IReadOnlyList<string> Missing, int Present)
+public sealed record ModAvailability(
+    ModAvailabilityState State,
+    IReadOnlyList<string> Missing,
+    int Present,
+    IReadOnlyList<OutdatedMod>? Outdated = null)
 {
-    public static ModAvailability Of(ModAvailabilityState state) => new(state, [], 0);
+    public IReadOnlyList<OutdatedMod> Outdated { get; } = Outdated ?? [];
+
+    public static ModAvailability Of(ModAvailabilityState state) => new(state, [], 0, []);
 }
 
 public static class ModAvailabilityChecker
@@ -165,6 +232,51 @@ public static class ModAvailabilityChecker
             if (snapshots.Any(snapshot => snapshot.Contains(guid))) present++;
             else missing.Add(guid);
         }
-        return new ModAvailability(ModAvailabilityState.Ready, missing, present);
+        return new ModAvailability(ModAvailabilityState.Ready, missing, present, []);
+    }
+
+    /// <summary>
+    /// Checks both missing mods and installed mods whose CSV slot lists lack slots referenced by the card.
+    /// </summary>
+    public static ModAvailability Check(IEnumerable<CardModRequirement> required, IReadOnlyList<InstalledModSnapshot> snapshots)
+    {
+        var missing = new List<string>();
+        var outdated = new List<OutdatedMod>();
+        int present = 0;
+        foreach (var req in required)
+        {
+            if (!snapshots.Any(snapshot => snapshot.Contains(req.Guid)))
+            {
+                missing.Add(req.Guid);
+                continue;
+            }
+
+            present++;
+            if (req.Slots.Count == 0) continue;
+
+            string? bestVersion = null;
+            HashSet<int>? combinedSlots = null;
+            var hasDirect = false;
+
+            foreach (var snapshot in snapshots)
+            {
+                if (!snapshot.TryGetDirectDetails(req.Guid, out var version, out var snapSlots)) continue;
+                hasDirect = true;
+                if (bestVersion is null || ModVersion.Compare(version, bestVersion) > 0)
+                    bestVersion = version ?? bestVersion;
+                if (snapSlots is { Count: > 0 })
+                {
+                    combinedSlots ??= [];
+                    combinedSlots.UnionWith(snapSlots);
+                }
+            }
+
+            if (!hasDirect || combinedSlots is not { Count: > 0 }) continue;
+
+            var missingSlots = req.Slots.Where(slot => !combinedSlots.Contains(slot)).ToArray();
+            if (missingSlots.Length > 0)
+                outdated.Add(new OutdatedMod(req.Guid, bestVersion, missingSlots));
+        }
+        return new ModAvailability(ModAvailabilityState.Ready, missing, present, outdated);
     }
 }

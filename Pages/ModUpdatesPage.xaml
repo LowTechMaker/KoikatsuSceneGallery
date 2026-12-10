@@ -30,6 +30,18 @@
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}">
+                <Border.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem
+                            x:Uid="ModUpdates_IgnoreUpdate"
+                            Click="IgnoreOne_Click"
+                            Tag="{x:Bind}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE711;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Border.ContextFlyout>
                 <Grid ColumnSpacing="{StaticResource Space16}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
