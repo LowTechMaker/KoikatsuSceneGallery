@@ -35,6 +35,12 @@ public sealed partial class LibraryBrowser
             list.Add(new(UiText.Format("Chip_Search", query.Trim()), () => { SetSearchText(""); ApplySearch(); }));
 
         var libraryWide = _scope is null && _groupKey is null;
+        if (libraryWide && VM.FacetFilter is { } facet)
+        {
+            var key = facet.Kind == LibraryFacetKind.Author ? "Chip_Author" : "Chip_Tag";
+            list.Add(new(UiText.Format(key, facet.Label), () => VM.FacetFilter = null));
+        }
+
         if (libraryWide && VM is GalleryViewModel scene)
         {
             // The rating filter is app-wide now and lives in the title bar, so it

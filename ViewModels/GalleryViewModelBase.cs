@@ -6,6 +6,7 @@ using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 using KoikatsuSceneGallery.Services;
 using Microsoft.UI.Dispatching;
+using SceneGallery.PluginSdk;
 
 namespace KoikatsuSceneGallery.ViewModels;
 
@@ -166,6 +167,21 @@ public abstract partial class GalleryViewModelBase : ObservableObject
     public partial bool ShowHiddenCards { get; set; }
 
     protected bool HasHiddenFilter => IsHiddenCard is not null && !ShowHiddenCards;
+
+    /// <summary>Library-wide author or tag filter picked from the search menu or a redirect.</summary>
+    [ObservableProperty]
+    public partial LibraryFacetFilter? FacetFilter { get; set; }
+
+    protected bool HasFacetFilter => FacetFilter is not null;
+
+    protected bool FacetPasses(CardBase card)
+        => FacetFilter is null || FacetFilter.Matches(card);
+
+    partial void OnFacetFilterChanged(LibraryFacetFilter? value)
+    {
+        if (IsShuffleMode) { BuildShuffleQueue(); ApplySort(); }
+        ApplyFilter();
+    }
 
     partial void OnShowHiddenCardsChanged(bool value)
     {
@@ -963,4 +979,20 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         public CancellationTokenSource TokenSource { get; } = tokenSource;
         public ThumbnailWorkHandle? Handle { get; set; }
     }
+}
+
+/// <summary>Library-wide author or tag filter applied on top of the active gallery's base filters.</summary>
+public sealed record LibraryFacetFilter(
+    LibraryFacetKind Kind,
+    string Key,
+    string Label,
+    AuthorKey? AuthorKey = null,
+    IReadOnlySet<string>? CardPaths = null)
+{
+    public bool Matches(CardBase card) => Kind switch
+    {
+        LibraryFacetKind.Author => AuthorKey is { } key && (card as IAuthorOwner)?.Author?.Key == key,
+        LibraryFacetKind.Tag => CardPaths is not null && CardPaths.Contains(card.FilePath),
+        _ => false,
+    };
 }

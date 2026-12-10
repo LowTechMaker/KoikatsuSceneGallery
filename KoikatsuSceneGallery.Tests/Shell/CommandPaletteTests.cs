@@ -85,7 +85,7 @@ public class SettingsSearchIndexTests
         for (var tab = 0; tab < tabStarts.Length - 1; tab++)
         {
             var section = xaml[tabStarts[tab]..tabStarts[tab + 1]];
-            foreach (Match m in Regex.Matches(section, @"<controls:SettingsCard\s[^>]*?x:Uid=""([^""]+)""", RegexOptions.Singleline))
+            foreach (Match m in Regex.Matches(section, @"<controls:Settings(?:Card|Expander)\s[^>]*?x:Uid=""([^""]+)""", RegexOptions.Singleline))
                 onPage.Add((m.Groups[1].Value, tab, true));
             foreach (Match m in Regex.Matches(section, @"<TextBlock\s[^>]*?x:Uid=""([A-Za-z_]+Header)""", RegexOptions.Singleline))
                 onPage.Add((m.Groups[1].Value, tab, false));

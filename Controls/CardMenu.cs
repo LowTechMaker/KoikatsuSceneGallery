@@ -88,14 +88,32 @@ internal static class CardMenu
                 () => { CardFileActions.CopyPath(first.FilePath, "Browser.CopyFilePath"); return Task.CompletedTask; }));
         menu.Items.Add(Item("Gallery_OpenFileLocation.Text", Glyphs.OpenFolder, () => CardFileActions.OpenFolderAsync(first.FilePath)));
 
-        if (frame is not null && (first as IAuthorOwner)?.Author is { } author && FindAuthor(author) is { } summary)
+        if (frame is not null && (first as IAuthorOwner)?.Author is { } author)
         {
-            menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(Item("CardMenu_GoToAuthor", Glyphs.Author, () =>
+            var hideAuthors = App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("authors");
+            var summary = hideAuthors ? null : FindAuthor(author);
+            if (hideAuthors || summary is not null)
             {
-                frame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary));
-                return Task.CompletedTask;
-            }, author.Name));
+                menu.Items.Add(new MenuFlyoutSeparator());
+                menu.Items.Add(Item("CardMenu_GoToAuthor", Glyphs.Author, () =>
+                {
+                    if (hideAuthors)
+                    {
+                        var kind = first switch
+                        {
+                            CharacterCard => LibraryKind.Characters,
+                            CoordinateCard => LibraryKind.Coordinates,
+                            _ => LibraryKind.Scenes,
+                        };
+                        MainWindow.Instance?.ShowLibraryFacet(LibraryFacetKind.Author, author.Key, author.Name, kind);
+                    }
+                    else
+                    {
+                        frame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary!));
+                    }
+                    return Task.CompletedTask;
+                }, author.Name));
+            }
         }
     }
 

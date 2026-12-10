@@ -147,13 +147,16 @@ public sealed partial class MainWindow
     private void AddAuthors(List<PaletteCandidate<PaletteEntry>> list)
     {
         var category = UiText.Get("Palette_CategoryAuthor");
+        var hideAuthors = _settings.IsSimpleModeHidden("authors");
         foreach (var tab in App.Services.GetRequiredService<AuthorsViewModel>().ProviderTabs)
         {
             foreach (var summary in tab.Authors)
             {
                 var target = summary;
                 list.Add(Candidate(PaletteCategory.Author, Glyphs.Author, summary.Display.Name, tab.DisplayName, category,
-                    () => NavFrame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(target)),
+                    hideAuthors
+                        ? () => ShowLibraryFacet(LibraryFacetKind.Author, target.Display.Key, target.Display.Name)
+                        : () => NavFrame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(target)),
                     summary.Display.Key.Id, tab.ProviderId));
             }
         }

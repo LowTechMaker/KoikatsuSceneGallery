@@ -686,6 +686,46 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    internal void ShowLibraryFacet(
+        LibraryFacetKind kind,
+        AuthorKey? authorKey,
+        string label,
+        LibraryKind? preferredLibrary = null,
+        IReadOnlySet<string>? cardPaths = null)
+    {
+        var targetKind = preferredLibrary ?? (
+            ScenesSelectorItem.Visibility == Visibility.Visible ? LibraryKind.Scenes
+            : CharactersSelectorItem.Visibility == Visibility.Visible ? LibraryKind.Characters
+            : CoordinatesSelectorItem.Visibility == Visibility.Visible ? LibraryKind.Coordinates
+            : LibraryKind.Scenes);
+
+        var pageType = targetKind switch
+        {
+            LibraryKind.Characters => typeof(CharacterGalleryPage),
+            LibraryKind.Coordinates => typeof(CoordinateGalleryPage),
+            _ => typeof(GalleryPage),
+        };
+
+        if (NavFrame.CurrentSourcePageType != pageType)
+            NavFrame.Navigate(pageType, null, new SuppressNavigationTransitionInfo());
+
+        var key = authorKey is { } a ? $"{a.ProviderId}\u001F{a.Id}" : label;
+        var filter = new LibraryFacetFilter(kind, key, label, authorKey, cardPaths);
+
+        var browser = NavFrame.Content switch
+        {
+            GalleryPage g => g.BrowserControl,
+            CharacterGalleryPage c => c.BrowserControl,
+            CoordinateGalleryPage o => o.BrowserControl,
+            _ => null,
+        };
+
+        if (browser is not null)
+            browser.ApplyLibraryFacet(filter);
+        else
+            App.Services.GetRequiredService<LibraryRegistry>().Get(targetKind).ViewModel.FacetFilter = filter;
+    }
+
     /// <summary>
     /// Highlights the stored platform, falling back to All when its plugin is
     /// no longer installed.

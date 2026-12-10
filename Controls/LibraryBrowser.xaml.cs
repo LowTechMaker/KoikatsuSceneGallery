@@ -554,7 +554,13 @@ public sealed partial class LibraryBrowser : UserControl
         BuildMetadataFilters();
     }
     private void SetSearchText(string text) { _syncing = true; SearchBox.Text = text; _syncing = false; }
-    private void Search_Changed(AutoSuggestBox s, AutoSuggestBoxTextChangedEventArgs e) { if (_syncing) return; _search.Stop(); _search.Start(); }
+    private void Search_Changed(AutoSuggestBox s, AutoSuggestBoxTextChangedEventArgs e)
+    {
+        if (_syncing || e.Reason == AutoSuggestionBoxTextChangeReason.SuggestionChosen) return;
+        if (HandleSearchMenuTextChanged(s.Text)) return;
+        _search.Stop();
+        _search.Start();
+    }
     private void ApplySearch(bool refresh = true)
     {
         _search.Stop();
@@ -583,7 +589,12 @@ public sealed partial class LibraryBrowser : UserControl
         if (refresh && _active && changed)
             Refresh();
     }
-    private void Search_Submitted(AutoSuggestBox s, AutoSuggestBoxQuerySubmittedEventArgs e) { ApplySearch(); ScrollFirst(); }
+    private void Search_Submitted(AutoSuggestBox s, AutoSuggestBoxQuerySubmittedEventArgs e)
+    {
+        if (e.ChosenSuggestion is LibrarySearchMenuItem) return;
+        ApplySearch();
+        ScrollFirst();
+    }
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
         SetSearchText("");
@@ -594,7 +605,12 @@ public sealed partial class LibraryBrowser : UserControl
         // OriginFilter is deliberately left alone: it now mirrors the global
         // title-bar switch, and clearing the browser's own filters must not
         // quietly put the whole app back into "all sources".
-        if (_scope is null && _groupKey is null) { if (VM is GalleryViewModel s) s.GameFilter = GameFilterOption.All; if (VM is CharacterGalleryViewModel c) c.SourceFilter = CardSourceFilterOption.All; }
+        if (_scope is null && _groupKey is null)
+        {
+            VM.FacetFilter = null;
+            if (VM is GalleryViewModel s) s.GameFilter = GameFilterOption.All;
+            if (VM is CharacterGalleryViewModel c) c.SourceFilter = CardSourceFilterOption.All;
+        }
         MarkItemsDirty();
         ApplySearch(); SearchBox.Focus(FocusState.Keyboard);
     }

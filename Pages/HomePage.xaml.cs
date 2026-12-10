@@ -256,7 +256,10 @@ public sealed partial class HomePage : Page
         // Today's author has a page of their own; any other shelf opens its list.
         if (shelf is { Theme: ThemeKind.Author, SubjectKey: { } key } && _viewModel.AuthorFor(key) is { } summary)
         {
-            Frame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary));
+            if (App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("authors"))
+                MainWindow.Instance?.ShowLibraryFacet(LibraryFacetKind.Author, summary.Display.Key, summary.Display.Name);
+            else
+                Frame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary));
             return;
         }
         Frame.Navigate(typeof(ShelfPage), new ShelfPageParameter(shelf.Title, [.. shelf.Cards]));

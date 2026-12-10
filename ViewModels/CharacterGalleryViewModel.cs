@@ -487,9 +487,9 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
     public CharacterCard? GetRandomCard() => GetRandomVisibleCard<CharacterCard>();
 
     public override bool MatchesBrowseCard(CardBase card, IReadOnlyList<string> keywords)
-        => card is CharacterCard character && BaseFilterPasses(character, keywords);
+        => card is CharacterCard character && BaseFilterPasses(character, keywords, includeFacet: false);
 
-    private bool BaseFilterPasses(CharacterCard card, IReadOnlyList<string>? keywords = null)
+    private bool BaseFilterPasses(CharacterCard card, IReadOnlyList<string>? keywords = null, bool includeFacet = true)
     {
         var terms = keywords ?? _searchKeywords;
 
@@ -509,6 +509,9 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
         if (!CardMetadataQuery.MatchesText(card.MetadataSummary, card.FilePath, card.Author?.Name,
             card.MetadataLoaded ? card.CharacterName : null, terms, card.VersionNote)
             || !MetadataFilters.Matches(card.MetadataLoaded ? card.MetadataSummary : null)) return false;
+
+        if (includeFacet && !FacetPasses(card))
+            return false;
 
         if (HasResolutionFilter && !_allowedResolutions.Contains(card.Resolution))
             return false;
@@ -537,7 +540,7 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
         var filterRes = HasResolutionFilter;
         var hasSourceFilter = SourceFilter != CardSourceFilterOption.All;
 
-        if (!hasSearch && !filterRes && !hasSourceFilter && !HasOriginFilter && !HasHiddenFilter
+        if (!hasSearch && !filterRes && !hasSourceFilter && !HasOriginFilter && !HasHiddenFilter && !HasFacetFilter
             && MetadataFilters.ActiveCount == 0)
         {
             CardsView.Filter = item =>

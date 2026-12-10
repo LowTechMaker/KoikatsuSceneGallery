@@ -8,6 +8,7 @@ namespace KoikatsuSceneGallery.Pages;
 public sealed partial class GalleryPage : Page
 {
     public GalleryViewModel ViewModel { get; } = App.Services.GetRequiredService<GalleryViewModel>();
+    internal Controls.LibraryBrowser BrowserControl => Browser;
     public GalleryPage()
     {
         InitializeComponent();

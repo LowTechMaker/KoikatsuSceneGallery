@@ -629,6 +629,7 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
 
     private bool BaseFilterPasses(SceneCard card)
         => OriginPasses(card)
+           && FacetPasses(card)
            && SceneDiscoveryFilter.Matches(card, _searchKeywords, RatingFilter, GameFilter,
                _resolutionFilterEnabled, _allowedResolutions);
 
@@ -641,7 +642,7 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
         var filterRes = HasResolutionFilter;
         var hasMetadataFilter = GameFilter != GameFilterOption.All;
 
-        if (!hasRatingFilter && !hasSearch && !filterRes && !hasMetadataFilter && !HasOriginFilter && !HasHiddenFilter)
+        if (!hasRatingFilter && !hasSearch && !filterRes && !hasMetadataFilter && !HasOriginFilter && !HasHiddenFilter && !HasFacetFilter)
         {
             CardsView.Filter = null!;
         }

@@ -265,6 +265,12 @@ public sealed partial class UsageAnalyticsPage : Page
 
     private void OpenAuthor(AuthorUsageRow row)
     {
+        if (App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("authors"))
+        {
+            MainWindow.Instance?.ShowLibraryFacet(LibraryFacetKind.Author, row.AuthorKey, row.DisplayName);
+            return;
+        }
+
         var summary = _authors.GetSummaries()
             .FirstOrDefault(item => item.Display.Key == row.AuthorKey);
         if (summary is not null)

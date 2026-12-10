@@ -65,7 +65,22 @@
    <Grid x:Name="SearchRow" ColumnSpacing="{StaticResource Space8}" RowSpacing="{StaticResource Space8}">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <AutoSuggestBox x:Name="SearchBox" x:Uid="SceneGallery_Search" QueryIcon="Find" TextChanged="Search_Changed" QuerySubmitted="Search_Submitted" AutomationProperties.AutomationId="GallerySearchBox"/>
+    <AutoSuggestBox x:Name="SearchBox" x:Uid="SceneGallery_Search" QueryIcon="Find"
+                    GotFocus="Search_GotFocus" LostFocus="Search_LostFocus"
+                    TextChanged="Search_Changed" QuerySubmitted="Search_Submitted"
+                    SuggestionChosen="Search_SuggestionChosen"
+                    AutomationProperties.AutomationId="GallerySearchBox">
+     <AutoSuggestBox.ItemTemplate>
+      <DataTemplate x:DataType="local:LibrarySearchMenuItem">
+       <Grid ColumnSpacing="{StaticResource Space12}" MinHeight="30">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Text="{x:Bind Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="1" Text="{x:Bind Detail}" VerticalAlignment="Center"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}"/>
+       </Grid>
+      </DataTemplate>
+     </AutoSuggestBox.ItemTemplate>
+    </AutoSuggestBox>
     <StackPanel x:Name="SearchActions" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}">
      <!-- The active count is a badge rather than part of the label: it is a
           state of the control, not a different control, and it stops the label

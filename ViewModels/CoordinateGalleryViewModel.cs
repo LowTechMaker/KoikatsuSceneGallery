@@ -303,11 +303,11 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
     public CoordinateCard? GetRandomCard() => GetRandomVisibleCard<CoordinateCard>();
 
     public override bool MatchesBrowseCard(CardBase card, IReadOnlyList<string> keywords)
-        => card is CoordinateCard coordinate && BaseFilterPasses(coordinate, keywords);
+        => card is CoordinateCard coordinate && BaseFilterPasses(coordinate, keywords, includeFacet: false);
 
-    private bool BaseFilterPasses(CoordinateCard card, IReadOnlyList<string>? keywords = null)
+    private bool BaseFilterPasses(CoordinateCard card, IReadOnlyList<string>? keywords = null, bool includeFacet = true)
     {
-        if (!OriginPasses(card)) return false;
+        if (!OriginPasses(card) || (includeFacet && !FacetPasses(card))) return false;
 
         if (!CardMetadataQuery.MatchesText(card.MetadataSummary, card.FilePath, card.Author?.Name,
             card.MetadataLoaded ? card.CoordinateName : null, keywords ?? _searchKeywords)
@@ -326,7 +326,7 @@ public partial class CoordinateGalleryViewModel : GalleryViewModelBase, IDisposa
         var hasSearch = _searchKeywords.Length > 0;
         var filterRes = HasResolutionFilter;
 
-        if (!hasSearch && !filterRes && !HasOriginFilter && !HasHiddenFilter && MetadataFilters.ActiveCount == 0)
+        if (!hasSearch && !filterRes && !HasOriginFilter && !HasHiddenFilter && !HasFacetFilter && MetadataFilters.ActiveCount == 0)
         {
             CardsView.Filter = null!;
         }
