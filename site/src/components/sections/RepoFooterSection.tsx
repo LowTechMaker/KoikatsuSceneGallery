@@ -1,13 +1,12 @@
 import {
   ArrowUp,
   ArrowUpRight,
-  BookOpen,
   Bug,
   Download,
   Github,
 } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
-import { REPOSITORY_INFO, REPO_DOC_LINKS } from '../../data/repository';
+import { REPOSITORY_INFO } from '../../data/repository';
 import type { SitePage } from '../Navbar';
 
 interface RepoFooterSectionProps {
@@ -88,43 +87,6 @@ export function RepoFooterSection({
               </a>
             </div>
           </div>
-
-          {/* Engineering Documentation Links (shown only in zh-Hant since in-repo docs are written in Chinese) */}
-          {locale === 'zh-Hant' && (
-            <div className="border-t border-slate-200 bg-slate-50/70 p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="mb-4 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>專案內技術文件直達</span>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {REPO_DOC_LINKS.map((doc) => (
-                  <a
-                    key={doc.id}
-                    href={doc.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition hover:border-sky-400 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-sky-500/70"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-900 group-hover:text-sky-600 dark:text-slate-100 dark:group-hover:text-sky-400">
-                          {t(doc.label)}
-                        </span>
-                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-500" />
-                      </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                        {t(doc.description)}
-                      </p>
-                    </div>
-                    <code className="mt-3 block truncate font-mono text-[11px] text-slate-400 dark:text-slate-500">
-                      {doc.path}
-                    </code>
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Bottom Footer Bar */}

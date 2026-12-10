@@ -153,8 +153,6 @@ export const ARCH_NODES: ArchNode[] = [
     },
     keyFiles: [
       'Services/Thumbnails/ThumbnailPriorityScheduler.cs',
-      'docs/thumbnail-flow-extraction.md',
-      'docs/crash-2026-09-06.md',
     ],
     connectsTo: ['core-library', 'infra-resilience'],
   },

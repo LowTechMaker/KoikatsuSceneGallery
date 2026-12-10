@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Cpu, FileText } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { THIRTY_K_CHALLENGE } from '../../data/overview';
 
@@ -77,42 +77,22 @@ export function ChallengesSection({ sectionCode = '04' }: { sectionCode?: string
               </ul>
             </div>
 
-            {/* Verified Result & Docs */}
-            <div className="flex flex-col justify-between gap-5 border-t border-slate-200 pt-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 dark:border-slate-800">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <h3 className="text-sm font-bold uppercase tracking-wide">
-                    {t(THIRTY_K_CHALLENGE.result.title)}
-                  </h3>
-                </div>
-                <ul className="space-y-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                  {THIRTY_K_CHALLENGE.result.points[locale].map((point, idx) => (
-                    <li key={idx} className="flex gap-2">
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
+            {/* Verified Result */}
+            <div className="space-y-3 border-t border-slate-200 pt-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 dark:border-slate-800">
+              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <h3 className="text-sm font-bold uppercase tracking-wide">
+                  {t(THIRTY_K_CHALLENGE.result.title)}
+                </h3>
               </div>
-
-              {locale === 'zh-Hant' && (
-                <div className="flex flex-wrap gap-2 pt-2">
-                  {THIRTY_K_CHALLENGE.result.links.map((doc) => (
-                    <a
-                      key={doc.path}
-                      href={doc.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-sky-400 hover:text-sky-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-sky-500 dark:hover:text-sky-300"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span>{t(doc.label)}</span>
-                      <ArrowUpRight className="h-3 w-3" />
-                    </a>
-                  ))}
-                </div>
-              )}
+              <ul className="space-y-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {THIRTY_K_CHALLENGE.result.points[locale].map((point, idx) => (
+                  <li key={idx} className="flex gap-2">
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>

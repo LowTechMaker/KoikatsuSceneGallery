@@ -139,7 +139,7 @@ export const THIRTY_K_CHALLENGE = {
       'zh-Hant': [
         '三萬多張真實收藏庫在日常快速捲動、篩選與切換分類時皆維持可操作與穩定，不再出現捲動掉幀或排程閃退。',
         '首屏 200 張立即顯示、後續每批 1,000 張讓出 UI 執行緒，啟動與切換頁面不卡死。',
-        '完整排程萃取與 0xc000027b 事故分析皆留存於專案文件，並受自動化測試保護。',
+        '縮圖排程與鎖機制安全性皆由自動化單元測試覆蓋。',
       ],
       en: [
         'Daily fast scrolling, filtering, and switching across 30,000+ real cards stays responsive without frame drops or scheduler crashes.',

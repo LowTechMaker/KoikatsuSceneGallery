@@ -17,12 +17,12 @@ export const REPOSITORY_INFO = {
   releasesUrl: 'https://github.com/LowTechMaker/KoikatsuSceneGallery/releases',
   issuesUrl: 'https://github.com/LowTechMaker/KoikatsuSceneGallery/issues',
   headline: {
-    'zh-Hant': '原始碼、架構文件與最新版本',
+    'zh-Hant': '原始碼與最新版本',
     en: 'Source Code & Releases',
   } satisfies LocalizedText,
   summary: {
     'zh-Hant':
-      '包含 WinUI 3 主程式、純 net10.0 核心庫、SDK 2.x／PluginCore 插件平台與 690+ 自動化測試。所有設計決策與尚未完成的驗收項目皆公開紀錄於專案文件中。',
+      '包含 WinUI 3 主程式、純 net10.0 核心庫、SDK 2.x／PluginCore 插件平台與 2,190+ 自動化測試。',
     en:
       'Includes the WinUI 3 desktop host, pure net10.0 core library, SDK 2.x / PluginCore platform, and 2,190+ automated tests.',
   } satisfies LocalizedText,
