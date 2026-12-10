@@ -66,17 +66,43 @@ public sealed partial class HomePage : Page
         Dashboard.SizeChanged += (_, _) => LayOut();
         InitLoupe();
 
-        // Simple mode: the themes keep only the usage-based kinds, and the reroll
-        // button has nothing new to deal. Followed live from the settings.
+        // Simple mode: excludes Author/Tag theme kinds when those sections are hidden,
+        // and hides the reroll button when neither Author nor Tag is available.
         var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        settings.SimpleModeChanged += enabled => DispatcherQueue.TryEnqueue(() => ApplySimpleMode(enabled));
-        ApplySimpleMode(settings.SimpleModeEnabled);
+        Loaded += (_, _) =>
+        {
+            settings.SimpleModeChanged += OnSimpleModeChanged;
+            ApplySimpleMode();
+        };
+        Unloaded += (_, _) => settings.SimpleModeChanged -= OnSimpleModeChanged;
+        ApplySimpleMode();
     }
 
-    private void ApplySimpleMode(bool enabled)
+    private void OnSimpleModeChanged(bool _) => DispatcherQueue.TryEnqueue(() =>
     {
-        _viewModel.SimpleMode = enabled;
-        RerollButton.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        if (IsLoaded) ApplySimpleMode();
+    });
+
+    private void ApplySimpleMode()
+    {
+        var settings = App.Services.GetRequiredService<SettingsViewModel>();
+        var hideAuthors = settings.IsSimpleModeHidden("authors");
+        var hideTags = settings.IsSimpleModeHidden("tags");
+        _viewModel.AllowedThemes = !hideAuthors && !hideTags
+            ? null
+            : BuildAllowedThemes(hideAuthors, hideTags);
+        RerollButton.Visibility = hideAuthors && hideTags ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static IReadOnlyList<ThemeKind> BuildAllowedThemes(bool hideAuthors, bool hideTags)
+    {
+        var list = new List<ThemeKind>(5);
+        if (!hideAuthors) list.Add(ThemeKind.Author);
+        if (!hideTags) list.Add(ThemeKind.Tag);
+        list.Add(ThemeKind.NeverPlayed);
+        list.Add(ThemeKind.DustyFavourites);
+        list.Add(ThemeKind.SimilarToLast);
+        return list;
     }
 
     // ------------------------------------------------------------ layout
@@ -222,7 +248,7 @@ public sealed partial class HomePage : Page
     private void SeeAll(HomeShelf shelf)
     {
         if (shelf.Key == HomeViewModel.RecentKey
-            && !App.Services.GetRequiredService<SettingsViewModel>().SimpleModeEnabled)
+            && !App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("usage"))
         {
             Frame.Navigate(typeof(UsageHistoryPage));
             return;

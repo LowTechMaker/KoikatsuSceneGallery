@@ -79,25 +79,39 @@ internal sealed class HomeStats : UserControl
         // Online import is registered once the plugins have loaded, maybe after this
         // was built (startup performance phase 2): picked up now or when it is.
         HookImport();
-        Loaded += (_, _) => { _pluginServices.Ready += HookImport; HookImport(); };
-        Unloaded += (_, _) => _pluginServices.Ready -= HookImport;
+        Loaded += (_, _) =>
+        {
+            _pluginServices.Ready += HookImport;
+            _settings.SimpleModeChanged += OnSimpleModeChanged;
+            HookImport();
+            ApplySimpleMode();
+        };
+        Unloaded += (_, _) =>
+        {
+            _pluginServices.Ready -= HookImport;
+            _settings.SimpleModeChanged -= OnSimpleModeChanged;
+        };
         _ratings.RatingChanged += _ => DispatcherQueue.TryEnqueue(Refresh);
         ShowImport();
-        // Simple mode: the unrated and import lines lead to pages it hides, so
-        // they go too, and the unrated count is not scanned at all.
-        _settings.SimpleModeChanged += enabled => DispatcherQueue.TryEnqueue(() => ApplySimpleMode(enabled));
-        ApplySimpleMode(_settings.SimpleModeEnabled);
+        ApplySimpleMode();
     }
 
-    private bool _simpleMode;
+    private bool _hideUnrated;
 
-    private void ApplySimpleMode(bool enabled)
+    private void OnSimpleModeChanged(bool _) => DispatcherQueue.TryEnqueue(() =>
     {
-        _simpleMode = enabled;
-        _unrated.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        _importRow.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        // Leaving simple mode: the unrated text was not counted while hidden.
-        if (!enabled) Refresh();
+        if (IsLoaded) ApplySimpleMode();
+    });
+
+    private void ApplySimpleMode()
+    {
+        var wasHiddenUnrated = _hideUnrated;
+        _hideUnrated = _settings.IsSimpleModeHidden("rating");
+        var hideImport = _settings.IsSimpleModeHidden("import");
+        _unrated.Visibility = _hideUnrated ? Visibility.Collapsed : Visibility.Visible;
+        _importRow.Visibility = hideImport ? Visibility.Collapsed : Visibility.Visible;
+        // Leaving hidden rating mode: the unrated text was not counted while hidden.
+        if (wasHiddenUnrated && !_hideUnrated) Refresh();
     }
 
     /// <summary>Counts again (the page calls this when the library or the ratings change).</summary>
@@ -106,7 +120,7 @@ internal sealed class HomeStats : UserControl
         var cards = _gallery.Cards;
         _scenes.Text = UiText.Format("Home_StatsScenes", cards.Count.ToString("N0"));
         SetLine(_new, UiText.Format("Home_StatsNew", NewCards().Count.ToString("N0")));
-        if (_simpleMode || _counting) return;
+        if (_hideUnrated || _counting) return;
         _counting = true;
         var roots = _settings.FolderPaths.ToArray();
         var paths = cards.Select(card => card.FilePath).ToArray();

@@ -130,23 +130,30 @@ internal sealed class HomeViewModel
     /// <summary>Today's themed shelves (<see cref="HomeThemes"/>), between "want to try" and the dealt hand.</summary>
     public IReadOnlyList<HomeShelf> Themes { get; }
 
-    private bool _simpleMode;
+    private IReadOnlyList<ThemeKind>? _allowedThemes;
 
     /// <summary>
-    /// Simple mode: the themes keep only the usage-based kinds (never played,
-    /// dusty favourites) instead of tags and authors. Set by the page, which
-    /// follows the settings.
+    /// Which theme kinds may appear today; <c>null</c> allows every kind.
+    /// Set by the page from the simple-mode settings (excluding <see cref="ThemeKind.Author"/>
+    /// or <see cref="ThemeKind.Tag"/> when those sections are hidden).
     /// </summary>
-    public bool SimpleMode
+    public IReadOnlyList<ThemeKind>? AllowedThemes
     {
-        get => _simpleMode;
+        get => _allowedThemes;
         set
         {
-            if (_simpleMode == value) return;
-            _simpleMode = value;
+            if (AllowedThemesEqual(_allowedThemes, value)) return;
+            _allowedThemes = value;
             _themesStale = true;
             Refresh();
         }
+    }
+
+    private static bool AllowedThemesEqual(IReadOnlyList<ThemeKind>? a, IReadOnlyList<ThemeKind>? b)
+    {
+        if (ReferenceEquals(a, b)) return true;
+        if (a is null || b is null) return false;
+        return a.SequenceEqual(b);
     }
 
     /// <summary>Other themes for today. The count is reset when the date changes.</summary>
@@ -216,11 +223,10 @@ internal sealed class HomeViewModel
 
         // SimilarToLast is not offered: the library has no fingerprints to read
         // cheaply (see the wave 5 report), so no fingerprint function is passed.
-        // Simple mode keeps only the usage-based themes: the classification
-        // (tags, authors) is what the user there opted out of.
+        // Simple mode excludes Author/Tag kinds when those sections are hidden.
         var chosen = HomeThemes.Pick(
             facts, today, _reroll, ThemeCount,
-            allowed: _simpleMode ? (IReadOnlyList<ThemeKind>?)[ThemeKind.NeverPlayed, ThemeKind.DustyFavourites] : null);
+            allowed: _allowedThemes);
         _themePaths = [.. chosen.Select(shelf => shelf.CardPaths.ToArray())];
         for (var i = 0; i < Themes.Count; i++)
         {
