@@ -90,10 +90,14 @@ public sealed class CardMetadataTests
     [Fact]
     public void ArbitraryMessagePackTypesSurviveJson()
     {
-        var buffer = new ArrayBufferWriter<byte>(); var w = new MessagePackWriter(buffer);
-        w.WriteMapHeader(2); w.Write(42); w.Write(ulong.MaxValue);
-        w.Write("extension"); w.WriteExtensionFormat(new ExtensionResult(5, new byte[] { 0, 255 })); w.Flush();
-        var value = MetadataValueReader.Read(buffer.WrittenSpan.ToArray(), default);
+        byte[] bytes;
+        using (var w = new MessagePackWriter())
+        {
+            w.WriteMapHeader(2); w.WriteInt32(42); w.WriteUInt64(ulong.MaxValue);
+            w.WriteString("extension"); w.WriteExtHeader(5, 2); w.WriteRaw(new byte[] { 0, 255 });
+            bytes = w.ToArray();
+        }
+        var value = MetadataValueReader.Read(bytes, default);
         var json = JsonSerializer.Serialize(value, CardMetadataExport.JsonOptions);
         Assert.Contains("18446744073709551615", json);
         Assert.Equal(42L, value.Entries![0].Key.Integer());
@@ -104,10 +108,14 @@ public sealed class CardMetadataTests
     [Fact]
     public void ExpansionLimitsAndCancellationAreExplicit()
     {
-        var buffer = new ArrayBufferWriter<byte>(); var w = new MessagePackWriter(buffer);
-        for (int i = 0; i < 66; i++) w.WriteArrayHeader(1);
-        w.WriteNil(); w.Flush();
-        Assert.Throws<InvalidDataException>(() => MetadataValueReader.Read(buffer.WrittenSpan.ToArray(), default));
+        byte[] bytes;
+        using (var w = new MessagePackWriter())
+        {
+            for (int i = 0; i < 66; i++) w.WriteArrayHeader(1);
+            w.WriteNil();
+            bytes = w.ToArray();
+        }
+        Assert.Throws<InvalidDataException>(() => MetadataValueReader.Read(bytes, default));
         using var dir = new TestDirectory(); var path = dir.Write("card.png", Character());
         Assert.Throws<OperationCanceledException>(() => CardMetadataReader.TryRead(path, token: new CancellationToken(true)));
     }
@@ -118,18 +126,26 @@ public sealed class CardMetadataTests
         using var dir = new TestDirectory();
         var malformed = CardMetadataReader.TryRead(dir.Write("malformed.png", Character(extended: [0xc1])))!;
         Assert.True(malformed.Summary.IsPartial); Assert.Equal("姓 名", malformed.Summary.Name);
-        var buffer = new ArrayBufferWriter<byte>(); var w = new MessagePackWriter(buffer);
-        w.WriteMapHeader(1); w.Write("deep.plugin");
-        for (int i = 0; i < 66; i++) w.WriteArrayHeader(1);
-        w.WriteNil(); w.Flush();
-        var deep = CardMetadataReader.TryRead(dir.Write("deep.png", Character(extended: buffer.WrittenSpan.ToArray())), false)!;
+        byte[] deepBytes;
+        using (var w = new MessagePackWriter())
+        {
+            w.WriteMapHeader(1); w.WriteString("deep.plugin");
+            for (int i = 0; i < 66; i++) w.WriteArrayHeader(1);
+            w.WriteNil();
+            deepBytes = w.ToArray();
+        }
+        var deep = CardMetadataReader.TryRead(dir.Write("deep.png", Character(extended: deepBytes)), false)!;
         Assert.True(deep.Summary.IsPartial);
         Assert.Equal("ExpansionLimit", deep.Blocks.Single(b => b.Name == "KKEx").Diagnostic);
         Assert.Equal("姓 名", deep.Summary.Name);
-        buffer = new(); w = new MessagePackWriter(buffer); w.WriteArrayHeader(100_001);
-        for (int i = 0; i < 100_001; i++) w.WriteNil();
-        w.Flush();
-        Assert.Throws<InvalidDataException>(() => MetadataValueReader.Read(buffer.WrittenSpan.ToArray(), default));
+        byte[] manyBytes;
+        using (var w = new MessagePackWriter())
+        {
+            w.WriteArrayHeader(100_001);
+            for (int i = 0; i < 100_001; i++) w.WriteNil();
+            manyBytes = w.ToArray();
+        }
+        Assert.Throws<InvalidDataException>(() => MetadataValueReader.Read(manyBytes, default));
     }
 
     [Fact]

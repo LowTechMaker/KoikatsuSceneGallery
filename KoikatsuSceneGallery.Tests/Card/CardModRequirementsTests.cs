@@ -21,62 +21,67 @@ public sealed class CardModRequirementsTests : IDisposable
 
     private static byte[] Bytes(WriteBody write)
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        var writer = new MessagePackWriter(buffer);
-        write(ref writer);
-        writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        var writer = new MessagePackWriter();
+        try
+        {
+            write(ref writer);
+            return writer.ToArray();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
     }
 
     /// <summary>A resolve info the way UAR stores it: a map, MessagePack-encoded again inside the list.</summary>
     private static byte[] Info(string modId) => Bytes((ref MessagePackWriter w) =>
     {
         w.WriteMapHeader(3);
-        w.Write("ModID"); w.Write(modId);
-        w.Write("Slot"); w.Write(5);
-        w.Write("Name"); w.Write("name of " + modId);
+        w.WriteString("ModID"); w.WriteString(modId);
+        w.WriteString("Slot"); w.WriteInt32(5);
+        w.WriteString("Name"); w.WriteString("name of " + modId);
     });
 
     private static byte[] PatternInfo(string guid) => Bytes((ref MessagePackWriter w) =>
     {
         w.WriteMapHeader(2);
-        w.Write("SceneDicKey"); w.Write(1);
-        w.Write("ObjectPatternInfo");
+        w.WriteString("SceneDicKey"); w.WriteInt32(1);
+        w.WriteString("ObjectPatternInfo");
         w.WriteMapHeader(1);
-        w.Write(0);
+        w.WriteInt32(0);
         w.WriteMapHeader(2);
-        w.Write("GUID"); w.Write(guid);
-        w.Write("Slot"); w.Write(3);
+        w.WriteString("GUID"); w.WriteString(guid);
+        w.WriteString("Slot"); w.WriteInt32(3);
     });
 
     private static void WriteList(ref MessagePackWriter w, string name, params byte[][] items)
     {
-        w.Write(name);
+        w.WriteString(name);
         w.WriteArrayHeader(items.Length);
-        foreach (var item in items) w.Write(item);
+        foreach (var item in items) w.WriteBinary(item);
     }
 
     /// <summary>A character's or outfit's block: the key, then <c>[0, { info: [...] }]</c>.</summary>
     private static byte[] CharacterBlock(params string[] modIds) => Bytes((ref MessagePackWriter w) =>
     {
-        w.Write(UarKey);
+        w.WriteString(UarKey);
         w.WriteArrayHeader(2);
-        w.Write(0);
+        w.WriteInt32(0);
         w.WriteMapHeader(1);
         WriteList(ref w, "info", [.. modIds.Select(Info)]);
     });
 
     private static byte[] SceneBlock(string[] items, string? map = null, string? ramp = null, string? filter = null, string? pattern = null) => Bytes((ref MessagePackWriter w) =>
     {
-        w.Write(UarKey);
+        w.WriteString(UarKey);
         w.WriteArrayHeader(2);
-        w.Write(0);
+        w.WriteInt32(0);
         int entries = 1 + new[] { map, ramp, filter }.Count(x => x is not null) + (pattern is null ? 0 : 1);
         w.WriteMapHeader(entries);
         WriteList(ref w, "itemInfo", [.. items.Select(Info)]);
-        if (map is not null) { w.Write("mapInfoGUID"); w.Write(map); }
-        if (ramp is not null) { w.Write("rampInfoGUID"); w.Write(ramp); }
-        if (filter is not null) { w.Write("filterInfoGUID"); w.Write(filter); }
+        if (map is not null) { w.WriteString("mapInfoGUID"); w.WriteString(map); }
+        if (ramp is not null) { w.WriteString("rampInfoGUID"); w.WriteString(ramp); }
+        if (filter is not null) { w.WriteString("filterInfoGUID"); w.WriteString(filter); }
         if (pattern is not null) WriteList(ref w, "patternInfo", PatternInfo(pattern));
     });
 
@@ -144,7 +149,7 @@ public sealed class CardModRequirementsTests : IDisposable
     {
         var damaged = CharacterBlock("a.mod", "b.mod");
         var truncated = damaged[..^8];
-        var wrongShape = Bytes((ref MessagePackWriter w) => { w.Write(UarKey); w.Write("not an array"); });
+        var wrongShape = Bytes((ref MessagePackWriter w) => { w.WriteString(UarKey); w.WriteString("not an array"); });
 
         Assert.True(CardModRequirementsReader.Parse(truncated).IsEmpty);
         Assert.True(CardModRequirementsReader.Parse(wrongShape).IsEmpty);
