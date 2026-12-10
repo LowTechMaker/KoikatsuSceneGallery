@@ -99,7 +99,7 @@ export const TECH_STACK_CATEGORIES: TechStackCategory[] = [
       {
         name: 'xUnit',
         version: '2.9',
-        role: { 'zh-Hant': 'Core 無介面單元測試＋Windows 整合測試（690+ 測試案例）', en: 'Headless Core unit tests + Windows integration tests (690+ cases)' },
+        role: { 'zh-Hant': 'Core 無介面單元測試＋Windows 整合測試（2,190+* 測試案例）', en: 'Headless Core unit tests + Windows integration tests (2,190+* cases)' },
       },
       {
         name: 'NetArchTest.Rules',
