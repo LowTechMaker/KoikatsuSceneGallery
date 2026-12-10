@@ -979,13 +979,58 @@
     <value>簡易模式</value>
   </data>
   <data name="SC_SimpleMode.Description" xml:space="preserve">
-    <value>純瀏覽：隱藏探索、評分、使用紀錄、標籤、本地收藏與匯入等導覽項，首頁主題書架只留依使用情況挑選的</value>
+    <value>依勾選項目隱藏側邊欄頁面、指令面板與相關捷徑入口</value>
+  </data>
+  <data name="Settings_SimpleModeHideLauncher.Content" xml:space="preserve">
+    <value>隱藏啟動器</value>
+  </data>
+  <data name="Settings_SimpleModeHideRecommended.Content" xml:space="preserve">
+    <value>隱藏推薦</value>
+  </data>
+  <data name="Settings_SimpleModeHideAuthors.Content" xml:space="preserve">
+    <value>隱藏作者</value>
+  </data>
+  <data name="Settings_SimpleModeHideDiscovery.Content" xml:space="preserve">
+    <value>隱藏隨機探索</value>
+  </data>
+  <data name="Settings_SimpleModeHideTags.Content" xml:space="preserve">
+    <value>隱藏標籤</value>
+  </data>
+  <data name="Settings_SimpleModeHideRating.Content" xml:space="preserve">
+    <value>隱藏分級評價</value>
+  </data>
+  <data name="Settings_SimpleModeHideUsage.Content" xml:space="preserve">
+    <value>隱藏使用紀錄</value>
+  </data>
+  <data name="Settings_SimpleModeHideAnalytics.Content" xml:space="preserve">
+    <value>隱藏使用分析</value>
+  </data>
+  <data name="Settings_SimpleModeHideImport.Content" xml:space="preserve">
+    <value>隱藏匯入</value>
+  </data>
+  <data name="Settings_SimpleModeHideModUpdates.Content" xml:space="preserve">
+    <value>隱藏更新</value>
   </data>
   <data name="SC_Navigation.Header" xml:space="preserve">
     <value>側邊欄頁面</value>
   </data>
   <data name="SC_Navigation.Description" xml:space="preserve">
     <value>選擇要在導覽側邊欄顯示的頁面</value>
+  </data>
+  <data name="SC_Theme.Header" xml:space="preserve">
+    <value>應用程式主題</value>
+  </data>
+  <data name="SC_Theme.Description" xml:space="preserve">
+    <value>選擇淺色、深色，或跟隨 Windows 系統主題</value>
+  </data>
+  <data name="Settings_ThemeSystem.Content" xml:space="preserve">
+    <value>跟隨系統</value>
+  </data>
+  <data name="Settings_ThemeLight.Content" xml:space="preserve">
+    <value>淺色</value>
+  </data>
+  <data name="Settings_ThemeDark.Content" xml:space="preserve">
+    <value>深色</value>
   </data>
   <data name="SC_Language.Header" xml:space="preserve">
     <value>應用程式語言</value>
@@ -2311,6 +2356,24 @@
   </data>
   <data name="Chip_Search" xml:space="preserve">
     <value>搜尋：{0}</value>
+  </data>
+  <data name="Chip_Author" xml:space="preserve">
+    <value>作者：{0}</value>
+  </data>
+  <data name="Chip_Tag" xml:space="preserve">
+    <value>標籤：{0}</value>
+  </data>
+  <data name="SearchMenu_Tags" xml:space="preserve">
+    <value>標籤</value>
+  </data>
+  <data name="SearchMenu_Authors" xml:space="preserve">
+    <value>作者</value>
+  </data>
+  <data name="SearchMenu_Back" xml:space="preserve">
+    <value>‹ 返回</value>
+  </data>
+  <data name="SearchMenu_Empty" xml:space="preserve">
+    <value>沒有符合的項目</value>
   </data>
   <data name="Chip_Resolution" xml:space="preserve">
     <value>圖片尺寸：{0} 種</value>

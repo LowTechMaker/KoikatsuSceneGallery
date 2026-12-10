@@ -58,6 +58,8 @@
             <SolidColorBrush x:Key="LauncherStudioButtonForegroundBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="LauncherStudioButtonDisabledForegroundBrush" Color="#B3FFFFFF" />
             <SolidColorBrush x:Key="LauncherActionButtonBorderBrush" Color="#33FFFFFF" />
+            <!--  WinUI InfoBar Warning background can stay stuck on Dark when a Light subtree runs inside a Dark-mode app.  -->
+            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#FF433519" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="RatingR18GBadgeBrush" Color="#FF4060" />
@@ -97,6 +99,7 @@
             <SolidColorBrush x:Key="LauncherStudioButtonForegroundBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="LauncherStudioButtonDisabledForegroundBrush" Color="#B3FFFFFF" />
             <SolidColorBrush x:Key="LauncherActionButtonBorderBrush" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#FFFFF4CE" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="RatingR18GBadgeBrush" Color="{ThemeResource SystemColorHighlightColor}" />
@@ -134,6 +137,7 @@
             <SolidColorBrush x:Key="LauncherStudioButtonForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
             <SolidColorBrush x:Key="LauncherStudioButtonDisabledForegroundBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
             <SolidColorBrush x:Key="LauncherActionButtonBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -242,6 +246,7 @@
     <x:String x:Key="GlyphEdit">&#xE70F;</x:String>
     <x:String x:Key="GlyphRefresh">&#xE72C;</x:String>
     <x:String x:Key="GlyphWeb">&#xE774;</x:String>
+    <x:String x:Key="GlyphTheme">&#xE790;</x:String>
     <x:String x:Key="GlyphSearch">&#xE721;</x:String>
     <x:String x:Key="GlyphFilter">&#xE71C;</x:String>
     <x:String x:Key="GlyphSort">&#xE8CB;</x:String>

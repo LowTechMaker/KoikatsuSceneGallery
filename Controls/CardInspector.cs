@@ -163,11 +163,12 @@ internal sealed class CardInspector : UserControl
         var surface = new Border
         {
             CornerRadius = (CornerRadius)Application.Current.Resources["OverlayCornerRadius"],
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+            Background = ThemeBrushes.Resolve(this, "CardBackgroundFillColorDefaultBrush"),
+            BorderBrush = ThemeBrushes.Resolve(this, "CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
             Child = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         };
+        _surface = surface;
         Content = surface;
 
         BuildSingle();
@@ -176,13 +177,30 @@ internal sealed class CardInspector : UserControl
         _body.Children.Add(_single);
         _body.Children.Add(_many);
 
-        Loaded += (_, _) => Subscribe();
+        Loaded += (_, _) =>
+        {
+            ApplyThemeBrushes();
+            Subscribe();
+        };
+        ActualThemeChanged += (_, _) => ApplyThemeBrushes();
         Unloaded += (_, _) =>
         {
             if (VisualTreeHelper.GetParent(this) is not null) return;
             Unsubscribe();
         };
         Show([]);
+    }
+
+    private readonly Border _surface;
+
+    private void ApplyThemeBrushes()
+    {
+        _surface.Background = ThemeBrushes.Resolve(this, "CardBackgroundFillColorDefaultBrush", _surface.Background);
+        _surface.BorderBrush = ThemeBrushes.Resolve(this, "CardStrokeColorDefaultBrush", _surface.BorderBrush);
+        _previewFrame.Background = ThemeBrushes.Resolve(this, "SubtleFillColorSecondaryBrush", _previewFrame.Background);
+        _empty.Foreground = ThemeBrushes.Resolve(this, "TextFillColorTertiaryBrush", _empty.Foreground);
+        _tags.Foreground = ThemeBrushes.Resolve(this, "TextFillColorTertiaryBrush", _tags.Foreground);
+        _ratingStatus.Foreground = ThemeBrushes.Resolve(this, "TextFillColorSecondaryBrush", _ratingStatus.Foreground);
     }
 
     /// <summary>Shows the selection: none, one card or several.</summary>
@@ -443,6 +461,17 @@ internal sealed class CardInspector : UserControl
     private void GoToAuthor()
     {
         if (_cards is not [var card] || (card as IAuthorOwner)?.Author is not { } author) return;
+        if (App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("authors"))
+        {
+            var kind = card switch
+            {
+                CharacterCard => LibraryKind.Characters,
+                CoordinateCard => LibraryKind.Coordinates,
+                _ => LibraryKind.Scenes,
+            };
+            MainWindow.Instance?.ShowLibraryFacet(LibraryFacetKind.Author, author.Key, author.Name, kind);
+            return;
+        }
         if (CardMenu.FindAuthor(author) is { } summary)
             Frame?.Invoke()?.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary));
     }

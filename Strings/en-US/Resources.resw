@@ -979,13 +979,58 @@
     <value>Simple mode</value>
   </data>
   <data name="SC_SimpleMode.Description" xml:space="preserve">
-    <value>Browse only: hides the explore, rating, usage, tags, local-source and import entries and keeps the home page's theme shelves to usage-based ones</value>
+    <value>Hide selected sections from the navigation sidebar, command palette and shortcuts</value>
+  </data>
+  <data name="Settings_SimpleModeHideLauncher.Content" xml:space="preserve">
+    <value>Hide launcher</value>
+  </data>
+  <data name="Settings_SimpleModeHideRecommended.Content" xml:space="preserve">
+    <value>Hide recommended</value>
+  </data>
+  <data name="Settings_SimpleModeHideAuthors.Content" xml:space="preserve">
+    <value>Hide authors</value>
+  </data>
+  <data name="Settings_SimpleModeHideDiscovery.Content" xml:space="preserve">
+    <value>Hide random explore</value>
+  </data>
+  <data name="Settings_SimpleModeHideTags.Content" xml:space="preserve">
+    <value>Hide tags</value>
+  </data>
+  <data name="Settings_SimpleModeHideRating.Content" xml:space="preserve">
+    <value>Hide rating</value>
+  </data>
+  <data name="Settings_SimpleModeHideUsage.Content" xml:space="preserve">
+    <value>Hide usage history</value>
+  </data>
+  <data name="Settings_SimpleModeHideAnalytics.Content" xml:space="preserve">
+    <value>Hide usage analytics</value>
+  </data>
+  <data name="Settings_SimpleModeHideImport.Content" xml:space="preserve">
+    <value>Hide import</value>
+  </data>
+  <data name="Settings_SimpleModeHideModUpdates.Content" xml:space="preserve">
+    <value>Hide updates</value>
   </data>
   <data name="SC_Navigation.Header" xml:space="preserve">
     <value>Sidebar pages</value>
   </data>
   <data name="SC_Navigation.Description" xml:space="preserve">
     <value>Choose which pages appear in the navigation sidebar</value>
+  </data>
+  <data name="SC_Theme.Header" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="SC_Theme.Description" xml:space="preserve">
+    <value>Choose between light, dark, or following the Windows system theme</value>
+  </data>
+  <data name="Settings_ThemeSystem.Content" xml:space="preserve">
+    <value>Follow system</value>
+  </data>
+  <data name="Settings_ThemeLight.Content" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Settings_ThemeDark.Content" xml:space="preserve">
+    <value>Dark</value>
   </data>
   <data name="SC_Language.Header" xml:space="preserve">
     <value>App language</value>
@@ -2311,6 +2356,24 @@
   </data>
   <data name="Chip_Search" xml:space="preserve">
     <value>Search: {0}</value>
+  </data>
+  <data name="Chip_Author" xml:space="preserve">
+    <value>Author: {0}</value>
+  </data>
+  <data name="Chip_Tag" xml:space="preserve">
+    <value>Tag: {0}</value>
+  </data>
+  <data name="SearchMenu_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="SearchMenu_Authors" xml:space="preserve">
+    <value>Authors</value>
+  </data>
+  <data name="SearchMenu_Back" xml:space="preserve">
+    <value>‹ Back</value>
+  </data>
+  <data name="SearchMenu_Empty" xml:space="preserve">
+    <value>No matching entries</value>
   </data>
   <data name="Chip_Resolution" xml:space="preserve">
     <value>Image size: {0} allowed</value>

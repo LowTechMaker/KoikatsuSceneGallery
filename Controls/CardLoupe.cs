@@ -195,6 +195,19 @@ internal sealed class CardLoupe : Grid
         Children.Add(_filmstrip);
 
         _hintTimer.Tick += (_, _) => { _hintTimer.Stop(); FadeHint(show: false); };
+        Loaded += (_, _) => ApplyThemeBrushes();
+        ActualThemeChanged += (_, _) => ApplyThemeBrushes();
+    }
+
+    private StackPanel? _zoomBar;
+
+    private void ApplyThemeBrushes()
+    {
+        Background = ThemeBrushes.Resolve(this, "CardBackgroundFillColorDefaultBrush", Background);
+        BorderBrush = ThemeBrushes.Resolve(this, "CardStrokeColorDefaultBrush", BorderBrush);
+        _position.Foreground = ThemeBrushes.Resolve(this, "TextFillColorSecondaryBrush", _position.Foreground);
+        if (_zoomBar is not null)
+            _zoomBar.Background = ThemeBrushes.Resolve(this, "SubtleFillColorSecondaryBrush", _zoomBar.Background);
     }
 
     // ------------------------------------------------------------ layout
@@ -231,8 +244,9 @@ internal sealed class CardLoupe : Grid
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(2),
             CornerRadius = (CornerRadius)Application.Current.Resources["ControlCornerRadius"],
-            Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+            Background = ThemeBrushes.Resolve(this, "SubtleFillColorSecondaryBrush"),
         };
+        _zoomBar = zoom;
         zoom.Children.Add(_zoomOut);
         zoom.Children.Add(_zoomLevel);
         zoom.Children.Add(_zoomIn);

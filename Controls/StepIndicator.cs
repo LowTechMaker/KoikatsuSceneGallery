@@ -15,6 +15,7 @@ internal sealed class StepIndicator : StackPanel
 {
     private readonly string[] _labels;
     private readonly List<(Border Dot, TextBlock Mark, TextBlock Label)> _steps = [];
+    private readonly List<Border> _connectors = [];
     private int _current = -1;
 
     public StepIndicator(params string[] labels)
@@ -25,11 +26,15 @@ internal sealed class StepIndicator : StackPanel
         for (var i = 0; i < labels.Length; i++)
         {
             if (i > 0)
-                Children.Add(new Border
+            {
+                var connector = new Border
                 {
                     Width = 20, Height = 1, VerticalAlignment = VerticalAlignment.Center,
                     Background = Brush("ControlStrokeColorDefaultBrush"),
-                });
+                };
+                _connectors.Add(connector);
+                Children.Add(connector);
+            }
             var mark = new TextBlock
             {
                 FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
@@ -41,8 +46,19 @@ internal sealed class StepIndicator : StackPanel
             _steps.Add((dot, mark, label));
         }
         SetCurrent(0);
-        // The brushes are looked up once; a theme switch has to look them up again.
-        ActualThemeChanged += (_, _) => { var current = _current; _current = -1; SetCurrent(current); };
+        // Re-resolve brushes once in the visual tree (ActualTheme may differ from startup theme) and on theme switches.
+        Loaded += (_, _) => RefreshBrushes();
+        ActualThemeChanged += (_, _) => RefreshBrushes();
+    }
+
+    private void RefreshBrushes()
+    {
+        var connectorBrush = Brush("ControlStrokeColorDefaultBrush");
+        foreach (var connector in _connectors)
+            connector.Background = connectorBrush;
+        var current = _current;
+        _current = -1;
+        SetCurrent(current);
     }
 
     public void SetCurrent(int current)
@@ -72,5 +88,5 @@ internal sealed class StepIndicator : StackPanel
             peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
-    private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
+    private Brush Brush(string key) => ThemeBrushes.Resolve(this, key);
 }

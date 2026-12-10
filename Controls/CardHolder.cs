@@ -35,12 +35,15 @@ internal sealed class CardHolder : UserControl
     private readonly Border _deckBack2;
     private readonly Border _deckBack1;
     private readonly Border _deckTop;
+    private readonly Border _deckInnerFrame;
+    private readonly FontIcon _deckShuffleIcon;
     private readonly StackPanel _deckActions;
     private readonly Button _nextHandButton;
     private readonly TextBlock _deckRemainingText;
     private readonly List<Slot> _slots = [];
-    private readonly Brush _deckDefaultStroke;
-    private readonly Brush _deckHoverStroke;
+    private Brush _deckDefaultStroke;
+    private Brush _deckHoverStroke;
+    private bool _deckHovered;
 
     private IReadOnlyList<DiscoveryItem> _items = [];
     private CardRackLayoutResult _layout = CardRackLayoutResult.Empty;
@@ -66,22 +69,23 @@ internal sealed class CardHolder : UserControl
         _deckBack1 = CreateDeckLayer(new Thickness(2.5, 2.5, -2.5, -2.5), 0.88);
         _deckTop = CreateDeckLayer(new Thickness(0), 1.0);
 
-        var innerFrame = new Border
+        _deckShuffleIcon = new FontIcon
+        {
+            Glyph = Glyphs.Shuffle,
+            FontSize = 14,
+            Foreground = ResolveBrush("TextFillColorSecondaryBrush", new SolidColorBrush(Colors.Gray)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _deckInnerFrame = new Border
         {
             Margin = new Thickness(5),
             CornerRadius = new CornerRadius(2),
             BorderThickness = new Thickness(1),
             BorderBrush = ResolveBrush("SubtleFillColorTertiaryBrush", _deckDefaultStroke),
-            Child = new FontIcon
-            {
-                Glyph = Glyphs.Shuffle,
-                FontSize = 14,
-                Foreground = ResolveBrush("TextFillColorSecondaryBrush", new SolidColorBrush(Colors.Gray)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
+            Child = _deckShuffleIcon,
         };
-        _deckTop.Child = innerFrame;
+        _deckTop.Child = _deckInnerFrame;
 
         _deckStack = new Grid
         {
@@ -137,14 +141,42 @@ internal sealed class CardHolder : UserControl
         Canvas.SetZIndex(_deckStack, CardRackLayout.DeckZ);
         Canvas.SetZIndex(_deckActions, CardRackLayout.DeckZ);
 
+        Loaded += (_, _) => ApplyThemeBrushes();
+        ActualThemeChanged += (_, _) => ApplyThemeBrushes();
         SizeChanged += (_, _) => Arrange();
         Unloaded += (_, _) => { foreach (var slot in _slots) slot.Detach(); };
     }
 
-    private static Brush ResolveBrush(string key, Brush fallback)
-        => Application.Current.Resources.TryGetValue(key, out var value) && value is Brush brush
-            ? brush
-            : fallback;
+    private Brush ResolveBrush(string key, Brush fallback)
+        => ThemeBrushes.Resolve(this, key, fallback);
+
+    private void ApplyThemeBrushes()
+    {
+        _deckDefaultStroke = ResolveBrush("CardStrokeColorDefaultBrush", new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)));
+        _deckHoverStroke = ResolveBrush("ControlStrongStrokeColorDefaultBrush", _deckDefaultStroke);
+        var deckBack = ResolveBrush("CardDeckBackBrush", new SolidColorBrush(Color.FromArgb(255, 46, 46, 46)));
+        var secondaryText = ResolveBrush("TextFillColorSecondaryBrush", new SolidColorBrush(Colors.Gray));
+
+        _deckBack2.Background = deckBack;
+        _deckBack2.BorderBrush = _deckDefaultStroke;
+        _deckBack1.Background = deckBack;
+        _deckBack1.BorderBrush = _deckDefaultStroke;
+        _deckTop.Background = deckBack;
+        _deckTop.BorderBrush = _deckHovered ? _deckHoverStroke : _deckDefaultStroke;
+        _deckInnerFrame.BorderBrush = ResolveBrush("SubtleFillColorTertiaryBrush", _deckDefaultStroke);
+        _deckShuffleIcon.Foreground = secondaryText;
+        _deckRemainingText.Foreground = secondaryText;
+
+        var railBack = ResolveBrush("CardRackRailBrush", new SolidColorBrush(Color.FromArgb(255, 44, 44, 44)));
+        var grooveBack = ResolveBrush("CardRackGrooveBrush", new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)));
+        foreach (var rail in _rails)
+        {
+            rail.Background = railBack;
+            rail.BorderBrush = _deckDefaultStroke;
+            if (rail.Child is Border groove)
+                groove.Background = grooveBack;
+        }
+    }
 
     private Border CreateDeckLayer(Thickness margin, double opacity) => new()
     {
@@ -158,6 +190,7 @@ internal sealed class CardHolder : UserControl
 
     private void SetDeckHover(bool hovered)
     {
+        _deckHovered = hovered;
         _deckTop.BorderBrush = hovered ? _deckHoverStroke : _deckDefaultStroke;
         CardMotion.Lift(_deckTop, hovered, 4f);
     }
@@ -521,11 +554,11 @@ internal sealed class CardHolder : UserControl
         public Slot(CardHolder owner)
         {
             _owner = owner;
-            _defaultBorderBrush = ResolveBrush("MediaCardStrokeBrush", new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)));
-            _hoverBorderBrush = ResolveBrush("ControlStrongStrokeColorDefaultBrush", _defaultBorderBrush);
+            _defaultBorderBrush = _owner.ResolveBrush("MediaCardStrokeBrush", new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)));
+            _hoverBorderBrush = _owner.ResolveBrush("ControlStrongStrokeColorDefaultBrush", _defaultBorderBrush);
 
             _joker.Style = (Style)Application.Current.Resources["MediaOverlayBadgeStyle"];
-            var overlayForeground = ResolveBrush("MediaOverlayForegroundBrush", new SolidColorBrush(Colors.White));
+            var overlayForeground = _owner.ResolveBrush("MediaOverlayForegroundBrush", new SolidColorBrush(Colors.White));
             var jokerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             jokerRow.Children.Add(new FontIcon { Glyph = Glyphs.Joker, FontSize = 12, Foreground = overlayForeground });
             jokerRow.Children.Add(new TextBlock
@@ -591,7 +624,7 @@ internal sealed class CardHolder : UserControl
             _face = new Border
             {
                 CornerRadius = new CornerRadius(UiMetrics.HolderCardCorner),
-                Background = ResolveBrush("SubtleFillColorSecondaryBrush", new SolidColorBrush(Color.FromArgb(255, 42, 42, 42))),
+                Background = _owner.ResolveBrush("SubtleFillColorSecondaryBrush", new SolidColorBrush(Color.FromArgb(255, 42, 42, 42))),
                 BorderBrush = _defaultBorderBrush,
                 BorderThickness = new Thickness(1),
                 Child = faceContent,

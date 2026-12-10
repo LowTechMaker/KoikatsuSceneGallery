@@ -204,20 +204,81 @@
                                 IsOn="{x:Bind ViewModel.AuthorLiveTilesEnabled, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <!--  Browsing without the classification and online features:
-                              hides the explore, rating, usage, tags, local-source and
-                              import nav entries and narrows the home page's theme
-                              shelves to the usage-based ones. MainWindow applies it.  -->
-                        <controls:SettingsCard
+                        <!--  Browsing without the checked sections: hides the selected nav
+                              entries, command palette entries, and related shortcuts.
+                              MainWindow, HomePage, HomeStats and ModUpdateService follow it.  -->
+                        <controls:SettingsExpander
                             x:Uid="SC_SimpleMode"
                             AutomationProperties.AutomationId="SettingsSimpleModeCard">
-                            <controls:SettingsCard.HeaderIcon>
+                            <controls:SettingsExpander.HeaderIcon>
                                 <FontIcon Glyph="&#xE8EF;" />
-                            </controls:SettingsCard.HeaderIcon>
+                            </controls:SettingsExpander.HeaderIcon>
                             <ToggleSwitch
                                 AutomationProperties.AutomationId="SettingsSimpleModeToggle"
                                 IsOn="{x:Bind ViewModel.SimpleModeEnabled, Mode=TwoWay}" />
-                        </controls:SettingsCard>
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideLauncher"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideLauncher, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideRecommended"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideRecommended, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideAuthors"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideAuthors, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideDiscovery"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideDiscovery, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideTags"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideTags, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideRating"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideRating, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideUsage"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideUsage, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideAnalytics"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideAnalytics, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideImport"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideImport, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_SimpleModeHideModUpdates"
+                                        IsChecked="{x:Bind ViewModel.SimpleModeHideModUpdates, Mode=TwoWay}"
+                                        IsEnabled="{x:Bind ViewModel.SimpleModeEnabled, Mode=OneWay}" />
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
 
                         <!-- Navigation Visibility Section -->
                         <TextBlock
@@ -225,30 +286,53 @@
                             Margin="1,12,0,4"
                             Style="{StaticResource SectionTitleTextBlockStyle}" />
 
-                        <controls:SettingsCard
+                        <controls:SettingsExpander
                             x:Uid="SC_Navigation"
                             AutomationProperties.AutomationId="SettingsNavigationCard">
-                            <controls:SettingsCard.HeaderIcon>
+                            <controls:SettingsExpander.HeaderIcon>
                                 <FontIcon Glyph="&#xE700;" />
-                            </controls:SettingsCard.HeaderIcon>
-                            <appControls:WrapPanel Spacing="{StaticResource Space12}" MaxWidth="540">
-                                <CheckBox
-                                    x:Uid="Settings_ShowGalleryNav"
-                                    IsChecked="{x:Bind ViewModel.ShowGalleryNav, Mode=TwoWay}" />
-                                <CheckBox
-                                    x:Uid="Settings_ShowCharactersNav"
-                                    IsChecked="{x:Bind ViewModel.ShowCharactersNav, Mode=TwoWay}" />
-                                <CheckBox
-                                    x:Uid="Settings_ShowCoordinatesNav"
-                                    IsChecked="{x:Bind ViewModel.ShowCoordinatesNav, Mode=TwoWay}" />
-                            </appControls:WrapPanel>
-                        </controls:SettingsCard>
+                            </controls:SettingsExpander.HeaderIcon>
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_ShowGalleryNav"
+                                        IsChecked="{x:Bind ViewModel.ShowGalleryNav, Mode=TwoWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_ShowCharactersNav"
+                                        IsChecked="{x:Bind ViewModel.ShowCharactersNav, Mode=TwoWay}" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard ContentAlignment="Left">
+                                    <CheckBox
+                                        x:Uid="Settings_ShowCoordinatesNav"
+                                        IsChecked="{x:Bind ViewModel.ShowCoordinatesNav, Mode=TwoWay}" />
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
 
                         <!-- Language Section -->
                         <TextBlock
                             x:Uid="Settings_LanguageHeader"
                             Margin="1,12,0,4"
                             Style="{StaticResource SectionTitleTextBlockStyle}" />
+
+                        <controls:SettingsCard
+                            x:Uid="SC_Theme"
+                            AutomationProperties.AutomationId="SettingsThemeCard">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="{StaticResource GlyphTheme}" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ComboBox
+                                x:Name="ThemeComboBox"
+                                AutomationProperties.AutomationId="SettingsThemeComboBox"
+                                MinWidth="200"
+                                SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}">
+                                <ComboBoxItem x:Uid="Settings_ThemeSystem" Tag="" />
+                                <ComboBoxItem x:Uid="Settings_ThemeLight" Tag="light" />
+                                <ComboBoxItem x:Uid="Settings_ThemeDark" Tag="dark" />
+                            </ComboBox>
+                        </controls:SettingsCard>
 
                         <controls:SettingsCard
                             x:Uid="SC_Language"

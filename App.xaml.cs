@@ -59,8 +59,13 @@ public partial class App : Application
             Path.Combine(AppPaths.LocalFolder, AppFiles.PluginsFolder));
         _localSourceRegistry = new LocalSourceRegistry(_logger);
         _dialogService = new DialogService(_logger, () => _mainWindow?.Content?.XamlRoot);
-        // One read of the config for start-up: the language now, the rest in OnLaunchedAsync.
-        AppLanguage.ApplyStartup(SettingsService.LanguageOf(_settingsService.LoadStartupConfigSync()), _logger);
+        // One read of the config for start-up: language and theme now, the rest in OnLaunchedAsync.
+        var startupConfig = _settingsService.LoadStartupConfigSync();
+        AppLanguage.ApplyStartup(SettingsService.LanguageOf(startupConfig), _logger);
+        if (string.Equals(startupConfig.Theme, "light", StringComparison.OrdinalIgnoreCase))
+            RequestedTheme = ApplicationTheme.Light;
+        else if (string.Equals(startupConfig.Theme, "dark", StringComparison.OrdinalIgnoreCase))
+            RequestedTheme = ApplicationTheme.Dark;
         InitializeComponent();
 
         // No debugger is attached in a packaged-zip test build, so route every

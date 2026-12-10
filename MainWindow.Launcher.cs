@@ -67,7 +67,8 @@ public sealed partial class MainWindow
             NavView.IsPaneOpen = true;
         }
 
-        RootLayout.RequestedTheme = on ? ElementTheme.Dark : ElementTheme.Default;
+        RootLayout.RequestedTheme = on ? ElementTheme.Dark : _userTheme;
+        UpdateTitleBarCaptionTheme();
         UpdateRatingFilterLayout();
     }
 
