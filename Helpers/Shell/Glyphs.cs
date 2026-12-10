@@ -32,8 +32,10 @@ internal static class Glyphs
     public const string Rating = "\uE734";
     public const string Tags = "\uE8EC";
     public const string Usage = "\uE81C";
+    public const string Analytics = "\uE9D9";
     public const string Record = "\uE7C8";
     public const string Import = "\uE896";
+    public const string ModUpdates = "\uE777";
     public const string Settings = "\uE713";
     public const string Posts = "\uE8F1";
 

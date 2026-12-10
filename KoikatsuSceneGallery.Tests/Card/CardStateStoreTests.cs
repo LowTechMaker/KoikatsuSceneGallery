@@ -415,4 +415,28 @@ public sealed class CardStateStoreTests
         Assert.Equal(1, reloaded.TryGetByPath(cardB)?.UseCount);
         Assert.Equal(1, reloaded.TryGetByPath(cardC)?.UseCount);
     }
+
+    [Fact]
+    public async Task MarkUsedBatchWithExplicitTimestampPreservesEventTimeWithoutRegressingLastUsedAt()
+    {
+        using var directory = new TestDirectory();
+        var card = Path.Combine(directory.Path, "a.png");
+        var clock = Now;
+        var store = new CardStateStore(() => clock);
+        store.EnsureLoaded([directory.Path]);
+        await store.SetFlagAsync(card, "hash-a", CardFlag.Queued, true);
+
+        clock = Now.AddDays(5);
+        var newerUse = Now.AddHours(2);
+        var olderOfflineStudioUse = Now.AddHours(-6);
+
+        Assert.Equal(1, await store.MarkUsedBatchAsync([(card, "hash-a", newerUse)]));
+        Assert.Equal(1, await store.MarkUsedBatchAsync([(card, "hash-a", olderOfflineStudioUse)]));
+
+        var state = store.TryGetByPath(card)!;
+        Assert.False(state.Queued);
+        Assert.Equal(2, state.UseCount);
+        Assert.Equal(newerUse, state.LastUsedAt);
+        Assert.Equal(newerUse, state.UpdatedAt);
+    }
 }

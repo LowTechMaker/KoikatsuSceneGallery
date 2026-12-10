@@ -76,6 +76,9 @@ public sealed partial class SettingsPage : Page
 
     public bool CanRescanMods(bool enabled, bool scanning) => enabled && !scanning;
 
+    public string GetStudioCompanionSummary(bool enabled)
+        => UiText.Get(enabled ? "Settings_StudioCompanionEnabled" : "Settings_StudioCompanionDisabled");
+
     public SettingsPage()
     {
         NavigationCacheMode = NavigationCacheMode.Required;
@@ -194,7 +197,8 @@ public sealed partial class SettingsPage : Page
             if (accountSlots.Contains(slot.Slot, StringComparer.OrdinalIgnoreCase))
             {
                 var line = new AccountStatusLine(slot.Slot);
-                line.Recheck.Click += (_, _) => _ = CheckAccountStatusAsync(pluginService, item.Id, line, dialogClosed.Token);
+                line.Recheck.Click += (_, _) => CheckAccountStatusAsync(pluginService, item.Id, line, dialogClosed.Token)
+                    .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.AccountStatus");
                 details.Children.Add(line.Row);
                 accountLines.Add(line);
             }
@@ -203,7 +207,8 @@ public sealed partial class SettingsPage : Page
         void RefreshAccountStatus()
         {
             foreach (var line in accountLines)
-                _ = CheckAccountStatusAsync(pluginService, item.Id, line, dialogClosed.Token);
+                CheckAccountStatusAsync(pluginService, item.Id, line, dialogClosed.Token)
+                    .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.AccountStatus");
         }
 
         panel.Children.Add(details);
@@ -632,9 +637,12 @@ public sealed partial class SettingsPage : Page
         base.OnNavigatedTo(e);
         EnsureCategories();
         AttachLauncherSettings();
+        AttachModUpdateSettings();
         if (e.Parameter is "filters") SelectTab(SettingsSearchIndex.Filters);
         else if (e.Parameter is "plugins") SelectTab(SettingsSearchIndex.Plugins);
         else if (e.Parameter is "launcher") SelectTab(SettingsSearchIndex.Launcher);
+        else if (e.Parameter is "mod-updates") OpenModUpdateSettings(focusToken: false);
+        else if (e.Parameter is "mod-updates-token") OpenModUpdateSettings(focusToken: true);
         else if (e.Parameter is SettingsTarget target) ShowTarget(target);
         else if (_shownTab < 0) SelectTab(SettingsSearchIndex.General);
 

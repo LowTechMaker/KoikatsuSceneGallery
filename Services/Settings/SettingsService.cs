@@ -242,6 +242,14 @@ public class SettingsService
         /// </summary>
         public bool ModAnalysisEnabled { get; set; } = true;
 
+        /// <summary>
+        /// Whether to keep each game install's Studio companion index
+        /// (<c>UserData\SceneGallery\index.json</c>) up to date and apply what the
+        /// Studio plugin sends back. On by default; it writes nothing outside the
+        /// game folders the launcher already knows.
+        /// </summary>
+        public bool StudioCompanionEnabled { get; set; } = true;
+
         public string CacheFolderPath { get; set; } = "";
 
         /// <summary>API key used for SauceNao reverse image search during import.</summary>
@@ -332,6 +340,25 @@ public class SettingsService
         public string KoikatsuSunshineGameFolder { get; set; } = "";
         /// <summary>The gallery's own folder inside each game's <c>mods</c> folder; mods it installs go only there.</summary>
         public string ModInstallFolderName { get; set; } = "SceneGallery";
+
+        // ── Plugin and zipmod updates ───────────────────────────────
+        /// <summary>Check the update sources on their own once a day (the updates page also has a button).</summary>
+        public bool ModUpdateAutoCheck { get; set; } = true;
+        /// <summary>Whether the built-in IllusionMods source is checked; it cannot be removed, only switched off.</summary>
+        public bool ModUpdateBuiltInEnabled { get; set; } = true;
+        /// <summary>The sources the user added (GitHub owners or repositories, web directory listings).</summary>
+        public List<ModUpdates.ModUpdateSource> ModUpdateSources { get; set; } = [];
+        /// <summary>Ordered source IDs (including the built-in IllusionMods ID); higher entries take strict priority.</summary>
+        public List<string> ModUpdateSourceOrder { get; set; } = [];
+        /// <summary>Plugins and zipmods the user chose not to update.</summary>
+        public List<ModUpdates.ModUpdateIgnoreEntry> ModUpdateIgnoredItems { get; set; } = [];
+        /// <summary>How the updates page groups its list: None, Owner, Repository, Kind or Date.</summary>
+        public string ModUpdateGrouping { get; set; } = "None";
+        /// <summary>
+        /// Optional GitHub token that raises the API quota. Stored encrypted with DPAPI
+        /// (<c>dpapi:v1:</c> prefix, current Windows user); the view model holds the plain value.
+        /// </summary>
+        public string ModUpdateGitHubToken { get; set; } = "";
     }
 }
 

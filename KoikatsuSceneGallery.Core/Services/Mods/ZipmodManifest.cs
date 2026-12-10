@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
@@ -74,16 +75,82 @@ public static class ZipmodManifestReader
         try
         {
             using var archive = ZipFile.OpenRead(path);
-            var entry = archive.Entries.FirstOrDefault(e =>
-                e.FullName.Equals("manifest.xml", StringComparison.OrdinalIgnoreCase));
-            if (entry is null || entry.Length > 1024 * 1024) return null;
-            using var stream = entry.Open();
-            return Parse(stream);
+            return ReadManifest(archive);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or XmlException)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Reads both <c>manifest.xml</c> and item slot IDs from Sideloader CSV lists in a single archive pass.
+    /// Returns <c>Slots = null</c> when the mod has no list CSVs or yields no slot IDs.
+    /// </summary>
+    public static (ZipmodManifest? Manifest, IReadOnlyList<int>? Slots) TryReadWithSlots(string path)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(path);
+            var manifest = ReadManifest(archive);
+            if (manifest is null) return (null, null);
+            return (manifest, ParseSlots(archive));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or XmlException)
+        {
+            return (null, null);
+        }
+    }
+
+    private static ZipmodManifest? ReadManifest(ZipArchive archive)
+    {
+        var entry = archive.Entries.FirstOrDefault(e =>
+            e.FullName.Equals("manifest.xml", StringComparison.OrdinalIgnoreCase));
+        if (entry is null || entry.Length > 1024 * 1024) return null;
+        using var stream = entry.Open();
+        return Parse(stream);
+    }
+
+    internal static IReadOnlyList<int>? ParseSlots(ZipArchive archive)
+    {
+        HashSet<int>? slots = null;
+        foreach (var entry in archive.Entries)
+        {
+            if (entry.Length == 0 || !entry.FullName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) continue;
+            var normalized = entry.FullName.Replace('\\', '/').TrimStart('/');
+            int skipLines;
+            if (normalized.StartsWith("abdata/list/characustom/", StringComparison.OrdinalIgnoreCase))
+            {
+                skipLines = 4;
+            }
+            else if (normalized.StartsWith("abdata/studio/info/", StringComparison.OrdinalIgnoreCase))
+            {
+                var fileName = Path.GetFileName(normalized);
+                if (fileName.Contains("category", StringComparison.OrdinalIgnoreCase)
+                    || fileName.Contains("group", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                skipLines = 0;
+            }
+            else
+            {
+                continue;
+            }
+
+            using var stream = entry.Open();
+            using var reader = new StreamReader(stream);
+            for (var lineIndex = 0; reader.ReadLine() is { } line; lineIndex++)
+            {
+                if (lineIndex < skipLines) continue;
+                var comma = line.IndexOf(',');
+                var firstCol = (comma >= 0 ? line.AsSpan(0, comma) : line.AsSpan()).Trim();
+                if (int.TryParse(firstCol, NumberStyles.Integer, CultureInfo.InvariantCulture, out var slot) && slot >= 0)
+                {
+                    slots ??= [];
+                    slots.Add(slot);
+                }
+            }
+        }
+        return slots is { Count: > 0 } ? [.. slots.Order()] : null;
     }
 
     internal static ZipmodManifest? Parse(Stream stream)

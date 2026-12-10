@@ -53,6 +53,7 @@ public sealed partial class SettingsPage
             _launcherAttached = false;
         }
         StopLauncherPreview();
+        DetachModUpdateSettings();
         base.OnNavigatedFrom(e);
     }
 

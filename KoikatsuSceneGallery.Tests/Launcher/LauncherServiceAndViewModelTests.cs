@@ -96,6 +96,7 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
             new NullLogger(),
             registry,
             displaySize: _ => (2560, 1440),
+            isSlotRunning: (_, _) => false,
             startProcess: _ => Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0")
             {
                 CreateNoWindow = true,
@@ -133,6 +134,7 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
         using var service = new LauncherService(
             new LauncherStateStore(statePath),
             new NullLogger(),
+            isSlotRunning: (_, _) => false,
             startProcess: _ => Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0")
             {
                 CreateNoWindow = true,
@@ -385,6 +387,7 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
         using var service = new LauncherService(
             new LauncherStateStore(Path.Combine(_root, "activity.json")),
             new NullLogger(),
+            isSlotRunning: (_, _) => false,
             startProcess: _ => Process.Start(new ProcessStartInfo
             {
                 FileName = "cmd.exe",
@@ -591,6 +594,249 @@ public sealed class LauncherServiceAndViewModelTests : IDisposable
         Assert.True(service.State.Installs[1].HideChara);
         var reloaded = await new LauncherStateStore(statePath).LoadAsync(null, null);
         Assert.True(reloaded.Installs.Single(install => install.Id == other.Id).HideChara);
+    }
+
+    [Fact]
+    public async Task DualSlotLaunchAllowsGameAndStudioConcurrentlyWithIndependentActivitiesAndReports()
+    {
+        var kk = CreateInstallFolder("KK");
+        Touch(@"KK\CharaStudio.exe");
+        var statePath = Path.Combine(_root, "launcher.json");
+        var activities = new RecordingActivityCenter();
+        var startedProcesses = new List<Process>();
+        var reports = new List<SessionReport>();
+        var twoReports = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var service = new LauncherService(
+            new LauncherStateStore(statePath),
+            new NullLogger(),
+            isSlotRunning: (_, _) => false,
+            startProcess: _ =>
+            {
+                var p = Process.Start(new ProcessStartInfo("cmd.exe", "/c \"ping -n 30 127.0.0.1 >nul\"")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                })!;
+                startedProcesses.Add(p);
+                return p;
+            },
+            activities: activities);
+
+        service.SessionEnded += report =>
+        {
+            lock (reports)
+            {
+                reports.Add(report);
+                if (reports.Count == 2) twoReports.TrySetResult();
+            }
+        };
+
+        try
+        {
+            await service.LoadAsync(kk, null);
+            var gameOption = service.ActiveInfo!.Option(LaunchTarget.Game)!;
+            var studioOption = service.ActiveInfo!.Option(LaunchTarget.Studio)!;
+
+            Assert.Equal(LaunchOutcome.Started, await service.LaunchAsync(gameOption));
+            Assert.True(service.IsGameRunning);
+            Assert.False(service.IsStudioRunning);
+            Assert.True(service.IsAnyRunning);
+
+            Assert.Equal(LaunchOutcome.Started, await service.LaunchAsync(studioOption));
+            Assert.True(service.IsGameRunning);
+            Assert.True(service.IsStudioRunning);
+            Assert.Equal(2, startedProcesses.Count);
+            Assert.Equal(["launcher-game", "launcher-studio"], activities.BegunIds);
+            Assert.Equal(2, activities.ActiveCount);
+
+            startedProcesses[0].Kill(entireProcessTree: true);
+            await WaitUntilAsync(() => !service.IsGameRunning);
+            Assert.True(service.IsStudioRunning);
+            Assert.True(service.IsAnyRunning);
+            Assert.Equal(1, activities.ActiveCount);
+
+            startedProcesses[1].Kill(entireProcessTree: true);
+            await twoReports.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.False(service.IsAnyRunning);
+            Assert.Equal(0, activities.ActiveCount);
+            Assert.Contains(reports, r => r.Target == LaunchTarget.Game);
+            Assert.Contains(reports, r => r.Target == LaunchTarget.Studio);
+        }
+        finally
+        {
+            foreach (var p in startedProcesses)
+            {
+                try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch { }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(LaunchTarget.Game, LaunchTarget.Game)]
+    [InlineData(LaunchTarget.Game, LaunchTarget.GameVr)]
+    [InlineData(LaunchTarget.Studio, LaunchTarget.Studio)]
+    [InlineData(LaunchTarget.Studio, LaunchTarget.StudioVr)]
+    public async Task SameSlotLaunchIsBlockedAcrossVariants(LaunchTarget first, LaunchTarget second)
+    {
+        var kks = CreateInstallFolder("KKS");
+        Touch(@"KKS\KoikatsuSunshine.exe");
+        Touch(@"KKS\CharaStudio.exe");
+        Touch(@"KKS\BepInEx\plugins\KKS_VR\KKS_MainGameVR.dll");
+        Touch(@"KKS\BepInEx\plugins\KKS_VR\KKS_CharaStudioVR.dll");
+        var statePath = Path.Combine(_root, "launcher.json");
+        var startedProcesses = new List<Process>();
+
+        using var service = new LauncherService(
+            new LauncherStateStore(statePath),
+            new NullLogger(),
+            isSlotRunning: (_, _) => false,
+            startProcess: _ =>
+            {
+                var p = Process.Start(new ProcessStartInfo("cmd.exe", "/c \"ping -n 30 127.0.0.1 >nul\"")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                })!;
+                startedProcesses.Add(p);
+                return p;
+            });
+
+        try
+        {
+            await service.LoadAsync(null, kks);
+            var firstOption = service.ActiveInfo!.Option(first)!;
+            var secondOption = service.ActiveInfo!.Option(second)!;
+
+            Assert.Equal(LaunchOutcome.Started, await service.LaunchAsync(firstOption));
+            Assert.Equal(LaunchOutcome.AlreadyRunning, await service.LaunchAsync(secondOption));
+            Assert.Single(startedProcesses);
+        }
+        finally
+        {
+            foreach (var p in startedProcesses)
+            {
+                try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch { }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ExternalProcessCheckAndHealthCheckAreSlotAware()
+    {
+        var kk = CreateInstallFolder("KK");
+        Touch(@"KK\CharaStudio.exe");
+        var statePath = Path.Combine(_root, "launcher.json");
+        var startCount = 0;
+
+        using var service = new LauncherService(
+            new LauncherStateStore(statePath),
+            new NullLogger(),
+            isSlotRunning: (_, slot) => slot == LaunchSlot.Game,
+            startProcess: _ =>
+            {
+                startCount++;
+                return Process.Start(new ProcessStartInfo("cmd.exe", "/c exit 0")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                });
+            });
+
+        await service.LoadAsync(kk, null);
+        var gameFindings = await service.RunFullHealthCheckAsync(service.Active!, service.ActiveInfo!, LaunchSlot.Game);
+        var studioFindings = await service.RunFullHealthCheckAsync(service.Active!, service.ActiveInfo!, LaunchSlot.Studio);
+
+        Assert.Contains(gameFindings, f => f.Issue == HealthIssue.AlreadyRunning);
+        Assert.DoesNotContain(studioFindings, f => f.Issue == HealthIssue.AlreadyRunning);
+
+        Assert.Equal(LaunchOutcome.AlreadyRunning, await service.LaunchAsync(service.ActiveInfo!.Option(LaunchTarget.Game)!));
+        Assert.Equal(0, startCount);
+
+        Assert.Equal(LaunchOutcome.Started, await service.LaunchAsync(service.ActiveInfo!.Option(LaunchTarget.Studio)!));
+        Assert.Equal(1, startCount);
+    }
+
+    [Fact]
+    public async Task DisposeCleansUpBothRunningSlotsAndActivities()
+    {
+        var kk = CreateInstallFolder("KK");
+        Touch(@"KK\CharaStudio.exe");
+        var statePath = Path.Combine(_root, "launcher.json");
+        var activities = new RecordingActivityCenter();
+        var startedProcesses = new List<Process>();
+
+        var service = new LauncherService(
+            new LauncherStateStore(statePath),
+            new NullLogger(),
+            isSlotRunning: (_, _) => false,
+            startProcess: _ =>
+            {
+                var p = Process.Start(new ProcessStartInfo("cmd.exe", "/c \"ping -n 30 127.0.0.1 >nul\"")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                })!;
+                startedProcesses.Add(p);
+                return p;
+            },
+            activities: activities);
+
+        try
+        {
+            await service.LoadAsync(kk, null);
+            await service.LaunchAsync(service.ActiveInfo!.Option(LaunchTarget.Game)!);
+            await service.LaunchAsync(service.ActiveInfo!.Option(LaunchTarget.Studio)!);
+            Assert.Equal(2, activities.ActiveCount);
+
+            service.Dispose();
+
+            Assert.False(service.IsAnyRunning);
+            Assert.Null(service.RunningInstallId);
+            Assert.Equal(0, activities.ActiveCount);
+        }
+        finally
+        {
+            foreach (var p in startedProcesses)
+            {
+                try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch { }
+            }
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++)
+            await Task.Delay(50);
+    }
+
+    private sealed class RecordingActivityCenter : IBackgroundActivityCenter
+    {
+        private int _activeCount;
+        public List<string> BegunIds { get; } = [];
+        public int ActiveCount => Volatile.Read(ref _activeCount);
+        public event Action? Changed { add { } remove { } }
+        public IReadOnlyList<BackgroundActivitySnapshot> Snapshot() => [];
+        public void Cancel(string id) { }
+        public IBackgroundActivityScope Begin(string id, string title, Action? cancel = null, string? detail = null, double? progress = null)
+        {
+            BegunIds.Add(id);
+            Interlocked.Increment(ref _activeCount);
+            return new Scope(id, () => Interlocked.Decrement(ref _activeCount));
+        }
+
+        private sealed class Scope(string id, Action onDispose) : IBackgroundActivityScope
+        {
+            private int _disposed;
+            public string Id => id;
+            public void Report(string? detail = null, double? progress = null) { }
+            public void SetTitle(string title) { }
+            public void SetCancel(Action? cancel) { }
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _disposed, 1) == 0) onDispose();
+            }
+        }
     }
 
     private sealed class FakeRegistry : ICurrentUserRegistry

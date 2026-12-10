@@ -40,6 +40,8 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        // The frame is worked out again after a scale or resolution change (MainWindow.Frame.cs).
+        InitializeFrameRefresh();
         AppWindow.SetIcon("Assets/AppIcon.ico");
         AppToast.Attach(ToastHost);
         BackNavigation.Attach(RootLayout, NavFrame);
@@ -101,10 +103,13 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             pluginServices.Ready -= OnPluginServicesReady;
+            CleanupFrameRefresh();
             CleanupLauncherChrome();
             CleanupActivity();
+            CleanupModUpdates();
         };
 
+        HookModUpdates();
         NavFrame.Navigate(typeof(LauncherPage));
     }
 
@@ -251,7 +256,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The entry groups simple mode hides, by policy.</summary>
     private static bool IsSimpleModeHiddenTag(string tag)
-        => tag is "discovery" or "rating" or "usage" or "tags" or "import";
+        => tag is "discovery" or "rating" or "usage" or "analytics" or "tags" or "import";
 
     /// <summary>Applies simple mode to the pane and the explore header, and leaves any page it just hid.</summary>
     private void ApplySimpleMode(bool enabled)
@@ -259,7 +264,7 @@ public sealed partial class MainWindow : Window
         _simpleMode = enabled;
         // NavigationViewItemHeader never collapses along with its children; set it directly.
         ExploreNavHeader.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var tag in (string[])["discovery", "rating", "usage", "tags", "import"])
+        foreach (var tag in (string[])["discovery", "rating", "usage", "analytics", "tags", "import"])
             SetNavItemVisibility(tag, visible: true);
         LeaveHiddenPage();
     }
@@ -307,6 +312,9 @@ public sealed partial class MainWindow : Window
                 break;
             case "usage":
                 UsageNavItem.Visibility = visibility;
+                break;
+            case "analytics":
+                AnalyticsNavItem.Visibility = visibility;
                 break;
             case "import":
                 ImportNavItem.Visibility = visibility;
@@ -456,24 +464,16 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Rounds the outer corners of the first and last segments' fill to the
-    /// frame's inside, so a coloured end segment does not poke out of it. Read
+    /// Gives all three pills the frame's inside corner, so a lifted pill's
+    /// fill follows the track instead of poking past its rounded ends. Read
     /// from the resource, so the square-corners setting squares them too.
     /// </summary>
     private void ShapeRatingSegments()
     {
         var frame = (CornerRadius)Application.Current.Resources["ControlCornerRadius"];
-        var inner = Math.Max(0, frame.TopLeft - RatingFilterBorder.BorderThickness.Left);
-        var toggles = RatingToggles;
-        for (var i = 0; i < toggles.Length; i++)
-        {
-            var left = i == 0 ? inner : 0;
-            var right = i == toggles.Length - 1 ? inner : 0;
-            var radius = new CornerRadius(left, right, right, left);
-            toggles[i].Button.CornerRadius = radius;
-            if (toggles[i].On is Border on) on.CornerRadius = radius;
-            if (toggles[i].Off is Border off) off.CornerRadius = radius;
-        }
+        var radius = new CornerRadius(Math.Max(0, frame.TopLeft - 2));
+        foreach (var (button, _, _, _, _) in RatingToggles)
+            button.CornerRadius = radius;
     }
 
     /// <summary>
@@ -582,6 +582,7 @@ public sealed partial class MainWindow : Window
             || (current == typeof(RandomDiscoveryPage) && DiscoveryNavItem.Visibility != Visibility.Visible)
             || (current == typeof(CardRatingPage) && RatingNavItem.Visibility != Visibility.Visible)
             || (current == typeof(UsageHistoryPage) && UsageNavItem.Visibility != Visibility.Visible)
+            || (current == typeof(UsageAnalyticsPage) && AnalyticsNavItem.Visibility != Visibility.Visible)
             || (current == typeof(ImportPage) && ImportNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "authors" } && AuthorsNavItem.Visibility != Visibility.Visible)
             || (NavFrame?.Content is FeatureUnavailablePage { Feature: "tags" } && TagsNavItem.Visibility != Visibility.Visible)
@@ -769,6 +770,8 @@ public sealed partial class MainWindow : Window
             NavView.SelectedItem = TagsNavItem;
         else if (e.SourcePageType == typeof(UsageHistoryPage))
             NavView.SelectedItem = UsageNavItem;
+        else if (e.SourcePageType == typeof(UsageAnalyticsPage))
+            NavView.SelectedItem = AnalyticsNavItem;
         else if (e.SourcePageType == typeof(CardRatingPage))
             NavView.SelectedItem = RatingNavItem;
         var isLibraryPage = IsLibraryPage(e.SourcePageType);
@@ -904,9 +907,17 @@ public sealed partial class MainWindow : Window
                 if (NavFrame.CurrentSourcePageType != typeof(UsageHistoryPage))
                     NavFrame.Navigate(typeof(UsageHistoryPage));
                 break;
+            case "analytics":
+                if (NavFrame.CurrentSourcePageType != typeof(UsageAnalyticsPage))
+                    NavFrame.Navigate(typeof(UsageAnalyticsPage));
+                break;
             case "tags":
                 if (NavFrame.CurrentSourcePageType != typeof(TagCloudPage))
                     NavFrame.Navigate(typeof(TagCloudPage));
+                break;
+            case "modupdates":
+                if (NavFrame.CurrentSourcePageType != typeof(ModUpdatesPage))
+                    NavFrame.Navigate(typeof(ModUpdatesPage));
                 break;
             case "import" when App.Services.GetService<ImportViewModel>() is not null:
                 if (NavFrame.CurrentSourcePageType != typeof(ImportPage))

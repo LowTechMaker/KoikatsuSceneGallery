@@ -369,13 +369,14 @@ public sealed partial class LauncherPage : Page
         BuildInstallMenu();
         BuildMorePanel(_viewModel.ActiveFolders);
 
-        var running = _viewModel.IsActiveGameRunning;
+        var gameRunning = _viewModel.IsGameRunning;
         var main = _viewModel.PrimaryLaunchOption;
-        StartLabel.Text = UiText.Get(install is null || main is null ? "Launcher_SetUp" : running ? "Launcher_Running" : "Launcher_Start");
+        StartLabel.Text = UiText.Get(install is null || main is null ? "Launcher_SetUp" : gameRunning ? "Launcher_Running" : "Launcher_Start");
         StartIcon.Glyph = install is null || main is null ? "" : "";
         // Locked from the click until the transition ends, so a second click starts nothing.
-        StartButton.IsEnabled = !running && !_stage.LocksLaunch;
-        StudioButton.IsEnabled = !_stage.LocksLaunch;
+        StartButton.IsEnabled = !_viewModel.IsGameBusy && !_stage.LocksLaunch;
+        StudioLabel.Text = UiText.Get(_viewModel.IsStudioRunning ? "Launcher_StudioRunning" : "Launcher_Target_Studio");
+        StudioButton.IsEnabled = !_viewModel.IsStudioBusy && !_stage.LocksLaunch;
 
         ShowStats();
         ShowSession();
@@ -509,7 +510,9 @@ public sealed partial class LauncherPage : Page
             foreach (var option in launches)
             {
                 var target = option;
-                tiles.Children.Add(Tile(UiText.Get($"Launcher_Target_{option.Target}"), "", () => Launch(target)));
+                var tile = Tile(UiText.Get($"Launcher_Target_{option.Target}"), "", () => Launch(target));
+                tile.IsEnabled = !(_viewModel.IsSlotBusy(option.Slot) || _stage.LocksLaunch);
+                tiles.Children.Add(tile);
             }
             AddSection("Launcher_Section_Launch", tiles);
         }
@@ -643,12 +646,24 @@ public sealed partial class LauncherPage : Page
     {
         try
         {
-            // The health check first (user request): asks only when something would stop the game.
-            if (trackAsGame && !await ConfirmLaunchAsync()) return;
-            // The start and its transition (LauncherPage.Launch.cs); a failure there has
-            // already brought the launcher back when it lands here.
-            if (trackAsGame) await LaunchGameAsync(option);
-            else LauncherPlatform.OpenFolder(option.ExePath);
+            if (trackAsGame)
+            {
+                if (_viewModel.IsSlotBusy(option.Slot) || await _viewModel.Service.IsSlotExternalProcessRunningAsync(option.Slot))
+                {
+                    ShowAlreadyRunningToast(option.Slot);
+                    ShowImmediateChrome();
+                    return;
+                }
+                // The health check first (user request): asks only when something would stop the game.
+                if (!await ConfirmLaunchAsync(option.Slot)) return;
+                // The start and its transition (LauncherPage.Launch.cs); a failure there has
+                // already brought the launcher back when it lands here.
+                await LaunchGameAsync(option);
+            }
+            else
+            {
+                LauncherPlatform.OpenFolder(option.ExePath);
+            }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
@@ -656,6 +671,12 @@ public sealed partial class LauncherPage : Page
             AppToast.Show(UiText.Format("Launcher_StartFailed", Path.GetFileName(option.ExePath)), InfoBarSeverity.Error, key: "launcher-start");
         }
     }
+
+    private static void ShowAlreadyRunningToast(LaunchSlot slot)
+        => AppToast.Show(
+            UiText.Get(slot == LaunchSlot.Studio ? "Launcher_StudioAlreadyRunning" : "Launcher_GameAlreadyRunning"),
+            InfoBarSeverity.Warning,
+            key: "launcher-already-running");
 
     private void ManageInstalls()
         => UiEventGuard.Run(_logger, "Launcher.ManageInstalls", async () => await LauncherInstallsDialog.ShowAsync(XamlRoot, _viewModel.Service));

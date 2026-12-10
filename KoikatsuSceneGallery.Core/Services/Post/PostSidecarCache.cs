@@ -1,3 +1,4 @@
+using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
 
 namespace KoikatsuSceneGallery.Services;
@@ -222,5 +223,31 @@ internal sealed class PostSidecarCache
         }
 
         return combined;
+    }
+
+    /// <summary>
+    /// Returns a point-in-time map of every cached sidecar keyed by
+    /// <see cref="GalleryGrouping.GetKey"/> without touching disk.
+    /// </summary>
+    public IReadOnlyDictionary<string, PostSidecarSummary> SnapshotByPostKey()
+    {
+        var byKey = new Dictionary<string, PostSidecarSummary>(StringComparer.OrdinalIgnoreCase);
+        lock (_gate)
+        {
+            foreach (var entry in _byDirectory.Values)
+            {
+                foreach (var summary in entry.Summaries)
+                {
+                    if (string.IsNullOrWhiteSpace(summary.ProviderId)
+                        || string.IsNullOrWhiteSpace(summary.ArtworkId))
+                        continue;
+
+                    var key = GalleryGrouping.GetKey(string.Empty, summary.ProviderId, summary.ArtworkId);
+                    if (!byKey.TryGetValue(key, out var existing) || summary.FetchedAt > existing.FetchedAt)
+                        byKey[key] = summary;
+                }
+            }
+        }
+        return byKey;
     }
 }

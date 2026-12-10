@@ -178,10 +178,24 @@
                             Height="56"
                             Padding="28,0"
                             AutomationProperties.AutomationId="LauncherStudio"
-                            Background="#B3303038"
+                            Background="{ThemeResource LauncherStudioButtonBackgroundBrush}"
+                            BorderBrush="{ThemeResource LauncherActionButtonBorderBrush}"
+                            BorderThickness="1"
                             Click="Studio_Click"
                             CornerRadius="28"
+                            Foreground="{ThemeResource LauncherStudioButtonForegroundBrush}"
                             Visibility="Collapsed">
+                            <Button.Resources>
+                                <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="LauncherStudioButtonPointerOverBrush" />
+                                <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="LauncherStudioButtonPressedBrush" />
+                                <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="LauncherStudioButtonDisabledBrush" />
+                                <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="LauncherStudioButtonForegroundBrush" />
+                                <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="LauncherStudioButtonForegroundBrush" />
+                                <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="LauncherStudioButtonDisabledForegroundBrush" />
+                                <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="LauncherActionButtonBorderBrush" />
+                                <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="LauncherActionButtonBorderBrush" />
+                                <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="LauncherActionButtonBorderBrush" />
+                            </Button.Resources>
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <FontIcon Glyph="&#xE714;" FontSize="20" />
                                 <TextBlock x:Name="StudioLabel" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -193,9 +207,23 @@
                             Height="56"
                             Padding="28,0"
                             AutomationProperties.AutomationId="LauncherStart"
+                            Background="{ThemeResource LauncherGameButtonBackgroundBrush}"
+                            BorderBrush="{ThemeResource LauncherActionButtonBorderBrush}"
+                            BorderThickness="1"
                             Click="Start_Click"
                             CornerRadius="28"
-                            Style="{StaticResource AccentButtonStyle}">
+                            Foreground="{ThemeResource LauncherGameButtonForegroundBrush}">
+                            <Button.Resources>
+                                <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="LauncherGameButtonPointerOverBrush" />
+                                <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="LauncherGameButtonPressedBrush" />
+                                <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="LauncherGameButtonDisabledBrush" />
+                                <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="LauncherGameButtonForegroundBrush" />
+                                <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="LauncherGameButtonForegroundBrush" />
+                                <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="LauncherGameButtonDisabledForegroundBrush" />
+                                <StaticResource x:Key="ButtonBorderBrushPointerOver" ResourceKey="LauncherActionButtonBorderBrush" />
+                                <StaticResource x:Key="ButtonBorderBrushPressed" ResourceKey="LauncherActionButtonBorderBrush" />
+                                <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="LauncherActionButtonBorderBrush" />
+                            </Button.Resources>
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <FontIcon x:Name="StartIcon" Glyph="&#xE768;" FontSize="20" />
                                 <TextBlock x:Name="StartLabel" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />

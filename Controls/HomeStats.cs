@@ -110,7 +110,7 @@ internal sealed class HomeStats : UserControl
         _counting = true;
         var roots = _settings.FolderPaths.ToArray();
         var paths = cards.Select(card => card.FilePath).ToArray();
-        _ = CountUnratedAsync(roots, paths);
+        CountUnratedAsync(roots, paths).Observe(App.Services.GetRequiredService<IAppLogger>(), "Home.CountUnrated");
     }
 
     private async Task CountUnratedAsync(string[] roots, string[] paths)

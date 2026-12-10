@@ -24,7 +24,7 @@ internal sealed class CardStateService : IDisposable
     private readonly SemaphoreSlim _reconcileGate = new(1, 1);
     private readonly AsyncOperationDrain _operations = new();
     private readonly Lock _pendingUsedLock = new();
-    private readonly List<string> _pendingUsed = [];
+    private readonly List<(string Path, DateTimeOffset? At)> _pendingUsed = [];
     private readonly AsyncDebouncedSaver _usedSaver;
     /// <summary>
     /// Cancelled when the app stops: a reconcile can hash every card in the library
@@ -291,7 +291,7 @@ internal sealed class CardStateService : IDisposable
     /// run on the UI thread and must not wait for disk: this returns at once
     /// and coalesces bursts onto a single background store write.
     /// </summary>
-    public void MarkUsed(IReadOnlyList<string> filePaths)
+    public void MarkUsed(IReadOnlyList<string> filePaths, DateTimeOffset? at = null)
     {
         if (filePaths.Count == 0) return;
 
@@ -300,7 +300,8 @@ internal sealed class CardStateService : IDisposable
         {
             if (Volatile.Read(ref _stopping) != 0) return;
             _pendingRoots = roots;
-            _pendingUsed.AddRange(filePaths);
+            foreach (var path in filePaths)
+                _pendingUsed.Add((path, at));
         }
 
         _usedSaver.Schedule();
@@ -308,7 +309,7 @@ internal sealed class CardStateService : IDisposable
 
     private async Task FlushPendingUsedAsync(CancellationToken _)
     {
-        List<string> batch;
+        List<(string Path, DateTimeOffset? At)> batch;
         string[] roots;
         lock (_pendingUsedLock)
         {
@@ -319,11 +320,11 @@ internal sealed class CardStateService : IDisposable
         }
 
         _store.EnsureLoaded(roots);
-        var hashed = new List<(string FullPath, string Hash)>(batch.Count);
-        foreach (var path in batch)
+        var hashed = new List<(string FullPath, string Hash, DateTimeOffset? At)>(batch.Count);
+        foreach (var (path, at) in batch)
         {
             if (_computeHash(path, CancellationToken.None) is { } hash)
-                hashed.Add((path, hash));
+                hashed.Add((path, hash, at));
         }
 
         if (hashed.Count > 0)

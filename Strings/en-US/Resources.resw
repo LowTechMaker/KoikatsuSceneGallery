@@ -1184,6 +1184,24 @@
   <data name="Settings_ModAnalysisDisabled" xml:space="preserve">
     <value>Off · Mods folders are not scanned and missing mods are not shown</value>
   </data>
+  <data name="Settings_StudioCompanionHeader.Text" xml:space="preserve">
+    <value>Studio companion</value>
+  </data>
+  <data name="Settings_StudioCompanionDesc.Text" xml:space="preserve">
+    <value>Writes an index of your scene, character and outfit cards into each game install (UserData\SceneGallery\index.json) for the SceneGallery Studio Companion plugin, and applies what you mark in CharaStudio (liked, want to try, not for me, rating, used). Needs the game installs on the Launcher page.</value>
+  </data>
+  <data name="Settings_StudioCompanionToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Turn on the Studio companion</value>
+  </data>
+  <data name="Settings_StudioCompanionEnabled" xml:space="preserve">
+    <value>On · CharaStudio can browse this library and send back what you mark</value>
+  </data>
+  <data name="Settings_StudioCompanionDisabled" xml:space="preserve">
+    <value>Off · No index is written and marks made in CharaStudio wait until it is on again</value>
+  </data>
+  <data name="Activity_StudioCompanion" xml:space="preserve">
+    <value>Updating the Studio companion index</value>
+  </data>
   <data name="Settings_RescanMods.Text" xml:space="preserve">
     <value>Rescan mods</value>
   </data>
@@ -2512,6 +2530,9 @@
   <data name="Mods_Missing" xml:space="preserve"><value>Missing mods ({0})</value></data>
   <data name="Mods_MissingEmbedded" xml:space="preserve"><value>Missing mods of the characters inside this scene ({0})</value></data>
   <data name="Mods_MissingHint" xml:space="preserve"><value>Their GUIDs are not among the installed zipmods.</value></data>
+  <data name="Mods_Outdated" xml:space="preserve"><value>{0} outdated zipmods</value></data>
+  <data name="Mods_OutdatedEmbedded" xml:space="preserve"><value>{0} outdated zipmods (in characters)</value></data>
+  <data name="Mods_OutdatedHint" xml:space="preserve"><value>These zipmods are installed, but do not contain all item slots referenced by this card. Updating them may fix missing items.</value></data>
   <data name="Mods_Scanning" xml:space="preserve"><value>Checking installed mods…</value></data>
   <data name="Mods_NotConfigured" xml:space="preserve"><value>Set a game folder in Settings to check for missing mods.</value></data>
   <data name="Mods_AllInstalled" xml:space="preserve"><value>All {0} mods this card needs are installed.</value></data>
@@ -2596,6 +2617,9 @@
   <data name="Launcher_NoInstallHint" xml:space="preserve"><value>Add one to start the game from here</value></data>
   <data name="Launcher_SetUp" xml:space="preserve"><value>Set up</value></data>
   <data name="Launcher_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Launcher_StudioRunning" xml:space="preserve"><value>Studio running</value></data>
+  <data name="Launcher_GameAlreadyRunning" xml:space="preserve"><value>A game is already running. You cannot launch two games at once.</value></data>
+  <data name="Launcher_StudioAlreadyRunning" xml:space="preserve"><value>Studio is already running. You cannot launch two Studio instances at once.</value></data>
   <data name="Launcher_Start" xml:space="preserve"><value>Start game</value></data>
   <data name="Launcher_ManageInstalls" xml:space="preserve"><value>Manage installs…</value></data>
   <data name="Launcher_NothingElse" xml:space="preserve"><value>Nothing else to start</value></data>
@@ -2731,4 +2755,144 @@
   <data name="SC_LauncherCharaToggle.OnContent" xml:space="preserve"><value>Shown</value></data>
   <data name="SC_LauncherCharaToggle.OffContent" xml:space="preserve"><value>Hidden</value></data>
   <data name="Launcher_Appearance" xml:space="preserve"><value>Appearance settings…</value></data>
+  <data name="Nav_ModUpdates.Content" xml:space="preserve"><value>Updates</value></data>
+  <data name="Nav_ModUpdates.AutomationProperties.Name" xml:space="preserve"><value>Plugin and mod updates</value></data>
+  <data name="Nav_ModUpdatesAvailable" xml:space="preserve"><value>{0} plugins or mods have a newer version</value></data>
+  <data name="ModUpdates_Header.Title" xml:space="preserve"><value>Plugin and mod updates</value></data>
+  <data name="ModUpdates_Header.Subtitle" xml:space="preserve"><value>Newer BepInEx plugins and zipmods for the game folders set in Settings</value></data>
+  <data name="ModUpdates_InstallAll.Text" xml:space="preserve"><value>Update all</value></data>
+  <data name="ModUpdates_CheckNow.Text" xml:space="preserve"><value>Check now</value></data>
+  <data name="ModUpdates_List.AutomationProperties.Name" xml:space="preserve"><value>Available updates</value></data>
+  <data name="ModUpdates_Install.Content" xml:space="preserve"><value>Download and install</value></data>
+  <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>Update sources</value></data>
+  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>IllusionMods on GitHub is checked unless switched off. Higher sources take strict priority; drag or use the up/down buttons to reorder. Add a GitHub owner or repository (owner/repo or a github.com link) or a web folder listing mods (an http(s) link).</value></data>
+  <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>Check daily</value></data>
+  <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>Remove source</value></data>
+  <data name="ModUpdates_MoveUp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Move up</value></data>
+  <data name="ModUpdates_MoveDown.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Move down</value></data>
+  <data name="ModUpdates_NewSource.Header" xml:space="preserve"><value>Add a source</value></data>
+  <data name="ModUpdates_NewSource.PlaceholderText" xml:space="preserve"><value>owner, owner/repo, a github.com link or a web folder link</value></data>
+  <data name="ModUpdates_AddSource.Content" xml:space="preserve"><value>Add</value></data>
+  <data name="ModUpdates_Token.Header" xml:space="preserve"><value>GitHub token (optional)</value></data>
+  <data name="ModUpdates_Token.PlaceholderText" xml:space="preserve"><value>Raises GitHub's limit of 60 requests an hour; stored encrypted for this Windows user</value></data>
+  <data name="ModUpdates_RowVersions" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ModUpdates_IgnoreUpdate.Text" xml:space="preserve"><value>Do not update</value></data>
+  <data name="ModUpdates_IgnoredToast" xml:space="preserve"><value>Stopped updating "{0}". You can re-enable it in Settings.</value></data>
+  <data name="ModUpdates_IgnoredHeader.Text" xml:space="preserve"><value>Skipped updates</value></data>
+  <data name="ModUpdates_IgnoredDesc.Text" xml:space="preserve"><value>Plugins and zipmods you chose not to update. Remove an entry to receive updates for it again.</value></data>
+  <data name="ModUpdates_IgnoredEmpty.Text" xml:space="preserve"><value>No skipped items. Right-click any item on the Updates page to stop updating it.</value></data>
+  <data name="ModUpdates_Unignore.Content" xml:space="preserve"><value>Resume updates</value></data>
+  <data name="ModUpdates_KindAppPlugin" xml:space="preserve"><value>SceneGallery plugin</value></data>
+  <data name="ModUpdates_Published" xml:space="preserve"><value>published {0}</value></data>
+  <data name="ModUpdates_Supports" xml:space="preserve"><value>For {0}</value></data>
+  <data name="ModUpdates_InstalledIn" xml:space="preserve"><value>installed in {0}</value></data>
+  <data name="ModUpdates_SupportAny" xml:space="preserve"><value>any game</value></data>
+  <data name="ModUpdates_ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="ModUpdates_DateUnknown" xml:space="preserve"><value>Date unknown</value></data>
+  <data name="ModUpdates_GroupHeader" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ModUpdates_Grouping.Header" xml:space="preserve"><value>Group by</value></data>
+  <data name="ModUpdates_GroupNone.Content" xml:space="preserve"><value>No grouping</value></data>
+  <data name="ModUpdates_GroupOwner.Content" xml:space="preserve"><value>Organization or user</value></data>
+  <data name="ModUpdates_GroupRepository.Content" xml:space="preserve"><value>Repository</value></data>
+  <data name="ModUpdates_GroupKind.Content" xml:space="preserve"><value>Plugin or zipmod</value></data>
+  <data name="ModUpdates_GroupDate.Content" xml:space="preserve"><value>Release date</value></data>
+  <data name="ModUpdates_OpenPage.AutomationProperties.Name" xml:space="preserve"><value>Open the release page</value></data>
+  <data name="ModUpdates_OpenPage.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Open the release page</value></data>
+  <data name="ModUpdates_Download.Content" xml:space="preserve"><value>Open download page</value></data>
+  <data name="ModUpdates_FoundToastTitle" xml:space="preserve"><value>Plugin and mod updates</value></data>
+  <data name="ModUpdates_FoundToast" xml:space="preserve"><value>Found {0} new updates. Open Updates to see them.</value></data>
+  <data name="Activity_AppPluginUpdateCheck" xml:space="preserve"><value>Checking SceneGallery plugin updates</value></data>
+  <data name="ModUpdates_TabUpdates" xml:space="preserve"><value>Updates ({0})</value></data>
+  <data name="ModUpdates_TabSources.Text" xml:space="preserve"><value>Sources and settings</value></data>
+  <data name="ModUpdates_Tabs.AutomationProperties.Name" xml:space="preserve"><value>Updates page sections</value></data>
+  <data name="ModUpdates_ProblemsBar.Title" xml:space="preserve"><value>Some sources could not be checked</value></data>
+  <data name="ModUpdates_ProblemsRateLimitedHint" xml:space="preserve"><value>The list may be incomplete. A GitHub token raises the limit of 60 requests an hour.</value></data>
+  <data name="ModUpdates_ActionSetToken" xml:space="preserve"><value>Set a GitHub token</value></data>
+  <data name="ModUpdates_ActionViewSources" xml:space="preserve"><value>View sources</value></data>
+  <data name="ModUpdates_KindPlugin" xml:space="preserve"><value>Plugin</value></data>
+  <data name="ModUpdates_KindZipmod" xml:space="preserve"><value>Zipmod</value></data>
+  <data name="ModUpdates_GameKoikatsu" xml:space="preserve"><value>Koikatsu</value></data>
+  <data name="ModUpdates_GameSunshine" xml:space="preserve"><value>Koikatsu Sunshine</value></data>
+  <data name="ModUpdates_SourceKindOwner" xml:space="preserve"><value>GitHub owner: every repository</value></data>
+  <data name="ModUpdates_SourceKindRepo" xml:space="preserve"><value>GitHub repository</value></data>
+  <data name="ModUpdates_SourceKindWeb" xml:space="preserve"><value>Web folder</value></data>
+  <data name="ModUpdates_Failure_NotFound" xml:space="preserve"><value>Not found: {0}</value></data>
+  <data name="ModUpdates_Failure_SchemaError" xml:space="preserve"><value>Unexpected answer: {0}</value></data>
+  <data name="ModUpdates_Failure_TransientError" xml:space="preserve"><value>Could not be reached, will retry: {0}</value></data>
+  <data name="ModUpdates_Failure_RateLimited" xml:space="preserve"><value>GitHub's request limit is used up: {0}</value></data>
+  <data name="ModUpdates_StatusChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="ModUpdates_StatusNoGameFolder" xml:space="preserve"><value>Set the Koikatsu or Koikatsu Sunshine folder in Settings first.</value></data>
+  <data name="ModUpdates_StatusNeverChecked" xml:space="preserve"><value>Not checked yet.</value></data>
+  <data name="ModUpdates_StatusUpToDate" xml:space="preserve"><value>Everything is up to date (checked {0}).</value></data>
+  <data name="ModUpdates_StatusFound" xml:space="preserve"><value>{0} files have a newer version (checked {1}).</value></data>
+  <data name="ModUpdates_ConfirmTitle" xml:space="preserve"><value>Install updates?</value></data>
+  <data name="ModUpdates_ConfirmBody" xml:space="preserve"><value>{0} files in the game folders will be replaced. The current files are kept in the mod backups folder.</value></data>
+  <data name="ModUpdates_ConfirmInstall" xml:space="preserve"><value>Install</value></data>
+  <data name="ModUpdates_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ModUpdates_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="ModUpdates_Refused_GameRunning" xml:space="preserve"><value>Close the game before installing updates.</value></data>
+  <data name="ModUpdates_GameRunningTitle" xml:space="preserve"><value>Game is running</value></data>
+  <data name="ModUpdates_GameRunningBody" xml:space="preserve"><value>The game ({0}) is currently running. Please close the game before continuing the update.</value></data>
+  <data name="Settings_ModUpdatesHeader.Text" xml:space="preserve"><value>Plugin &amp; mod updates</value></data>
+  <data name="SC_ModUpdateAutoCheck.Header" xml:space="preserve"><value>Check automatically once a day</value></data>
+  <data name="SC_ModUpdateAutoCheck.Description" xml:space="preserve"><value>Checks enabled sources in the background once per day.</value></data>
+  <data name="SC_ModUpdateToken.Header" xml:space="preserve"><value>GitHub token (optional)</value></data>
+  <data name="SC_ModUpdateToken.Description" xml:space="preserve"><value>Raises the GitHub limit above 60 requests per hour; stored encrypted for this Windows user.</value></data>
+  <data name="ModUpdates_TokenInput.PlaceholderText" xml:space="preserve"><value>Paste a personal access token</value></data>
+  <data name="ModUpdates_Filter.PlaceholderText" xml:space="preserve"><value>Filter by name, repo, or file…</value></data>
+  <data name="ModUpdates_GroupingLabel.Text" xml:space="preserve"><value>Group</value></data>
+  <data name="ModUpdates_OpenSettings.Text" xml:space="preserve"><value>Sources &amp; settings</value></data>
+  <data name="ModUpdates_FilterEmpty.Text" xml:space="preserve"><value>No updates match the current filter.</value></data>
+  <data name="ModUpdates_Refused_Busy" xml:space="preserve"><value>A check or install is already running.</value></data>
+  <data name="ModUpdates_Refused_Stopping" xml:space="preserve"><value>The app is closing.</value></data>
+  <data name="ModUpdates_Installed" xml:space="preserve"><value>{0} updates installed.</value></data>
+  <data name="ModUpdates_FailedTitle" xml:space="preserve"><value>{0} updates could not be installed</value></data>
+  <data name="ModUpdates_SourceInvalid" xml:space="preserve"><value>Not a GitHub owner, repository or web link.</value></data>
+  <data name="ModUpdates_SourceExists" xml:space="preserve"><value>That source is already in the list.</value></data>
+  <data name="Activity_ModUpdateCheck" xml:space="preserve"><value>Checking plugin and mod updates</value></data>
+  <data name="Activity_ModUpdateInstall" xml:space="preserve"><value>Installing plugin and mod updates</value></data>
+  <!-- Usage Analytics -->
+  <data name="Nav_Analytics.Content" xml:space="preserve"><value>Analytics</value></data>
+  <data name="Analytics_Header.Title" xml:space="preserve"><value>Usage Analytics</value></data>
+  <data name="Analytics_RangeAll.Content" xml:space="preserve"><value>All time</value></data>
+  <data name="Analytics_Range7d.Content" xml:space="preserve"><value>7 days</value></data>
+  <data name="Analytics_Range30d.Content" xml:space="preserve"><value>30 days</value></data>
+  <data name="Analytics_Range90d.Content" xml:space="preserve"><value>90 days</value></data>
+  <data name="Analytics_Refresh.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Refresh analytics</value></data>
+  <data name="Analytics_RefreshLabel.Text" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Analytics_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Back to analytics</value></data>
+  <data name="Analytics_KindAll.Content" xml:space="preserve"><value>All kinds</value></data>
+  <data name="Analytics_KindScene.Content" xml:space="preserve"><value>Scenes</value></data>
+  <data name="Analytics_KindChara.Content" xml:space="preserve"><value>Characters</value></data>
+  <data name="Analytics_KindCoord.Content" xml:space="preserve"><value>Coordinates</value></data>
+  <data name="Analytics_SourceAll.Content" xml:space="preserve"><value>All sources</value></data>
+  <data name="Analytics_SourceApp.Content" xml:space="preserve"><value>App</value></data>
+  <data name="Analytics_SourceStudio.Content" xml:space="preserve"><value>Studio</value></data>
+  <data name="Analytics_IncludeHidden.Content" xml:space="preserve"><value>Include hidden cards</value></data>
+  <data name="Analytics_KpiTotalTitle.Text" xml:space="preserve"><value>Total uses</value></data>
+  <data name="Analytics_KpiCardsTitle.Text" xml:space="preserve"><value>Cards used</value></data>
+  <data name="Analytics_KpiTopTagTitle.Text" xml:space="preserve"><value>Most used tag</value></data>
+  <data name="Analytics_KpiTopAuthorTitle.Text" xml:space="preserve"><value>Most used author</value></data>
+  <data name="Analytics_SectionTags.Text" xml:space="preserve"><value>Top tags</value></data>
+  <data name="Analytics_SectionAuthors.Text" xml:space="preserve"><value>Top authors</value></data>
+  <data name="Analytics_SectionCards.Text" xml:space="preserve"><value>Most used cards</value></data>
+  <data name="Analytics_NoTagsHint.Text" xml:space="preserve"><value>Used cards in this view have no platform sidecar tags yet.</value></data>
+  <data name="Analytics_NoAuthorsHint.Text" xml:space="preserve"><value>Used cards in this view have no attributed authors yet.</value></data>
+  <data name="Analytics_EmptyTitle.Text" xml:space="preserve"><value>No usage data to analyze yet</value></data>
+  <data name="Analytics_EmptyDescription.Text" xml:space="preserve"><value>Drag, copy, or load cards in CharaStudio to see which tags, authors, and cards you use most.</value></data>
+  <data name="Analytics_ResetFilters.Content" xml:space="preserve"><value>Reset filters</value></data>
+  <data name="Analytics_SubtitleSummary" xml:space="preserve"><value>{0} uses · {1} cards · {2} tags · {3} authors</value></data>
+  <data name="Analytics_SubtitleEmpty" xml:space="preserve"><value>No recorded usage in the current view</value></data>
+  <data name="Analytics_SourceBreakdown" xml:space="preserve"><value>App {0} · Studio {1}</value></data>
+  <data name="Analytics_SourceBreakdownWithLegacy" xml:space="preserve"><value>App {0} · Studio {1} · Legacy {2}</value></data>
+  <data name="Analytics_CardsSummaryDetail" xml:space="preserve"><value>{0} authors · {1} tags</value></data>
+  <data name="Analytics_UseCount" xml:space="preserve"><value>{0} uses</value></data>
+  <data name="Analytics_TagCardCount" xml:space="preserve"><value>{0} / {1} cards</value></data>
+  <data name="Analytics_AuthorCardCount" xml:space="preserve"><value>{0} / {1} cards</value></data>
+  <data name="Analytics_KindLabelScene" xml:space="preserve"><value>Scene</value></data>
+  <data name="Analytics_KindLabelChara" xml:space="preserve"><value>Character</value></data>
+  <data name="Analytics_KindLabelCoord" xml:space="preserve"><value>Coordinate</value></data>
+  <data name="Analytics_NoSelection" xml:space="preserve"><value>—</value></data>
+  <data name="Analytics_DrillDownCount" xml:space="preserve"><value>{0} cards</value></data>
+  <data name="Analytics_KindTabFormat" xml:space="preserve"><value>{0} ({1})</value></data>
 </root>

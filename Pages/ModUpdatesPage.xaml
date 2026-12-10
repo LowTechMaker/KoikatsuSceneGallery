@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="KoikatsuSceneGallery.Pages.ModUpdatesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:KoikatsuSceneGallery.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:viewmodels="using:KoikatsuSceneGallery.ViewModels"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <!--  The grouped view of the list; the page switches the list between it and the plain rows.  -->
+        <CollectionViewSource
+            x:Name="GroupedUpdates"
+            IsSourceGrouped="True"
+            Source="{x:Bind ViewModel.Groups}" />
+
+        <Style x:Key="ModUpdateListItemStyle" TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+
+        <DataTemplate x:Key="ModUpdateRowTemplate" x:DataType="viewmodels:ModUpdateRow">
+            <Border
+                Padding="16,12"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}">
+                <Border.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem
+                            x:Uid="ModUpdates_IgnoreUpdate"
+                            Click="IgnoreOne_Click"
+                            Tag="{x:Bind}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE711;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Border.ContextFlyout>
+                <Grid ColumnSpacing="{StaticResource Space16}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space4}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind Name}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Border
+                                Padding="{StaticResource BadgePadding}"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                CornerRadius="{ThemeResource ControlCornerRadius}">
+                                <TextBlock
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind KindText}" />
+                            </Border>
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind FileName}"
+                                TextTrimming="CharacterEllipsis"
+                                Visibility="{x:Bind HasDistinctFileName}" />
+                        </StackPanel>
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind Origin}"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTipService.ToolTip="{x:Bind Origin}" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind Detail}"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTipService.ToolTip="{x:Bind Detail}"
+                            Visibility="{x:Bind HasDetail}" />
+                    </StackPanel>
+
+                    <Border
+                        Grid.Column="1"
+                        Padding="10,4"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                        CornerRadius="{ThemeResource ControlCornerRadius}">
+                        <TextBlock
+                            FontFamily="Consolas"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind Versions}" />
+                    </Border>
+
+                    <HyperlinkButton
+                        x:Uid="ModUpdates_OpenPage"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ModUpdatesRowPageLink"
+                        NavigateUri="{x:Bind PageUrl}"
+                        Visibility="{x:Bind HasPageUrl}">
+                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE8A7;" />
+                    </HyperlinkButton>
+
+                    <Button
+                        x:Uid="ModUpdates_Install"
+                        Grid.Column="3"
+                        MinWidth="112"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ModUpdatesRowInstallButton"
+                        Click="InstallOne_Click"
+                        IsEnabled="{x:Bind CanInstall, Mode=OneWay}"
+                        Tag="{x:Bind}"
+                        Visibility="{x:Bind IsInstallable}" />
+                    <!--  SceneGallery's own plugins are not installed here: their download page opens instead.  -->
+                    <HyperlinkButton
+                        x:Uid="ModUpdates_Download"
+                        Grid.Column="3"
+                        MinWidth="112"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ModUpdatesRowDownloadLink"
+                        NavigateUri="{x:Bind PageUrl}"
+                        Visibility="{x:Bind IsAppPlugin}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Padding="{StaticResource PageContentPadding}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MaxWidth="1280" />
+        </Grid.ColumnDefinitions>
+
+        <Grid RowSpacing="{StaticResource Space16}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <controls:PageHeader x:Name="Header" x:Uid="ModUpdates_Header">
+                <controls:PageHeader.Actions>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                        <Button
+                            x:Name="InstallAllButton"
+                            AutomationProperties.AutomationId="ModUpdatesInstallAllButton"
+                            Click="InstallAll_Click"
+                            IsEnabled="{x:Bind CanInstall(ViewModel.HasInstallable, ViewModel.IsBusy), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE896;" />
+                                <TextBlock x:Uid="ModUpdates_InstallAll" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="CheckButton"
+                            AutomationProperties.AutomationId="ModUpdatesCheckButton"
+                            Click="Check_Click"
+                            IsEnabled="{x:Bind CanCheck(ViewModel.IsBusy), Mode=OneWay}"
+                            Style="{StaticResource AccentButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphModUpdates}" />
+                                <TextBlock x:Uid="ModUpdates_CheckNow" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+
+            <!--  Single-line toolbar: status on the left; filter, grouping, and Settings link on the right.  -->
+            <Grid Grid.Row="1" ColumnSpacing="{StaticResource Space12}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="{StaticResource Space8}">
+                    <ProgressRing
+                        Width="16"
+                        Height="16"
+                        IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                    <TextBlock
+                        AutomationProperties.AutomationId="ModUpdatesStatus"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="{StaticResource Space12}">
+                    <TextBox
+                        x:Name="FilterBox"
+                        x:Uid="ModUpdates_Filter"
+                        Width="220"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ModUpdatesFilterBox"
+                        TextChanged="FilterBox_TextChanged"
+                        Visibility="{x:Bind ViewModel.HasUpdates, Mode=OneWay}" />
+
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="{StaticResource Space8}"
+                        Visibility="{x:Bind ViewModel.HasUpdates, Mode=OneWay}">
+                        <TextBlock
+                            x:Uid="ModUpdates_GroupingLabel"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <ComboBox
+                            x:Name="GroupingBox"
+                            MinWidth="148"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="ModUpdatesGroupingBox"
+                            SelectionChanged="GroupingBox_SelectionChanged">
+                            <ComboBoxItem x:Uid="ModUpdates_GroupNone" Tag="None" />
+                            <ComboBoxItem x:Uid="ModUpdates_GroupOwner" Tag="Owner" />
+                            <ComboBoxItem x:Uid="ModUpdates_GroupRepository" Tag="Repository" />
+                            <ComboBoxItem x:Uid="ModUpdates_GroupKind" Tag="Kind" />
+                            <ComboBoxItem x:Uid="ModUpdates_GroupDate" Tag="Date" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <HyperlinkButton
+                        x:Name="OpenSettingsLink"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ModUpdatesOpenSettingsLink"
+                        Click="OpenSettings_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphSettings}" />
+                            <TextBlock x:Uid="ModUpdates_OpenSettings" />
+                        </StackPanel>
+                    </HyperlinkButton>
+                </StackPanel>
+            </Grid>
+
+            <!--  A source that failed (most often GitHub's hourly limit) means this list may be incomplete:
+                  said right above it, with a direct jump into Settings → Mod Updates.  -->
+            <InfoBar
+                x:Name="ProblemsBar"
+                x:Uid="ModUpdates_ProblemsBar"
+                Grid.Row="2"
+                AutomationProperties.AutomationId="ModUpdatesProblemsBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasSourceProblems, Mode=OneWay}"
+                Message="{x:Bind ViewModel.SourceProblemSummary, Mode=OneWay}"
+                Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button
+                        AutomationProperties.AutomationId="ModUpdatesProblemsAction"
+                        Click="ProblemsAction_Click"
+                        Content="{x:Bind ViewModel.ProblemActionText, Mode=OneWay}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <Grid Grid.Row="3">
+                <ListView
+                    x:Name="UpdatesList"
+                    x:Uid="ModUpdates_List"
+                    AutomationProperties.AutomationId="ModUpdatesList"
+                    IsEnabled="{x:Bind CanCheck(ViewModel.IsBusy), Mode=OneWay}"
+                    ItemContainerStyle="{StaticResource ModUpdateListItemStyle}"
+                    ItemTemplate="{StaticResource ModUpdateRowTemplate}"
+                    SelectionMode="None"
+                    Visibility="{x:Bind ViewModel.HasVisibleUpdates, Mode=OneWay}">
+                    <ListView.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock
+                                        Margin="2,12,0,4"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        Text="{Binding Header}" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListView.GroupStyle>
+                </ListView>
+
+                <TextBlock
+                    x:Uid="ModUpdates_FilterEmpty"
+                    Margin="0,24,0,0"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Visibility="{x:Bind ViewModel.IsFilterEmpty, Mode=OneWay}" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

@@ -182,24 +182,50 @@ public sealed partial class BugfixPropertyTests
             .Elements()
             .Select(c => c.Attribute("Width")?.Value ?? "")
             .ToArray();
-        Assert.Equal(["*", "Auto", "*", "Auto", "*"], columns);
+        Assert.Equal(["*", "*", "*"], columns);
 
         var toggles = ratingGroup.Elements()
             .Where(e => e.Name.LocalName == "ToggleButton")
             .ToArray();
         Assert.Equal(3, toggles.Length);
-        Assert.Equal(["0", "2", "4"], toggles.Select(t => t.Attribute(XName.Get("Column", "http://schemas.microsoft.com/winfx/2006/xaml/presentation"))?.Value ?? t.Attribute("Grid.Column")?.Value ?? ""));
+        Assert.Equal(["0", "1", "2"], toggles.Select(t => t.Attribute("Grid.Column")?.Value ?? ""));
         Assert.All(toggles, t => Assert.Equal("{StaticResource RatingSegmentStyle}", t.Attribute("Style")?.Value ?? ""));
+        Assert.Equal(
+            ["TitleBarRatingFilter_G", "TitleBarRatingFilter_R18", "TitleBarRatingFilter_R18G"],
+            toggles.Select(t => t.Attribute("AutomationProperties.AutomationId")?.Value ?? ""));
 
-        var borderOverlay = doc.Descendants()
-            .Single(e => e.Attribute(x + "Name")?.Value == "RatingFilterBorder");
-        Assert.Equal("False", borderOverlay.Attribute("IsHitTestVisible")?.Value);
-        Assert.Equal("1", borderOverlay.Attribute("BorderThickness")?.Value);
-        Assert.Equal("{StaticResource ControlCornerRadius}", borderOverlay.Attribute("CornerRadius")?.Value);
+        var frame = doc.Descendants()
+            .Single(e => e.Attribute(x + "Name")?.Value == "RatingFilterFrame");
+        Assert.Equal("Border", frame.Name.LocalName);
+        Assert.Equal("{ThemeResource ControlAltFillColorSecondaryBrush}", frame.Attribute("Background")?.Value);
+        Assert.Equal("{ThemeResource ControlStrokeColorDefaultBrush}", frame.Attribute("BorderBrush")?.Value);
+        Assert.Equal("1", frame.Attribute("BorderThickness")?.Value);
+        Assert.Equal("{StaticResource ControlCornerRadius}", frame.Attribute("CornerRadius")?.Value);
 
-        var hover = ratingGroup.Descendants()
-            .Single(e => e.Attribute(x + "Name")?.Value == "Hover");
-        Assert.Equal("{TemplateBinding CornerRadius}", hover.Attribute("CornerRadius")?.Value);
+        // The title bar toggles use the dedicated semantic dots, not the solid
+        // card-thumbnail badges.
+        var groupMarkup = ratingGroup.ToString();
+        Assert.Contains("RatingFilterDotGeneralBrush", groupMarkup, StringComparison.Ordinal);
+        Assert.Contains("RatingFilterDotR18Brush", groupMarkup, StringComparison.Ordinal);
+        Assert.Contains("RatingFilterDotR18GBrush", groupMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("RatingAllAgesBadgeBrush", groupMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("RatingR18BadgeBrush", groupMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("RatingR18GBadgeBrush", groupMarkup, StringComparison.Ordinal);
+
+        // Every theme answers to the dot colours.
+        var tokens = XDocument.Load(Path.Combine(repoRoot, "Styles", "Tokens.xaml"));
+        foreach (var theme in new[] { "Default", "Light", "HighContrast" })
+        {
+            var dictionary = tokens.Descendants()
+                .Single(e => e.Name.LocalName == "ResourceDictionary" && e.Attribute(x + "Key")?.Value == theme);
+            var keys = dictionary.Elements()
+                .Where(e => e.Name.LocalName == "SolidColorBrush")
+                .Select(e => e.Attribute(x + "Key")?.Value ?? "")
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.Contains("RatingFilterDotGeneralBrush", keys);
+            Assert.Contains("RatingFilterDotR18Brush", keys);
+            Assert.Contains("RatingFilterDotR18GBrush", keys);
+        }
     }
 
     [Fact]

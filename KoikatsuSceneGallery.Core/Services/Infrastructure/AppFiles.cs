@@ -36,12 +36,17 @@ internal static class AppFiles
     public const string InstalledModsIndex = "installed_mods.v1.json";
     /// <summary>The launcher's game installs; kept apart from <see cref="Settings"/> (see LauncherStateStore).</summary>
     public const string LauncherState = "launcher.json";
+    /// <summary>Card hashes, characters' sex and mod ids for the Studio companion index (StudioCompanionService).</summary>
+    public const string StudioCardFacts = "studio_card_facts.v1.json";
+    /// <summary>Plugin and zipmod update checks: last results, ETags and what each remote archive holds (ModUpdateService).</summary>
+    public const string ModUpdateState = "mod_updates.v1.json";
 
     public const string CrashLog = "crash.log";
     public const string PluginsLog = "plugins.log";
     public const string StartupTimingLog = "startup_timing.log";
     public const string UsageLog = "usage_log.jsonl";
     public const string ModInstallLog = "mod-installs.jsonl";
+    public const string ModUpdateLog = "mod-updates.jsonl";
 
     // ------------------------------------------------------------ inside the library
 
@@ -67,8 +72,8 @@ internal static class AppFiles
         DataFolderName, PluginsFolder, ThumbnailCacheFolder, ImportStagingFolder, ImportOverwrittenFolder,
         RefetchBackupsFolder, ModBackupsFolder, Settings, SceneCardCache, CharacterCardCache, CoordinateCardCache,
         ScenePostsSnapshot, SceneMetadataCache,
-        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, LauncherState, CrashLog,
-        PluginsLog, StartupTimingLog, UsageLog, ModInstallLog, LibraryMetadataFolder, PostSidecarFolder,
+        CharacterMetadataCache, CoordinateMetadataCache, ArtworkRefetchState, ArtworkRefetchGone, InstalledModsIndex, LauncherState, StudioCardFacts, ModUpdateState, CrashLog,
+        PluginsLog, StartupTimingLog, UsageLog, ModInstallLog, ModUpdateLog, LibraryMetadataFolder, PostSidecarFolder,
         CardStates, UserRatings, CharacterAnnotations, LocalSource, DefaultImportSubfolder,
     ];
 }

@@ -8,6 +8,8 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:KoikatsuSceneGallery.Pages"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:modUpdates="using:KoikatsuSceneGallery.Services.ModUpdates"
+    xmlns:viewmodels="using:KoikatsuSceneGallery.ViewModels"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -285,7 +287,7 @@
 
             <!-- Folders Tab -->
             <appControls:SettingsTab x:Uid="Settings_TabFolders" Glyph="{StaticResource GlyphFolder}" Visibility="Collapsed">
-                <ScrollViewer x:Name="FoldersTabContent" x:Load="{x:Bind TabLoad.Folders, Mode=OneWay}" Style="{StaticResource SettingsScrollStyle}">
+                <ScrollViewer x:Name="FoldersTabContent" x:Load="{x:Bind TabLoad.Folders, Mode=OneWay}" Loaded="FoldersTabContent_Loaded" Style="{StaticResource SettingsScrollStyle}">
                     <StackPanel Spacing="{StaticResource Space8}">
 
                         <TextBlock x:Uid="Settings_FoldersIntro" Style="{StaticResource SettingsIntroStyle}" />
@@ -493,6 +495,208 @@
                             </controls:SettingsCard.HeaderIcon>
                             <Button x:Uid="SC_LayoutMigrationButton" AutomationProperties.AutomationId="SettingsLayoutMigrationButton" Click="LayoutMigration_Click" />
                         </controls:SettingsCard>
+
+                        <!-- Mod Updates Section (moved here from ModUpdatesPage so sources & token live with game folders) -->
+                        <TextBlock
+                            x:Name="SettingsModUpdatesHeader"
+                            x:Uid="Settings_ModUpdatesHeader"
+                            Margin="1,20,0,4"
+                            Style="{StaticResource SectionTitleTextBlockStyle}" />
+
+                        <controls:SettingsCard x:Uid="SC_ModUpdateAutoCheck">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="{StaticResource GlyphModUpdates}" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch
+                                AutomationProperties.AutomationId="ModUpdatesAutoCheckToggle"
+                                IsOn="{x:Bind ViewModel.ModUpdateAutoCheck, Mode=TwoWay}" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard x:Name="ModUpdateTokenCard" x:Uid="SC_ModUpdateToken">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8D7;" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <PasswordBox
+                                x:Name="ModUpdateTokenBox"
+                                x:Uid="ModUpdates_TokenInput"
+                                MinWidth="280"
+                                MaxWidth="420"
+                                AutomationProperties.AutomationId="ModUpdatesTokenBox"
+                                PasswordChanged="ModUpdateTokenBox_PasswordChanged" />
+                        </controls:SettingsCard>
+
+                        <Border
+                            Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource OverlayCornerRadius}">
+                            <StackPanel Spacing="{StaticResource Space12}">
+                                <StackPanel Spacing="{StaticResource Space4}">
+                                    <TextBlock x:Uid="ModUpdates_SourcesHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock
+                                        x:Uid="ModUpdates_SourcesDesc"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <ListView
+                                    AllowDrop="True"
+                                    CanDragItems="True"
+                                    CanReorderItems="True"
+                                    DragItemsCompleted="ModUpdateSources_DragItemsCompleted"
+                                    ItemContainerStyle="{StaticResource SettingsListItemStyle}"
+                                    ItemsSource="{x:Bind ModUpdateSources}"
+                                    ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                    ScrollViewer.VerticalScrollMode="Disabled"
+                                    SelectionMode="None">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="viewmodels:ModUpdateSourceRow">
+                                            <Grid Padding="0,4" ColumnSpacing="{StaticResource Space12}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <FontIcon
+                                                    VerticalAlignment="Center"
+                                                    FontSize="{StaticResource IconSize}"
+                                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                    Glyph="&#xE76F;" />
+                                                <ToggleSwitch
+                                                    Grid.Column="1"
+                                                    MinWidth="0"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="{x:Bind Location}"
+                                                    IsOn="{x:Bind Enabled}"
+                                                    OffContent=""
+                                                    OnContent=""
+                                                    Tag="{x:Bind Id}"
+                                                    Toggled="ModUpdateSourceEnabled_Toggled" />
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="{StaticResource Space4}">
+                                                    <TextBlock Text="{x:Bind Location}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{x:Bind KindText}" />
+                                                    <TextBlock
+                                                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{x:Bind Problem}"
+                                                        TextWrapping="Wrap"
+                                                        Visibility="{x:Bind HasProblem}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space4}" VerticalAlignment="Center">
+                                                    <Button
+                                                        x:Uid="ModUpdates_MoveUp"
+                                                        Click="ModUpdateMoveSourceUp_Click"
+                                                        IsEnabled="{x:Bind CanMoveUp}"
+                                                        Tag="{x:Bind Id}">
+                                                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE70E;" />
+                                                    </Button>
+                                                    <Button
+                                                        x:Uid="ModUpdates_MoveDown"
+                                                        Click="ModUpdateMoveSourceDown_Click"
+                                                        IsEnabled="{x:Bind CanMoveDown}"
+                                                        Tag="{x:Bind Id}">
+                                                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE70D;" />
+                                                    </Button>
+                                                    <Button
+                                                        x:Uid="ModUpdates_RemoveSource"
+                                                        Click="ModUpdateRemoveSource_Click"
+                                                        Tag="{x:Bind Id}"
+                                                        Visibility="{x:Bind CanRemove}">
+                                                        <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE74D;" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+
+                                <Grid ColumnSpacing="{StaticResource Space8}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox
+                                        x:Name="ModUpdateNewSourceBox"
+                                        x:Uid="ModUpdates_NewSource"
+                                        AutomationProperties.AutomationId="ModUpdatesNewSourceBox"
+                                        KeyDown="ModUpdateNewSourceBox_KeyDown" />
+                                    <Button
+                                        x:Uid="ModUpdates_AddSource"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Bottom"
+                                        AutomationProperties.AutomationId="ModUpdatesAddSourceButton"
+                                        Click="ModUpdateAddSource_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border
+                            Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource OverlayCornerRadius}">
+                            <StackPanel Spacing="{StaticResource Space12}">
+                                <StackPanel Spacing="{StaticResource Space4}">
+                                    <TextBlock x:Uid="ModUpdates_IgnoredHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock
+                                        x:Uid="ModUpdates_IgnoredDesc"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <TextBlock
+                                    x:Name="ModUpdateIgnoredEmptyText"
+                                    x:Uid="ModUpdates_IgnoredEmpty"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+
+                                <ItemsControl ItemsSource="{x:Bind IgnoredModUpdates}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="modUpdates:ModUpdateIgnoreEntry">
+                                            <Grid Padding="0,4" ColumnSpacing="{StaticResource Space12}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space4}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                                        <TextBlock Text="{x:Bind DisplayName}" TextTrimming="CharacterEllipsis" />
+                                                        <Border
+                                                            Padding="{StaticResource BadgePadding}"
+                                                            VerticalAlignment="Center"
+                                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                            CornerRadius="{ThemeResource ControlCornerRadius}">
+                                                            <TextBlock
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                                Text="{x:Bind KindLabel}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{x:Bind Detail}"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        Visibility="{x:Bind HasDetail}" />
+                                                </StackPanel>
+                                                <Button
+                                                    x:Uid="ModUpdates_Unignore"
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Click="ModUpdateUnignore_Click"
+                                                    Tag="{x:Bind Key}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
 
                     </StackPanel>
                 </ScrollViewer>
@@ -944,6 +1148,30 @@
                                                   IsActive="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}"
                                                   Visibility="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}" />
                                 </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!--  Studio companion: keeps UserData\SceneGallery\index.json in each game
+                              install for the CharaStudio plugin, and applies what it sends back.  -->
+                        <Border Style="{StaticResource FilterCardStyle}" Margin="0,8,0,0">
+                            <StackPanel Spacing="{StaticResource Space12}">
+                                <Grid ColumnSpacing="{StaticResource Space12}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE7FC;" FontSize="20" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
+                                        <TextBlock x:Uid="Settings_StudioCompanionHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind GetStudioCompanionSummary(ViewModel.StudioCompanionEnabled), Mode=OneWay}"
+                                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Uid="Settings_StudioCompanionToggle" Grid.Column="2" VerticalAlignment="Center"
+                                                  IsOn="{x:Bind ViewModel.StudioCompanionEnabled, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="SettingsStudioCompanionToggle" OnContent="" OffContent="" MinWidth="0" />
+                                </Grid>
+                                <TextBlock x:Uid="Settings_StudioCompanionDesc" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
