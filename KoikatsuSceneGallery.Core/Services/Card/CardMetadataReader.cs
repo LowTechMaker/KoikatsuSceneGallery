@@ -134,28 +134,14 @@ public static class CardMetadataReader
                     token.ThrowIfCancellationRequested();
                     var key = r.ReadString();
                     if (key is not null) guids.Add(key);
-                    long start = r.BytesConsumed;
+                    var preview = r;
                     int? version = null;
-                    if (r.NextMessagePackType == MessagePackType.Array)
-                    {
-                        int arrayCount = r.ReadArrayHeader();
-                        if (arrayCount > MetadataValueReader.MaxNodes - nodes) throw new InvalidDataException("ExpansionLimit");
-                        if (arrayCount >= 1 && r.NextMessagePackType == MessagePackType.Integer)
-                        {
-                            version = r.ReadInt32();
-                            nodes++;
-                            for (int j = 1; j < arrayCount; j++) MetadataValueReader.Skip(ref r, 1, ref nodes, token);
-                        }
-                        else
-                        {
-                            for (int j = 0; j < arrayCount; j++) MetadataValueReader.Skip(ref r, 1, ref nodes, token);
-                        }
-                    }
-                    else
-                    {
-                        MetadataValueReader.Skip(ref r, 1, ref nodes, token);
-                    }
-                    if (key is not null) plugins.Add(new(key, version, r.BytesConsumed - start));
+                    if (preview.NextMessagePackType == MessagePackType.Array && preview.ReadArrayHeader() >= 1
+                        && preview.NextMessagePackType == MessagePackType.Integer)
+                        version = preview.ReadInt32();
+                    long start = r.Consumed;
+                    MetadataValueReader.Skip(ref r, 1, ref nodes, token);
+                    if (key is not null) plugins.Add(new(key, version, r.Consumed - start));
                 }
                 if (!r.End) throw new InvalidDataException("TrailingData");
                 if (!full) return new(name, size, "Summary", null);

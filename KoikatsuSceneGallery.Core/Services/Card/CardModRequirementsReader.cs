@@ -136,7 +136,7 @@ public static class CardModRequirementsReader
                         for (int j = 0; j < count; j++)
                         {
                             if (reader.NextMessagePackType != MessagePackType.Binary) { MetadataValueReader.Skip(ref reader, 1, ref nodes, token); continue; }
-                            if (reader.ReadBinary() is { } bin) AddFromInfo(ids, bin, token);
+                            AddFromInfo(ids, reader.ReadBytes()!.Value.ToArray(), token);
                         }
                         break;
                     default:

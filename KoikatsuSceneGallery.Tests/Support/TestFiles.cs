@@ -98,47 +98,53 @@ internal static class TestFiles
 
     private static byte[] Parameter(string? lastName, string? firstName, string? nickname, int sex)
     {
-        using var writer = new MessagePackWriter();
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer);
         writer.WriteMapHeader(4);
-        writer.WriteString("lastname");
-        writer.WriteString(lastName);
-        writer.WriteString("firstname");
-        writer.WriteString(firstName);
-        writer.WriteString("nickname");
-        writer.WriteString(nickname);
-        writer.WriteString("sex");
-        writer.WriteInt32(sex);
-        return writer.ToArray();
+        writer.Write("lastname");
+        writer.Write(lastName);
+        writer.Write("firstname");
+        writer.Write(firstName);
+        writer.Write("nickname");
+        writer.Write(nickname);
+        writer.Write("sex");
+        writer.Write(sex);
+        writer.Flush();
+        return buffer.WrittenSpan.ToArray();
     }
 
     private static byte[] Kkex(string? pluginKey)
     {
-        using var writer = new MessagePackWriter();
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer);
         writer.WriteMapHeader(pluginKey is null ? 0 : 1);
         if (pluginKey is not null)
         {
-            writer.WriteString(pluginKey);
-            writer.WriteInt32(1);
+            writer.Write(pluginKey);
+            writer.Write(1);
         }
-        return writer.ToArray();
+        writer.Flush();
+        return buffer.WrittenSpan.ToArray();
     }
 
     private static byte[] BlockHeader(params (string Name, long Position, long Size)[] blocks)
     {
-        using var writer = new MessagePackWriter();
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer);
         writer.WriteMapHeader(1);
-        writer.WriteString("lstInfo");
+        writer.Write("lstInfo");
         writer.WriteArrayHeader(blocks.Length);
         foreach (var block in blocks)
         {
             writer.WriteMapHeader(3);
-            writer.WriteString("name");
-            writer.WriteString(block.Name);
-            writer.WriteString("pos");
-            writer.WriteInt64(block.Position);
-            writer.WriteString("size");
-            writer.WriteInt64(block.Size);
+            writer.Write("name");
+            writer.Write(block.Name);
+            writer.Write("pos");
+            writer.Write(block.Position);
+            writer.Write("size");
+            writer.Write(block.Size);
         }
-        return writer.ToArray();
+        writer.Flush();
+        return buffer.WrittenSpan.ToArray();
     }
 }

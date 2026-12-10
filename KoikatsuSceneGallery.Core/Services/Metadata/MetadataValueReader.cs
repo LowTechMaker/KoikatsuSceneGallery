@@ -43,23 +43,20 @@ internal static class MetadataValueReader
         if (depth > 64 || ++nodes > MaxNodes) throw new InvalidDataException("ExpansionLimit");
         switch (r.NextMessagePackType)
         {
-            case MessagePackType.Nil:
-                if (!r.TryReadNil()) throw new InvalidDataException("InvalidMessagePack");
-                return new("nil");
+            case MessagePackType.Nil: r.ReadNil(); return new("nil");
             case MessagePackType.Boolean: return new("boolean", r.ReadBoolean() ? "true" : "false");
             case MessagePackType.Integer:
-                bool unsigned = r.TryPeek(out var intCode) && (intCode <= 0x7f || intCode is >= 0xcc and <= 0xcf);
+                bool unsigned = r.NextCode <= 0x7f || r.NextCode is >= 0xcc and <= 0xcf;
                 return unsigned ? new("unsigned", r.ReadUInt64().ToString(CultureInfo.InvariantCulture))
                     : new("integer", r.ReadInt64().ToString(CultureInfo.InvariantCulture));
             case MessagePackType.Float:
-                return r.TryPeek(out var floatCode) && floatCode == 0xca
-                    ? new("float32", r.ReadSingle().ToString("R", CultureInfo.InvariantCulture))
+                return r.NextCode == 0xca ? new("float32", r.ReadSingle().ToString("R", CultureInfo.InvariantCulture))
                     : new("float64", r.ReadDouble().ToString("R", CultureInfo.InvariantCulture));
             case MessagePackType.String: return new("string", r.ReadString());
-            case MessagePackType.Binary: return new("binary", Convert.ToBase64String(r.ReadBinary()!));
+            case MessagePackType.Binary: return new("binary", Convert.ToBase64String(r.ReadBytes()!.Value.ToArray()));
             case MessagePackType.Extension:
-                var (typeCode, length) = r.ReadExtHeader();
-                return new("extension", Convert.ToBase64String(r.ReadRaw(length)), TypeCode: typeCode);
+                var ext = r.ReadExtensionFormat();
+                return new("extension", Convert.ToBase64String(ext.Data.ToArray()), TypeCode: ext.TypeCode);
             case MessagePackType.Array:
                 int count = r.ReadArrayHeader();
                 if (count > MaxNodes - nodes) throw new InvalidDataException("ExpansionLimit");
