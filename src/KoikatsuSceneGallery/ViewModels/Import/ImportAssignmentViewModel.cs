@@ -294,26 +294,6 @@ internal sealed partial class ImportAssignmentViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public void ToggleAllUnknownSelection()
-    {
-        bool shouldSelect = SelectedUnknownCount < _board.UnknownGroups.Count;
-        foreach (var group in _board.UnknownGroups)
-            group.IsSelected = shouldSelect;
-
-        UpdateSelectedUnknownCount();
-    }
-
-    [RelayCommand]
-    public void ToggleAllFetchFailedSelection()
-    {
-        bool shouldSelect = SelectedFetchFailedCount < _board.FetchFailedGroups.Count;
-        foreach (var group in _board.FetchFailedGroups)
-            group.IsSelected = shouldSelect;
-
-        UpdateSelectedFetchFailedCount();
-    }
-
-    [RelayCommand]
     public void SetBatchRatingForFetchFailed(ContentRating rating)
     {
         foreach (var group in _board.FetchFailedGroups.Where(g => g.IsSelected))

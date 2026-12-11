@@ -72,17 +72,6 @@ public sealed class AuthorPostService
            && FindProvider(authorKey.ProviderId) is not null;
 
     /// <summary>
-    /// Scans all library roots for folders belonging to <paramref name="authorKey"/>
-    /// and returns deduplicated artwork IDs found in subfolder names and filenames.
-    /// Each result includes the folder-derived title (if any) and local file count.
-    /// </summary>
-    public async Task<List<AuthorPost>> ScanAuthorPostsAsync(
-        AuthorKey authorKey, CancellationToken ct)
-        => (await ScanAuthorPostDataAsync(authorKey, ct).ConfigureAwait(false))
-            .Posts
-            .ToList();
-
-    /// <summary>
     /// Scans the author's local folders, returning both recognized posts and
     /// local PNG files for which no safe post association exists.
     /// </summary>

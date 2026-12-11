@@ -349,11 +349,7 @@ public sealed partial class ModUpdatesViewModel : ObservableObject, IDisposable
         return _settings.AddModUpdateSource(parsed.Kind, parsed.Location);
     }
 
-    public void RemoveSource(string id) => _settings.RemoveModUpdateSource(id);
-
     public void IgnoreRow(ModUpdateRow row) => _settings.IgnoreModUpdate(row.ToIgnoreEntry());
-
-    public void SetSourceEnabled(string id, bool enabled) => _settings.SetModUpdateSourceEnabled(id, enabled);
 
     internal static (ModUpdateSourceKind Kind, string Location)? ParseSource(string text)
     {

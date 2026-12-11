@@ -147,12 +147,6 @@ internal class CharacterAnnotationStore
     /// </summary>
     public void ClearCache() => _cache.Clear();
 
-    internal void InvalidateDirectory(string directory)
-    {
-        if (!string.IsNullOrWhiteSpace(directory))
-            _cache.TryRemove(Path.GetFullPath(directory), out _);
-    }
-
     /// <summary>Reads one document from disk. Overridable so tests can count reads.</summary>
     protected virtual CharacterAnnotationDocument? ReadDocument(string documentPath)
     {

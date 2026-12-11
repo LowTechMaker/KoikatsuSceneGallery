@@ -52,8 +52,6 @@ public partial class ImportViewModel
 
     private void NotifyReviewWorkspaceState() => Review.NotifyState();
 
-    public void ToggleReviewRow(ImportReviewRow row) => Review.Toggle(row.Items);
-
     /// <summary>A section or group header's box: selects or clears its cards; for the Mods section, install all or none.</summary>
     public void ToggleReviewHeader(ImportReviewRow row) => Review.ToggleHeader(row);
 

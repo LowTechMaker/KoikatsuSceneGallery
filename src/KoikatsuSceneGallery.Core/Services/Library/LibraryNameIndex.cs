@@ -44,18 +44,6 @@ internal sealed class LibraryNameIndex
         return new LibraryNameIndex(index);
     }
 
-    internal static LibraryNameIndex FromPaths(IEnumerable<string> paths)
-    {
-        var index = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var path in paths)
-        {
-            var key = KeyOf(Path.GetFileName(path));
-            if (!index.TryGetValue(key, out var list)) index[key] = list = [];
-            list.Add(path);
-        }
-        return new LibraryNameIndex(index);
-    }
-
     /// <summary>Whether the library holds a file of this name, and of this size when one is given.</summary>
     internal bool Has(string fileName, long? size)
     {

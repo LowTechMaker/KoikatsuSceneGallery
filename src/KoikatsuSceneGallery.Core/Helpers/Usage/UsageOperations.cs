@@ -13,8 +13,4 @@ public static class UsageOperations
     public static bool IsStudio(string? operation)
         => !string.IsNullOrEmpty(operation)
            && operation.StartsWith("Studio.", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Whether the record was synthesized from legacy <c>CardState.LastUsedAt</c> data.</summary>
-    public static bool IsLegacyCardState(string? operation)
-        => string.Equals(operation, CardStateRecent, StringComparison.OrdinalIgnoreCase);
 }

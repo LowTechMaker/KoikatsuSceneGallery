@@ -287,24 +287,6 @@ public class ThumbnailCacheService
             (ex, file) => _logger.LogError("Thumbnail.SweepTemp", ex, file), cancellationToken), cancellationToken);
     }
 
-    public async Task<ThumbnailCacheEvictionResult> EnforceSizeLimitAsync(
-        long maxBytes = DefaultMaxCacheBytes,
-        CancellationToken cancellationToken = default)
-    {
-        var folder = _cacheFolder;
-        var result = await Task.Run(() => ThumbnailCacheMaintenance.EnforceSizeLimit(folder, maxBytes,
-                (ex, file) => _logger.LogError("Thumbnail.Evict", ex, file), cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
-        if (result.DeletedCount > 0)
-        {
-            _index.Clear();
-            _undecodable.Clear();
-            CacheInvalidated?.Invoke();
-        }
-
-        return result;
-    }
-
     private bool IsInCacheFolder(string path)
     {
         try

@@ -156,19 +156,6 @@ public class SettingsService
         }
     }
 
-    public async Task<List<string>> LoadFolderPathsAsync()
-    {
-        var config = await LoadConfigAsync();
-        return config.FolderPaths;
-    }
-
-    public async Task SaveFolderPathsAsync(IEnumerable<string> folderPaths)
-    {
-        var config = await LoadConfigAsync();
-        config.FolderPaths = folderPaths.ToList();
-        await SaveConfigAsync(config);
-    }
-
     public class ConfigData
     {
         public List<string> FolderPaths { get; set; } = [];

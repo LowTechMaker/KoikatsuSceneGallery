@@ -378,9 +378,6 @@ public sealed partial class AuthorDetailPage : Page
     public static double GetPreviewWidth(double aspectRatio, double previewHeight) =>
         Math.Clamp(previewHeight * aspectRatio, 72, 320);
 
-    public static string FormatFileCount(int count) => count == 1 ? "1 file" : $"{count} files";
-
-
     private void OpenProfile_Click(object sender, RoutedEventArgs e)
         => UiEventGuard.Run(_logger, "AuthorDetail.OpenProfile", async () =>
         {

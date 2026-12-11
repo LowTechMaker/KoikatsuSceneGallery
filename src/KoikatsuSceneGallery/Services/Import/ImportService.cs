@@ -182,25 +182,6 @@ public sealed class ImportService
         => _inspection.GetKnownAuthorsAsync(ct);
 
     /// <summary>
-    /// Re-resolves destination paths for all ReadyToImport items. Called after
-    /// manual author assignment so the newly-assigned items get proper paths.
-    /// </summary>
-    public async Task ReResolveAsync(
-        ObservableCollection<ImportItem> items,
-        DispatcherQueue dispatcher,
-        CancellationToken ct,
-        int? artworkSubfolderThreshold = null,
-        bool? useVisualSimilarity = null)
-    {
-        _ = await ReResolveWithDetailedDiagnosticsAsync(
-            items,
-            dispatcher,
-            ct,
-            artworkSubfolderThreshold,
-            useVisualSimilarity).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// Re-resolves destinations and reports the background, UI-queue, directory-I/O,
     /// and property-notification costs of the newest pass.
     /// </summary>

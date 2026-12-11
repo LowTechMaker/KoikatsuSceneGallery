@@ -430,13 +430,6 @@ internal sealed class HomeViewModel
         return (Resolve(_current, live), Resolve(_upcoming, live));
     }
 
-    /// <summary>Counts a pick (the caller has queued the card) and moves to the next pair.</summary>
-    public void DuelPick()
-    {
-        _duel.Pick();
-        DuelSkip();
-    }
-
     /// <summary>Moves to the next pair without choosing; the pair just shown is not shown again this session.</summary>
     public void DuelSkip()
     {

@@ -163,34 +163,6 @@ public sealed class ImportExecutionTransactionTests
             && snapshot.LastFailureType == TransactionFailureType.SidecarWriteFault);
     }
 
-    [WindowsFact]
-    public async Task RollbackTransactionAsync_SourceCollision_RenamesInsteadOfOverwriting()
-    {
-        using var source = new TestDirectory();
-        using var destination = new TestDirectory();
-        var store = new PostMetadataStore();
-        var executor = new ImportTransactionExecutor(store);
-        var sourcePath = source.Write("card.png", "original"u8);
-        var authorDirectory = Path.Combine(destination.Path, "author");
-        var targetPath = Path.Combine(authorDirectory, "card.png");
-
-        var receipt = await executor.ExecuteTransactionAsync(
-            [CreatePlan(sourcePath, targetPath, authorDirectory, "pixiv", "88888", "Title")]);
-        Assert.True(receipt.IsFullySuccessful);
-
-        Directory.CreateDirectory(source.Path);
-        await File.WriteAllTextAsync(sourcePath, "user replacement");
-        var rollback = await executor.RollbackTransactionAsync(receipt, null);
-        var renamedPath = Path.Combine(source.Path, "card_1.png");
-
-        Assert.True(rollback.IsFullySuccessful);
-        Assert.Equal("user replacement", await File.ReadAllTextAsync(sourcePath));
-        Assert.Equal("original", await File.ReadAllTextAsync(renamedPath));
-        Assert.False(File.Exists(targetPath));
-        Assert.False(File.Exists(store.GetSidecarPath(authorDirectory, "pixiv", "88888")));
-        Assert.Equal(TransactionItemState.Prepared, rollback.ItemReceipts[0].FinalState);
-    }
-
     [Fact]
     public async Task ExecuteTransactionAsync_DestinationMismatch_RollsBackEarlierCommittedItem()
     {
@@ -261,36 +233,6 @@ public sealed class ImportExecutionTransactionTests
         // The rest of the batch still lands.
         Assert.False(File.Exists(fresh));
         Assert.True(File.Exists(Path.Combine(authorDirectory, "fresh.png")));
-    }
-
-    // A kept duplicate never moved anything, so undoing the transaction must
-    // not try to put it back.
-    [Fact]
-    public async Task AKeptDuplicateNeedsNoRecoveryWhenTheTransactionIsRolledBack()
-    {
-        using var source = new TestDirectory();
-        using var destination = new TestDirectory();
-        var store = new PostMetadataStore();
-        var executor = new ImportTransactionExecutor(store);
-        var duplicate = source.Write("same.png", "same"u8);
-        var authorDirectory = Path.Combine(destination.Path, "author");
-        Directory.CreateDirectory(authorDirectory);
-        var duplicateTarget = Path.Combine(authorDirectory, "same.png");
-        await File.WriteAllTextAsync(duplicateTarget, "same");
-
-        var forward = await executor.ExecuteTransactionAsync(
-            [
-                CreatePlan(duplicate, duplicateTarget, authorDirectory, "local", "local-k7f3q9", "Dup")
-                    with { KeepDuplicateSource = true },
-            ]);
-
-        var rollback = await executor.RollbackTransactionAsync(forward, null);
-
-        Assert.True(File.Exists(duplicate));
-        Assert.Equal("same", await File.ReadAllTextAsync(duplicateTarget));
-        Assert.All(
-            rollback.ItemReceipts,
-            item => Assert.False(item.RequiresManualRecovery));
     }
 
     [Fact]
@@ -433,30 +375,6 @@ public sealed class ImportExecutionTransactionTests
         Assert.False(receipt.IsFullySuccessful);
         Assert.False(receipt.ItemReceipts[0].RequiresManualRecovery);
         Assert.Equal(TransactionFailureType.SourceFileNotFound, receipt.ItemReceipts[0].FailureType);
-    }
-
-    [Fact]
-    public async Task RollbackTransactionAsync_MissingSourceDirectory_RequiresManualRecovery()
-    {
-        using var source = new TestDirectory();
-        using var destination = new TestDirectory();
-        var store = new PostMetadataStore();
-        var executor = new ImportTransactionExecutor(store);
-        var sourcePath = source.Write("card.png", "original"u8);
-        var authorDirectory = Path.Combine(destination.Path, "author");
-        var targetPath = Path.Combine(authorDirectory, "card.png");
-
-        var receipt = await executor.ExecuteTransactionAsync(
-            [CreatePlan(sourcePath, targetPath, authorDirectory, "pixiv", "77777", "Title")]);
-        Assert.True(receipt.IsFullySuccessful);
-        Assert.False(Directory.Exists(source.Path));
-
-        var rollback = await executor.RollbackTransactionAsync(receipt, null);
-
-        Assert.False(rollback.IsFullySuccessful);
-        Assert.True(rollback.ItemReceipts[0].RequiresManualRecovery);
-        Assert.True(File.Exists(targetPath));
-        Assert.True(File.Exists(store.GetSidecarPath(authorDirectory, "pixiv", "77777")));
     }
 
     private static PostMetadataDocument CreateDocument(string title, string providerId, string artworkId)

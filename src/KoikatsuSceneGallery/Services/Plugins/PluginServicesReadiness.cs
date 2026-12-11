@@ -17,22 +17,6 @@ public sealed class PluginServicesReadiness
     /// <summary>Raised once, on the UI thread, after the plugin services were registered (or found not needed).</summary>
     public event Action? Ready;
 
-    /// <summary>Runs <paramref name="action"/> now when ready, else once when it becomes so.</summary>
-    public void WhenReady(Action action)
-    {
-        if (IsReady)
-        {
-            action();
-            return;
-        }
-        void Once()
-        {
-            Ready -= Once;
-            action();
-        }
-        Ready += Once;
-    }
-
     internal void MarkReady()
     {
         if (IsReady) return;

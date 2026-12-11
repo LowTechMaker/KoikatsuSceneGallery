@@ -284,36 +284,6 @@ internal sealed class ImportTransactionExecutor
         };
     }
 
-    /// <summary>
-    /// Rolls back a completed receipt. Missing source directories are deliberately
-    /// fail-closed unless the caller supplies an existing recovery directory.
-    /// </summary>
-    public async Task<ImportExecutionReceipt> RollbackTransactionAsync(
-        ImportExecutionReceipt receipt,
-        string? userSpecifiedRecoveryFolder,
-        IProgress<ImportExecutionProgressSnapshot>? progress = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(receipt);
-
-        var rollback = await RollbackCoreAsync(
-            receipt.ItemReceipts,
-            userSpecifiedRecoveryFolder,
-            progress,
-            cancellationToken).ConfigureAwait(false);
-        Report(progress, ImportExecutionPhase.Completed, receipt.ItemReceipts.Count,
-            receipt.ItemReceipts.Count, rollback.SuccessCount, rollback.FailedCount,
-            rollback.ManualRecoveryRequiredCount, receipt.Warnings.Count,
-            rollback.Receipts.Count == 0 ? CreateEmptyReceipt() : rollback.Receipts[^1]);
-
-        return receipt with
-        {
-            ItemReceipts = rollback.Receipts,
-            IsFullySuccessful = rollback.FailedCount == 0
-                && rollback.ManualRecoveryRequiredCount == 0,
-        };
-    }
-
     private async Task<RollbackResult> RollbackCoreAsync(
         IReadOnlyList<ImportItemTransactionReceipt> originalReceipts,
         string? recoveryDirectory,

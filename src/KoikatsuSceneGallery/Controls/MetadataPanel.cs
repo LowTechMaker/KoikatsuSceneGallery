@@ -27,17 +27,6 @@ public sealed class MetadataPanel : UserControl
     private CancellationTokenSource? _export;
     private bool _exporting;
 
-    public static bool ContainsFocus(XamlRoot root)
-    {
-        var current = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) as DependencyObject;
-        while (current is not null)
-        {
-            if (current is MetadataPanel) return true;
-            current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current);
-        }
-        return false;
-    }
-
     public MetadataPanel()
     {
         _logger = App.Services.GetRequiredService<IAppLogger>();
