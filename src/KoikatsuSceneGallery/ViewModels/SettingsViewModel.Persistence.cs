@@ -26,6 +26,7 @@ public partial class SettingsViewModel
             var config = await _settingsService.LoadConfigAsync();
             Load(config);
         }
+        await RefreshGameFolderStatusesAsync();
         await RefreshCacheUsageAsync();
     }
 

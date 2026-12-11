@@ -68,7 +68,7 @@ public sealed partial class AuthorsPage : Page
         if (e.Parameter is string requestedProvider)
             _requestedProviderId = requestedProvider;
         _animator.Reset();
-        LocalImport.RevalidateStaging();
+        LocalImport.RevalidateStagingAsync().Observe(_logger, "Authors.RevalidateStaging");
         RebuildPlatformBar();
         ApplySelectedPlatform();
         SyncSortUi();

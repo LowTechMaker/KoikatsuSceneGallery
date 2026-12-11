@@ -202,7 +202,7 @@ public sealed class LocalImportViewModelTests
         await f.ViewModel.StageAsync([f.Card("kept"), gone]);
 
         File.Delete(gone);
-        f.ViewModel.RevalidateStaging();
+        await f.ViewModel.RevalidateStagingAsync();
 
         Assert.Equal(1, f.ViewModel.PendingCount);
         Assert.Equal("kept.png", Assert.Single(f.ViewModel.VisibleStagedCards).FileName);

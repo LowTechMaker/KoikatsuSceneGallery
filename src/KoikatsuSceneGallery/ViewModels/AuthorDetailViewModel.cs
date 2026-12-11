@@ -23,7 +23,7 @@ public sealed class PostImageGroupViewModel
         IReadOnlyDictionary<string, double>? imageAspectRatios = null)
     {
         Post = post;
-        foreach (var path in post.LocalFilePaths.Where(File.Exists))
+        foreach (var path in Services.PathExistence.FilterExistingFiles(post.LocalFilePaths))
         {
             var aspectRatio = imageAspectRatios?.GetValueOrDefault(path) ?? 4.0 / 3.0;
             Images.Add(new LocalImagePreview(

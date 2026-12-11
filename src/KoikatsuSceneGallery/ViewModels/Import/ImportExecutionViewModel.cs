@@ -460,7 +460,7 @@ internal sealed partial class ImportExecutionViewModel : ObservableObject
                 if (claimed.ContainsKey(destination))
                 {
                     resolved = LocalDestinationNames.Resolve(
-                        source, destination, claimed, File.Exists, IsSameCard);
+                        source, destination, claimed, PathExistence.FileExists, IsSameCard);
                 }
                 else
                 {

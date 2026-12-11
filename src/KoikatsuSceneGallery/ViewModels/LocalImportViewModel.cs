@@ -309,11 +309,15 @@ public sealed partial class LocalImportViewModel : ObservableObject
     /// Forgets staged files that have gone from disk. Called when the page is
     /// revisited, since it is cached and a batch can outlive the files.
     /// </summary>
-    public void RevalidateStaging()
+    public async Task RevalidateStagingAsync()
     {
+        if (StagedCards.Count == 0)
+            return;
+
+        var missing = await PathExistence.MissingFilesAsync(StagedCards.Select(c => c.FilePath));
         for (var i = StagedCards.Count - 1; i >= 0; i--)
         {
-            if (!File.Exists(StagedCards[i].FilePath))
+            if (missing.Contains(StagedCards[i].FilePath))
                 StagedCards.RemoveAt(i);
         }
 
@@ -546,7 +550,7 @@ public sealed partial class LocalImportViewModel : ObservableObject
                     source,
                     destination,
                     claimed,
-                    File.Exists,
+                    PathExistence.FileExists,
                     HaveSameContent),
                 AuthorDirectoryPath: null,
                 Document: null)

@@ -83,15 +83,35 @@ public partial class PostDetailViewModel : ObservableObject
         LocalFileInfo = Helpers.UiText.Format("PostDetail_LocalFiles", post.LocalFileCount);
         Tags.Clear(); Description = null; RatingText = "";
         LocalImages.Clear();
-        foreach (var path in post.LocalFilePaths.Where(File.Exists))
+        foreach (var path in post.LocalFilePaths)
             LocalImages.Add(new LocalImagePreview(new Uri(path), Path.GetFileName(path), path));
         SelectedImage = LocalImages.FirstOrDefault();
         OnPropertyChanged(nameof(HasLocalImages));
         IsDetailLoaded = post.IsDetailLoaded;
         IsSaved = post.IsSaved;
+        PruneMissingLocalImagesAsync(post).Observe(_logger, "PostDetail.CheckLocalImages");
 
         if (post.IsDetailLoaded)
             ApplyDetail(post);
+    }
+
+    private async Task PruneMissingLocalImagesAsync(AuthorPost post)
+    {
+        if (post.LocalFilePaths.Count == 0)
+            return;
+
+        var missing = await PathExistence.MissingFilesAsync(post.LocalFilePaths);
+        if (missing.Count == 0 || Post != post)
+            return;
+
+        for (var i = LocalImages.Count - 1; i >= 0; i--)
+        {
+            if (missing.Contains(LocalImages[i].FilePath))
+                LocalImages.RemoveAt(i);
+        }
+        if (SelectedImage is not null && !LocalImages.Contains(SelectedImage))
+            SelectedImage = LocalImages.FirstOrDefault();
+        OnPropertyChanged(nameof(HasLocalImages));
     }
 
     public async Task LoadDetailAsync(AuthorPostService postService, CancellationToken ct)

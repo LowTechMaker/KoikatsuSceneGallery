@@ -60,20 +60,24 @@ public partial class SettingsViewModel
 
     // ── Mods ───────────────────────────────────────────────────
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KoikatsuGameFolderDisplay), nameof(KoikatsuGameFolderStatus))]
+    [NotifyPropertyChangedFor(nameof(KoikatsuGameFolderDisplay))]
     public partial string KoikatsuGameFolder { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KoikatsuSunshineGameFolderDisplay), nameof(KoikatsuSunshineGameFolderStatus))]
+    [NotifyPropertyChangedFor(nameof(KoikatsuSunshineGameFolderDisplay))]
     public partial string KoikatsuSunshineGameFolder { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KoikatsuGameFolderStatus { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KoikatsuSunshineGameFolderStatus { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string ModInstallFolderName { get; set; } = "SceneGallery";
 
     public string KoikatsuGameFolderDisplay => GameFolderDisplay(KoikatsuGameFolder);
     public string KoikatsuSunshineGameFolderDisplay => GameFolderDisplay(KoikatsuSunshineGameFolder);
-    public string KoikatsuGameFolderStatus => GameFolderStatus(KoikatsuGameFolder);
-    public string KoikatsuSunshineGameFolderStatus => GameFolderStatus(KoikatsuSunshineGameFolder);
 
     public event Action<bool, HashSet<string>>? ResolutionFilterChanged;
     public event Action<bool, HashSet<string>>? CharacterResolutionFilterChanged;
@@ -86,22 +90,41 @@ public partial class SettingsViewModel
         => string.IsNullOrWhiteSpace(folder) ? UiText.Get("Settings_Mods_NotSet") : folder;
 
     // A folder without mods or BepInEx is most likely one level off; said, not refused.
-    private static string GameFolderStatus(string folder)
+    private static string FormatGameFolderStatus(Services.Mods.GameFolderStatus status) => status switch
     {
-        if (string.IsNullOrWhiteSpace(folder)) return string.Empty;
-        if (!Directory.Exists(folder)) return UiText.Get("Settings_Mods_FolderMissing");
-        if (!Directory.Exists(Path.Combine(folder, "mods")) && !Directory.Exists(Path.Combine(folder, "BepInEx")))
-            return UiText.Get("Settings_Mods_NotAGameFolder");
-        return string.Empty;
+        Services.Mods.GameFolderStatus.Missing => UiText.Get("Settings_Mods_FolderMissing"),
+        Services.Mods.GameFolderStatus.NotAGameFolder => UiText.Get("Settings_Mods_NotAGameFolder"),
+        _ => string.Empty,
+    };
+
+    private Task RefreshGameFolderStatusesAsync() => Task.WhenAll(
+        RefreshGameFolderStatusAsync(isSunshine: false, KoikatsuGameFolder),
+        RefreshGameFolderStatusAsync(isSunshine: true, KoikatsuSunshineGameFolder));
+
+    private async Task RefreshGameFolderStatusAsync(bool isSunshine, string folder)
+    {
+        var status = string.IsNullOrWhiteSpace(folder)
+            ? Services.Mods.GameFolderStatus.None
+            : await Task.Run(() => Services.Mods.GameFolderValidation.Check(folder));
+        var current = isSunshine ? KoikatsuSunshineGameFolder : KoikatsuGameFolder;
+        if (!string.Equals(current, folder, StringComparison.Ordinal))
+            return;
+        var text = FormatGameFolderStatus(status);
+        if (isSunshine)
+            KoikatsuSunshineGameFolderStatus = text;
+        else
+            KoikatsuGameFolderStatus = text;
     }
 
     partial void OnKoikatsuGameFolderChanged(string value)
     {
+        RefreshGameFolderStatusAsync(isSunshine: false, value).Observe(_logger, "Settings.CheckKoikatsuGameFolder");
         if (!_isLoading) ScheduleSave();
     }
 
     partial void OnKoikatsuSunshineGameFolderChanged(string value)
     {
+        RefreshGameFolderStatusAsync(isSunshine: true, value).Observe(_logger, "Settings.CheckKoikatsuSunshineGameFolder");
         if (!_isLoading) ScheduleSave();
     }
 

@@ -56,7 +56,7 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         _afterBatchAsync = afterBatchAsync;
         _activities = activities ?? NullBackgroundActivityCenter.Instance;
 
-        _ = Task.Run(DeleteStaging);
+        DeleteStagingInBackground();
     }
 
     public int AnalysisPendingCount => _board.AnalyzingItems.Count;
@@ -201,7 +201,7 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
                     }
                     catch (OperationCanceledException)
                     {
-                        TryDeleteDirectory(staging);
+                        PathExistence.TryDeleteDirectory(staging);
                         throw;
                     }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -289,23 +289,11 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         }
     }
 
-    private static void TryDeleteDirectory(string path)
-    {
-        try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
-
     internal void ClearArchiveOrigins()
     {
         lock (_archiveOrigins) _archiveOrigins.Clear();
     }
 
-    internal void DeleteStagingInBackground() => _ = Task.Run(DeleteStaging);
-
     /// <summary>Nothing is pending when the app starts, so what an earlier run unpacked can go.</summary>
-    private static void DeleteStaging()
-    {
-        try { if (Directory.Exists(StagingRoot)) Directory.Delete(StagingRoot, recursive: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
+    internal void DeleteStagingInBackground() => _ = PathExistence.DeleteDirectoryInBackgroundAsync(StagingRoot);
 }
