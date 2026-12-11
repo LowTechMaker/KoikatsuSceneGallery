@@ -62,7 +62,7 @@
     <!-- Plugin contracts: loaded in the default ALC; plugins resolve their
          SceneGallery.PluginSdk reference to this copy. -->
     <ProjectReference Include="..\..\PluginSdk\SceneGallery.PluginSdk.csproj" />
-    <ProjectReference Include="..\..\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
+    <ProjectReference Include="..\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

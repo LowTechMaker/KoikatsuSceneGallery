@@ -9,7 +9,7 @@ public sealed partial class ServiceLocatorBoundaryTests
     public void CoreModelsServicesAndViewModels_MustNotReferenceAppServices()
     {
         var repoRoot = RepoRoot();
-        string[] restrictedDirs = [Path.Combine("src", "KoikatsuSceneGallery", "ViewModels"), Path.Combine("src", "KoikatsuSceneGallery", "Models"), Path.Combine("src", "KoikatsuSceneGallery", "Services"), "KoikatsuSceneGallery.Core"];
+        string[] restrictedDirs = [Path.Combine("src", "KoikatsuSceneGallery", "ViewModels"), Path.Combine("src", "KoikatsuSceneGallery", "Models"), Path.Combine("src", "KoikatsuSceneGallery", "Services"), Path.Combine("src", "KoikatsuSceneGallery.Core")];
         var violations = new List<string>();
 
         foreach (var dirName in restrictedDirs)

@@ -6,13 +6,13 @@
   The app keeps its values in one place per kind (user request, waves 1-3 of
   centralising values):
     motion            src/KoikatsuSceneGallery/Controls/CardMotion.cs (TagCloudMotion.cs for the tag cloud)
-    waits / timeouts  KoikatsuSceneGallery.Core/Helpers/Infrastructure/AppTiming.cs
-    limits            KoikatsuSceneGallery.Core/Helpers/Infrastructure/AppLimits.cs
-    file names        KoikatsuSceneGallery.Core/Services/Infrastructure/AppFiles.cs
+    waits / timeouts  src/KoikatsuSceneGallery.Core/Helpers/Infrastructure/AppTiming.cs
+    limits            src/KoikatsuSceneGallery.Core/Helpers/Infrastructure/AppLimits.cs
+    file names        src/KoikatsuSceneGallery.Core/Services/Infrastructure/AppFiles.cs
     sizes / spacing   src/KoikatsuSceneGallery/Controls/UiMetrics.cs and src/KoikatsuSceneGallery/Styles/Tokens.xaml
     colours           src/KoikatsuSceneGallery/Styles/Tokens.xaml (or a system brush)
     icons             src/KoikatsuSceneGallery/Helpers/Shell/Glyphs.cs and the Glyph* strings in Tokens.xaml
-    rating labels     KoikatsuSceneGallery.Core/Helpers/Card/RatingLabels.cs
+    rating labels     src/KoikatsuSceneGallery.Core/Helpers/Card/RatingLabels.cs
     on-screen text    src/KoikatsuSceneGallery/Strings/*/Resources.resw
   This script catches the three slips that are easy to spot mechanically:
     1. a raw private-use character (an icon) in C# - use Glyphs.<Name>;
@@ -37,7 +37,7 @@ $skipDirs = '\\(obj|bin|artifacts|docs|\.trail|\.git|PluginCore|PluginCore\.Test
 $timeOwners = @(
     'src\KoikatsuSceneGallery\Controls\CardMotion.cs',
     'src\KoikatsuSceneGallery\Controls\TagCloudMotion.cs',
-    'KoikatsuSceneGallery.Core\Helpers\Infrastructure\AppTiming.cs',
+    'src\KoikatsuSceneGallery.Core\Helpers\Infrastructure\AppTiming.cs',
     'src\KoikatsuSceneGallery\Helpers\Author\AuthorTileLayout.cs'          # the layout-burst guard; see its remarks
 )
 $colourOwners = @(

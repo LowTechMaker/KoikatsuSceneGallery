@@ -9,7 +9,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PluginSdk", "PluginSdk", "{
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SceneGallery.PluginSdk", "PluginSdk\SceneGallery.PluginSdk.csproj", "{301079C9-9384-41CF-9B69-8FA88ADFB437}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery.Core", "KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj", "{574B0AE2-7070-4D64-94E5-E0CC57226C08}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery.Core", "src\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj", "{574B0AE2-7070-4D64-94E5-E0CC57226C08}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery.Tests", "KoikatsuSceneGallery.Tests\KoikatsuSceneGallery.Tests.csproj", "{E780604B-B016-4A34-A553-60E3CF7B2000}"
 EndProject
