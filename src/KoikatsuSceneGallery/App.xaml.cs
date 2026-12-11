@@ -32,9 +32,11 @@ public partial class App : Application
         InitializeLibraryServices();
         InitializePluginHost();
         _dialogService = new DialogService(_logger, () => _mainWindow?.Content?.XamlRoot);
-        // One read of the config for start-up: language and theme now, the rest in OnLaunchedAsync.
+        // One read of the config for start-up: the theme now, the rest in OnLaunchedAsync.
         var startupConfig = _settingsService.LoadStartupConfigSync();
-        AppLanguage.ApplyStartup(SettingsService.LanguageOf(startupConfig), _logger);
+        // The language is applied in Program.Main, before Application.Start: an
+        // override here would arrive after MRT Core and XAML had already resolved
+        // the language list for x:Uid and for WinUI's own strings.
         if (string.Equals(startupConfig.Theme, "light", StringComparison.OrdinalIgnoreCase))
             RequestedTheme = ApplicationTheme.Light;
         else if (string.Equals(startupConfig.Theme, "dark", StringComparison.OrdinalIgnoreCase))

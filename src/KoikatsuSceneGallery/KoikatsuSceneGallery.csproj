@@ -14,6 +14,11 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Program.cs is the entry point instead of the XAML-generated Main: the saved
+         UI language has to be applied before Application.Start, which is where MRT
+         Core resolves the language list that x:Uid and the WinUI built-in strings
+         (its own settings item, template resources) follow. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
 
   <!-- Keep local debugging independent of a machine-wide Windows App Runtime installation. -->

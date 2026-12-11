@@ -74,24 +74,48 @@ internal static class AppLanguage
 
         try
         {
+            // The WinAppSDK copy of ApplicationLanguages works without a package
+            // identity, and it is what MRT Core consults for x:Uid strings. The
+            // resolved language is assigned even for "Follow System" (never ""):
+            // unpackaged MRT Core otherwise ignores the system list and falls back to
+            // the PRI's default language, which is en-US.
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = effective;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError("AppLanguage.WinAppSdkPrimaryLanguageOverride", ex);
+        }
+
+        try
+        {
             // Always assign even when empty so switching back to "Follow System"
-            // clears Windows's persisted package language override.
+            // clears Windows's persisted package language override. Without package
+            // identity this throws AppModelErrorNoPackage, which is expected and kept
+            // out of the crash log; the call above is what does the work then.
             Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = configured;
         }
         catch (Exception ex)
         {
-            if (ex is not COMException { HResult: AppModelErrorNoPackage })
+            if (ex.HResult != AppModelErrorNoPackage)
                 logger?.LogError("AppLanguage.PrimaryLanguageOverride", ex);
         }
 
         try
         {
-            // Unpackaged WinUI 3 MRT Core reads the Win32 process preferred UI
-            // languages for x:Uid and built-in template resources. Always apply the
-            // resolved supported language (including for "Follow System") so MRT Core
-            // does not fall back to default en-US on zh-TW / zh-CN systems.
+            // WinUI's own strings live in the .mui files beside it and follow the
+            // Win32 process preferred UI languages — its settings item was the one
+            // string that stayed in the system language. This runs before
+            // Application.Start now, so the framework sees it when it first looks
+            // them up, and a failure is reported instead of being silently ignored.
             var preferredBuffer = AppLanguageResolver.ToWin32PreferredLanguageBuffer(effective).ToCharArray();
-            SetProcessPreferredUILanguages(MuiLanguageName, preferredBuffer, out _);
+            if (!SetProcessPreferredUILanguages(MuiLanguageName, preferredBuffer, out _))
+            {
+                logger?.LogError(
+                    "AppLanguage.SetProcessPreferredUILanguages",
+                    new InvalidOperationException(
+                        $"SetProcessPreferredUILanguages rejected '{effective}' "
+                        + $"(Win32 error {Marshal.GetLastWin32Error()})."));
+            }
         }
         catch (Exception ex)
         {
