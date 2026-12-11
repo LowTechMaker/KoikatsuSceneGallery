@@ -19,9 +19,14 @@ internal static class UiText
 
     internal static void ConfigureLanguage(string? languageTag, string? priFilePath)
     {
+        var trimmed = languageTag?.Trim() ?? "";
+        var effective = string.IsNullOrEmpty(trimmed)
+            ? AppLanguageResolver.ResolveEffective(null, AppLanguage.GetSystemPreferredLanguages())
+            : AppLanguageResolver.TryMapToSupported(trimmed) ?? AppLanguageResolver.DefaultLanguage;
+
         lock (Gate)
         {
-            _languageOverride = languageTag?.Trim() ?? "";
+            _languageOverride = effective;
             _priFilePath = priFilePath;
             _manager = null;
             _context = null;

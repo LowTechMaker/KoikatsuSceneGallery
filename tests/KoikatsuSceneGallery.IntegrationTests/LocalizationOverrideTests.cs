@@ -57,6 +57,39 @@ public sealed class LocalizationOverrideTests : IDisposable
         Assert.Equal(expected, AppLanguage.Normalize(input));
     }
 
+    [Theory]
+    [InlineData("en-US", "en-US")]
+    [InlineData("zh-TW", "zh-Hant")]
+    [InlineData("zh-HK", "zh-Hant")]
+    [InlineData("zh-Hant-TW", "zh-Hant")]
+    [InlineData("zh-CN", "zh-Hans")]
+    [InlineData("ja-JP", "en-US")]
+    public void UiText_MapsLocaleAndRegionalTagsToExpectedPriResources(string inputTag, string expectedMetaLanguage)
+    {
+        var priPath = Path.Combine(AppContext.BaseDirectory, "XamlHost", "KoikatsuSceneGallery.XamlTestHost.pri");
+        Assert.True(File.Exists(priPath), $"Expected compiled PRI file at {priPath}");
+
+        try
+        {
+            UiText.ConfigureLanguage(inputTag, priPath);
+            Assert.Equal(expectedMetaLanguage, UiText.Get("Meta_LanguageTag"));
+            var header = UiText.Get("Settings_LanguageHeader.Text");
+            Assert.False(string.IsNullOrEmpty(header));
+            Assert.NotEqual("Settings_LanguageHeader.Text", header);
+        }
+        finally
+        {
+            UiText.ConfigureLanguage("");
+        }
+    }
+
+    [Fact]
+    public void AppLanguage_ParseMultiSz_ReadsAllEntriesBeforeDoubleNull()
+    {
+        var buffer = "zh-TW\0en-US\0\0ignored\0".ToCharArray();
+        Assert.Equal(["zh-TW", "en-US"], AppLanguage.ParseMultiSz(buffer));
+    }
+
     [Fact]
     public void UiText_ResolvesLocalizedStringsFromCompiledPriForEachLanguage()
     {
