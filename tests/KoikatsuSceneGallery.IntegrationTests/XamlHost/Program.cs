@@ -9,8 +9,11 @@ namespace KoikatsuSceneGallery.XamlTestHost;
 internal static class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
+        // --language=<tag> asks for the x:Uid check only, in a process started with that
+        // language applied before XAML initializes, which is the case that was broken.
+        var language = ReadLanguageArgument(args);
         using var timeout = new Timer(_ =>
         {
             Console.Error.WriteLine("XAML test host exceeded its deadline");
@@ -19,6 +22,7 @@ internal static class Program
         try
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
+            if (language is not null) KoikatsuSceneGallery.Helpers.AppLanguage.ApplyStartup(language);
             Application.Start(_ =>
             {
                 var dispatcher = DispatcherQueue.GetForCurrentThread();
@@ -29,12 +33,19 @@ internal static class Program
                 {
                     try
                     {
-                        RunCollectionChecks();
-                        await GalleryBaseChecks.RunAsync();
-                        await GalleryLoadChecks.RunAsync();
-                        await ThumbnailProbeChecks.RunAsync();
-                        DetailViewNavigationChecks.Run();
-                        await TagCloudMotionChecks.RunAsync();
+                        if (language is not null)
+                        {
+                            XUidLanguageChecks.Run(language);
+                        }
+                        else
+                        {
+                            RunCollectionChecks();
+                            await GalleryBaseChecks.RunAsync();
+                            await GalleryLoadChecks.RunAsync();
+                            await ThumbnailProbeChecks.RunAsync();
+                            DetailViewNavigationChecks.Run();
+                            await TagCloudMotionChecks.RunAsync();
+                        }
                     }
                     catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
                     finally { app.Exit(); }
@@ -48,6 +59,17 @@ internal static class Program
             return Environment.ExitCode;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+
+    private static string? ReadLanguageArgument(string[] args)
+    {
+        const string prefix = "--language=";
+        foreach (var argument in args)
+        {
+            if (argument.StartsWith(prefix, StringComparison.Ordinal) && argument.Length > prefix.Length)
+                return argument[prefix.Length..];
+        }
+        return null;
     }
 
     private static void RunCollectionChecks()
