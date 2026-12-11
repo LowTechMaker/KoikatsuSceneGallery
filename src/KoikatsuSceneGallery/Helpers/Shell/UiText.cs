@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Reflection;
 using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace KoikatsuSceneGallery.Helpers;
@@ -37,6 +38,34 @@ internal static class UiText
     }
 
     /// <summary>
+    /// The PRI file shipped beside the executable, or null when there is none.
+    /// </summary>
+    /// <remarks>
+    /// MRT Core has no default PRI file for an unpackaged app: the parameterless
+    /// <see cref="ResourceManager"/> looks for <c>resources.pri</c>, while the published
+    /// layout carries the PRI under the executable's own name. Passing the file that is
+    /// actually there is the documented way to load it — passing nothing is how the
+    /// shipped build ended up silently falling back to the system language.
+    /// </remarks>
+    internal static string? FindShippedPriFile()
+        => FindPriFile(AppContext.BaseDirectory, Assembly.GetEntryAssembly()?.GetName().Name);
+
+    /// <summary>For tests: the PRI file <paramref name="baseDirectory"/> holds, if any.</summary>
+    internal static string? FindPriFile(string baseDirectory, string? moduleName)
+    {
+        foreach (var candidate in new[] { "resources.pri", moduleName is { Length: > 0 } ? moduleName + ".pri" : null })
+        {
+            if (string.IsNullOrEmpty(candidate))
+                continue;
+            var path = Path.Combine(baseDirectory, candidate);
+            if (File.Exists(path))
+                return path;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The localized string for <paramref name="key"/>, or the key itself when
     /// there is no such resource.
     /// </summary>
@@ -63,8 +92,9 @@ internal static class UiText
             {
                 try
                 {
-                    var createdManager = _priFilePath is { Length: > 0 }
-                        ? new ResourceManager(_priFilePath)
+                    var priFilePath = _priFilePath ?? FindShippedPriFile();
+                    var createdManager = priFilePath is { Length: > 0 }
+                        ? new ResourceManager(priFilePath)
                         : new ResourceManager();
                     var createdContext = createdManager.CreateResourceContext();
                     if (!string.IsNullOrEmpty(_languageOverride))
