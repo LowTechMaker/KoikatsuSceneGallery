@@ -128,4 +128,23 @@ public sealed class LocalizationOverrideTests : IDisposable
             UiText.ConfigureLanguage("");
         }
     }
+
+    [Fact]
+    public void UiText_MissingKey_ReturnsVisibleKeyNameForGetAndFormat()
+    {
+        var priPath = Path.Combine(AppContext.BaseDirectory, "XamlHost", "KoikatsuSceneGallery.XamlTestHost.pri");
+        Assert.True(File.Exists(priPath), $"Expected compiled PRI file at {priPath}");
+
+        try
+        {
+            UiText.ConfigureLanguage("en-US", priPath);
+            const string missingKey = "Missing_Key_Audit_Probe";
+            Assert.Equal(missingKey, UiText.Get(missingKey));
+            Assert.Equal(missingKey, UiText.Format(missingKey, 123, "arg"));
+        }
+        finally
+        {
+            UiText.ConfigureLanguage("");
+        }
+    }
 }
