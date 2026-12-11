@@ -867,6 +867,94 @@ public abstract partial class GalleryViewModelBase : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Creates a card instance from its cache entry, clearing <see cref="CardBase.ThumbnailPath"/>
+    /// when the thumbnail is missing from disk so it regenerates lazily.
+    /// </summary>
+    protected static TCard CreateCardFromCache<TCard>(
+        CachedCardEntry entry,
+        HashSet<string> staleThumbnails,
+        Func<CachedCardEntry, TCard> createCard) where TCard : CardBase
+    {
+        var card = createCard(entry);
+        if (entry.ThumbnailPath is not null && !staleThumbnails.Contains(entry.FilePath))
+            card.ThumbnailPath = entry.ThumbnailPath;
+        return card;
+    }
+
+    /// <summary>
+    /// Validates cached thumbnails, materializes cards off the UI thread, and publishes them
+    /// in a first-screenful batch followed by UI-chunked slices.
+    /// </summary>
+    private protected async Task PopulateCachedCardsAsync<TCard>(
+        Dictionary<string, CachedCardEntry> relevantCached,
+        Dictionary<string, TCard> cardIndex,
+        Func<CachedCardEntry, HashSet<string>, TCard> createCard,
+        List<StartupPhase>? timing,
+        string timingLibrary,
+        Func<long> lap,
+        CancellationToken cancellationToken,
+        Action<TCard>? onAdded = null,
+        Action? afterFirstScreen = null,
+        Func<Task>? waitBeforeFirstScreen = null) where TCard : CardBase
+    {
+        var presence = await Task.Run(() => ThumbnailPresence.Find(
+            relevantCached.Select(kv => (kv.Key, kv.Value.ThumbnailPath))), cancellationToken);
+        var staleThumbnails = new HashSet<string>(presence.Missing, StringComparer.OrdinalIgnoreCase);
+        timing?.Add(new(timingLibrary, "thumbs.check", lap(), [("folders", presence.FoldersListed), ("missing", presence.Missing.Count)]));
+
+        var made = await Task.Run(() => relevantCached
+            .Select(kv => (kv.Key, Card: createCard(kv.Value, staleThumbnails)))
+            .ToArray(), cancellationToken);
+        if (waitBeforeFirstScreen is not null)
+            await waitBeforeFirstScreen();
+
+        void AddRange((string Key, TCard Card)[] items, int start, int count)
+        {
+            var end = start + count;
+            for (var i = start; i < end; i++)
+            {
+                var (filePath, card) = items[i];
+                if (card.ThumbnailPath is not null)
+                    _thumbnailPathCache[filePath] = card.ThumbnailPath;
+                if (cardIndex.TryAdd(card.FilePath, card))
+                {
+                    _cardsSource.Add(card);
+                    onAdded?.Invoke(card);
+                }
+            }
+        }
+
+        var firstCount = Math.Min(AppLimits.FirstScreenCards, made.Length);
+        using (BeginBulkCardMutation())
+        using (CardsView.DeferRefresh())
+            AddRange(made, 0, firstCount);
+        ApplyFilter();
+        await YieldToUiAsync(cancellationToken);
+        afterFirstScreen?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (made.Length > firstCount)
+        {
+            using (BeginBulkCardMutation())
+            using (CardsView.DeferRefresh())
+            {
+                for (var offset = firstCount; offset < made.Length; offset += AppLimits.BulkCardUiChunkSize)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var count = Math.Min(AppLimits.BulkCardUiChunkSize, made.Length - offset);
+                    AddRange(made, offset, count);
+                    if (offset + count < made.Length)
+                        await YieldToUiAsync(cancellationToken);
+                }
+            }
+            ApplyFilter();
+        }
+
+        RaiseViewRefreshed();
+        timing?.Add(new(timingLibrary, "cache.shown", lap(), [("cards", _cardsSource.Count)]));
+    }
+
     // For galleries whose scan result needs only path de-duplication before adding.
     // The supplied index uses the caller's existing comparer and belongs to this source.
     protected void PublishScannedCards<TCard>(IEnumerable<TCard> batch,

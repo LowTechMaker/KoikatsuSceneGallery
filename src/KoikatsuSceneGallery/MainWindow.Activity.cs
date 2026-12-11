@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         for (var i = 0; i < snapshots.Count; i++)
         {
             var snapshot = snapshots[i];
-            var existingIndex = IndexOfActivity(snapshot.Id);
+            var existingIndex = Services.BackgroundActivityCenter.IndexOfId(_activities, snapshot.Id, static a => a.Id);
             ActivityItem item;
             if (existingIndex < 0)
             {
@@ -94,16 +94,6 @@ public sealed partial class MainWindow
             item.Progress = snapshot.Progress;
             item.Cancel = snapshot.Cancel;
         }
-    }
-
-    private int IndexOfActivity(string id)
-    {
-        for (var i = 0; i < _activities.Count; i++)
-        {
-            if (string.Equals(_activities[i].Id, id, StringComparison.Ordinal))
-                return i;
-        }
-        return -1;
     }
 
     private void UpdateActivityButton()

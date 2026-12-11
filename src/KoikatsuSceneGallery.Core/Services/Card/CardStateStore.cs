@@ -501,30 +501,23 @@ internal sealed class CardStateStore
     private async Task WriteRootAsync(string root, CancellationToken cancellationToken)
     {
         var path = GetFilePath(root);
-        var writeLock = PathWriteLock.For(path);
-        await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            // Taken inside the file lock, so two quick changes cannot land on
-            // disk in the opposite order and leave the older one behind.
-            CardState[] entries;
-            lock (_gate)
-                entries = [.. _byHash.Values
-                    .Where(v => PathComparison.Comparer.Equals(v.Root, root))
-                    .Select(v => v.Entry)
-                    .OrderBy(e => e.RelativePath, PathComparison.Comparer)];
-
-            var metadataDirectory = Path.GetDirectoryName(path)!;
-            Directory.CreateDirectory(metadataDirectory);
-            FileVisibility.MarkHiddenOnWindows(metadataDirectory);
-            await AtomicJsonFile.WriteAsync(path, new CardStateDocument(CurrentSchemaVersion, entries),
-                JsonOptions, cancellationToken).ConfigureAwait(false);
-            Interlocked.Increment(ref _writeCount);
-        }
-        finally
-        {
-            writeLock.Release();
-        }
+        await MetadataRootWriter.WriteAsync(
+            path,
+            () =>
+            {
+                // Taken inside the file lock, so two quick changes cannot land on
+                // disk in the opposite order and leave the older one behind.
+                CardState[] entries;
+                lock (_gate)
+                    entries = [.. _byHash.Values
+                        .Where(v => PathComparison.Comparer.Equals(v.Root, root))
+                        .Select(v => v.Entry)
+                        .OrderBy(e => e.RelativePath, PathComparison.Comparer)];
+                return new CardStateDocument(CurrentSchemaVersion, entries);
+            },
+            JsonOptions,
+            cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _writeCount);
     }
 
     /// <summary>

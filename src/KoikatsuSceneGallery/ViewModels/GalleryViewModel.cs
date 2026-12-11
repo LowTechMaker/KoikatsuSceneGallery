@@ -85,20 +85,15 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
     /// is made again when the card is shown.
     /// </summary>
     private static SceneCard FromCache(CachedCardEntry entry, HashSet<string> staleThumbnails)
-    {
-        var card = new SceneCard
+        => CreateCardFromCache(entry, staleThumbnails, static e => new SceneCard
         {
-            FilePath = entry.FilePath,
-            FileSize = entry.FileSize,
-            DateModified = new DateTime(entry.DateModifiedTicks),
-            DateCreated = new DateTime(entry.DateCreatedTicks),
-            Width = entry.Width,
-            Height = entry.Height,
-        };
-        if (entry.ThumbnailPath is not null && !staleThumbnails.Contains(entry.FilePath))
-            card.ThumbnailPath = entry.ThumbnailPath;
-        return card;
-    }
+            FilePath = e.FilePath,
+            FileSize = e.FileSize,
+            DateModified = new DateTime(e.DateModifiedTicks),
+            DateCreated = new DateTime(e.DateCreatedTicks),
+            Width = e.Width,
+            Height = e.Height,
+        });
 
     /// <summary>Whether a scene card passes the rating filter: the one rule, with the card's resolved rating.</summary>
     public bool RatingPasses(SceneCard card) => RatingFilterRule.Passes(RatingFilter, card.Rating);
@@ -383,68 +378,21 @@ public partial class GalleryViewModel : GalleryViewModelBase, IDisposable
             var relevantCached = CardCacheSnapshot.FilterByRoots(cached, paths);
             timing?.Add(new(TimingLibrary, "cache.read", Lap(), [("cached", cached.Count), ("relevant", relevantCached.Count)]));
 
-            var staleThumbnails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Task<int?>? cachedRatings = null;
             if (relevantCached.Count > 0)
             {
-                // One listing per thumbnail folder instead of one File.Exists per
-                // card; a thumbnail that is gone is still left off the card, so it
-                // is made again when the card is shown.
-                var presence = await Task.Run(() => ThumbnailPresence.Find(
-                    relevantCached.Select(kv => (kv.Key, kv.Value.ThumbnailPath))), cancellationToken);
-                staleThumbnails.UnionWith(presence.Missing);
-                timing?.Add(new(TimingLibrary, "thumbs.check", Lap(), [("folders", presence.FoldersListed), ("missing", presence.Missing.Count)]));
-
-                // The cards are made off the UI thread, then put on screen in two
-                // steps: a first screenful, and everything else in chunked slices
-                // so UI input stays responsive.
-                var made = await Task.Run(() => relevantCached
-                    .Select(kv => (kv.Key, Card: FromCache(kv.Value, staleThumbnails)))
-                    .ToArray(), cancellationToken);
-                var hadSnapshot = await snapshot;
-                const int FirstScreen = AppLimits.FirstScreenCards;
-                const int ChunkSize = AppLimits.BulkCardUiChunkSize;
-                void AddRange((string Key, SceneCard Card)[] items, int start, int count)
-                {
-                    var end = start + count;
-                    for (var i = start; i < end; i++)
-                    {
-                        var (filePath, card) = items[i];
-                        if (card.ThumbnailPath is not null)
-                            _thumbnailPathCache[filePath] = card.ThumbnailPath;
-                        if (_cardIndex.TryAdd(card.FilePath, card))
-                        {
-                            Cards.Add(card);
-                            AssignRating(card);
-                        }
-                    }
-                }
-                var firstCount = Math.Min(FirstScreen, made.Length);
-                using (BeginBulkCardMutation())
-                using (CardsView.DeferRefresh())
-                    AddRange(made, 0, firstCount);
-                ApplyFilter();
-                await YieldToUiAsync(cancellationToken);
-                FirstCards();
-                cancellationToken.ThrowIfCancellationRequested();
-                if (made.Length > firstCount)
-                {
-                    using (BeginBulkCardMutation())
-                    using (CardsView.DeferRefresh())
-                    {
-                        for (var offset = firstCount; offset < made.Length; offset += ChunkSize)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            var count = Math.Min(ChunkSize, made.Length - offset);
-                            AddRange(made, offset, count);
-                            if (offset + count < made.Length)
-                                await YieldToUiAsync(cancellationToken);
-                        }
-                    }
-                    ApplyFilter();
-                }
-                RaiseViewRefreshed();
-                timing?.Add(new(TimingLibrary, "cache.shown", Lap(), [("cards", Cards.Count)]));
+                var hadSnapshot = false;
+                await PopulateCachedCardsAsync(
+                    relevantCached,
+                    _cardIndex,
+                    FromCache,
+                    timing,
+                    TimingLibrary,
+                    Lap,
+                    cancellationToken,
+                    onAdded: AssignRating,
+                    afterFirstScreen: FirstCards,
+                    waitBeforeFirstScreen: async () => hadSnapshot = await snapshot);
 
                 // The whole cache is on screen: a complete library as of the last
                 // run. The home page may use it now, and its ratings are read now,

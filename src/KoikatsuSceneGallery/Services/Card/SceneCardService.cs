@@ -3,34 +3,17 @@ using KoikatsuSceneGallery.Models;
 
 namespace KoikatsuSceneGallery.Services;
 
-public class SceneCardService : CardScanService<SceneCard>
+public class SceneCardService : PngCardScanService<SceneCard>
 {
-    protected override IEnumerable<FileInfo> EnumerateCardFiles(string folder) =>
-        new DirectoryInfo(folder).EnumerateFiles("*.png", SearchOption.AllDirectories);
-
-    protected override void ConfigureWatcher(FileSystemWatcher watcher) =>
-        watcher.Filter = "*.png";
-
-    protected override SceneCard? TryCreateCard(FileInfo info)
-    {
-        try
+    protected override SceneCard CreateCard(
+        string filePath, long fileSize, DateTime dateModified, DateTime dateCreated, int width, int height) =>
+        new()
         {
-            if (!info.Exists) return null;
-
-            var (width, height) = PngHelper.ReadDimensions(info.FullName);
-            return new SceneCard
-            {
-                FilePath = info.FullName,
-                FileSize = info.Length,
-                DateModified = info.LastWriteTime,
-                DateCreated = info.CreationTime,
-                Width = width,
-                Height = height
-            };
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
+            FilePath = filePath,
+            FileSize = fileSize,
+            DateModified = dateModified,
+            DateCreated = dateCreated,
+            Width = width,
+            Height = height,
+        };
 }

@@ -135,10 +135,13 @@ public sealed class BackgroundActivityCenter : IBackgroundActivityCenter
     }
 
     private int IndexOf(string id)
+        => IndexOfId(_entries, id, static entry => entry.Id);
+
+    public static int IndexOfId<T>(IReadOnlyList<T> items, string id, Func<T, string> getId)
     {
-        for (var i = 0; i < _entries.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
-            if (string.Equals(_entries[i].Id, id, StringComparison.Ordinal))
+            if (string.Equals(getId(items[i]), id, StringComparison.Ordinal))
                 return i;
         }
         return -1;

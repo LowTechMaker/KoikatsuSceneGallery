@@ -495,7 +495,7 @@ internal sealed class CardHolder : UserControl
             return;
         }
 
-        var step = CardMotion.StaggerStep(_slots.Count, CardMotion.DealStagger, CardMotion.DealStaggerBudget);
+        var step = Helpers.CollapseFlightGeometry.StaggerFor(_slots.Count, CardMotion.DealStagger, CardMotion.DealStaggerBudget);
 
         if (dealStyle == CardDealStyle.DealFromDeck && _layout.DeckBounds.Width > 0)
         {

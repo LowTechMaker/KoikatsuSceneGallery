@@ -121,17 +121,15 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
     private CharacterCard FromCache(CachedCardEntry entry, HashSet<string> staleThumbnails)
     {
-        var card = new CharacterCard
+        var card = CreateCardFromCache(entry, staleThumbnails, static e => new CharacterCard
         {
-            FilePath = entry.FilePath,
-            FileSize = entry.FileSize,
-            DateModified = new DateTime(entry.DateModifiedTicks),
-            DateCreated = new DateTime(entry.DateCreatedTicks),
-            Width = entry.Width,
-            Height = entry.Height,
-        };
-        if (entry.ThumbnailPath is not null && !staleThumbnails.Contains(entry.FilePath))
-            card.ThumbnailPath = entry.ThumbnailPath;
+            FilePath = e.FilePath,
+            FileSize = e.FileSize,
+            DateModified = new DateTime(e.DateModifiedTicks),
+            DateCreated = new DateTime(e.DateCreatedTicks),
+            Width = e.Width,
+            Height = e.Height,
+        });
         _cardService.ApplyAnnotations(card);
         return card;
     }
@@ -172,56 +170,16 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
             var relevantCached = CardCacheSnapshot.FilterByRoots(cached, paths);
             timing?.Add(new(TimingLibrary, "cache.read", Lap(), [("cached", cached.Count), ("relevant", relevantCached.Count)]));
 
-            var staleThumbnails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (relevantCached.Count > 0)
             {
-                var presence = await Task.Run(() => ThumbnailPresence.Find(
-                    relevantCached.Select(kv => (kv.Key, kv.Value.ThumbnailPath))), cancellationToken);
-                staleThumbnails.UnionWith(presence.Missing);
-                timing?.Add(new(TimingLibrary, "thumbs.check", Lap(), [("folders", presence.FoldersListed), ("missing", presence.Missing.Count)]));
-
-                var made = await Task.Run(() => relevantCached
-                    .Select(kv => (kv.Key, Card: FromCache(kv.Value, staleThumbnails)))
-                    .ToArray(), cancellationToken);
-                const int FirstScreen = AppLimits.FirstScreenCards;
-                const int ChunkSize = AppLimits.BulkCardUiChunkSize;
-                void AddRange((string Key, CharacterCard Card)[] items, int start, int count)
-                {
-                    var end = start + count;
-                    for (var i = start; i < end; i++)
-                    {
-                        var (filePath, card) = items[i];
-                        if (card.ThumbnailPath is not null)
-                            _thumbnailPathCache[filePath] = card.ThumbnailPath;
-                        if (_cardIndex.TryAdd(card.FilePath, card))
-                            Cards.Add(card);
-                    }
-                }
-                var firstCount = Math.Min(FirstScreen, made.Length);
-                using (BeginBulkCardMutation())
-                using (CardsView.DeferRefresh())
-                    AddRange(made, 0, firstCount);
-                ApplyFilter();
-                await YieldToUiAsync(cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (made.Length > firstCount)
-                {
-                    using (BeginBulkCardMutation())
-                    using (CardsView.DeferRefresh())
-                    {
-                        for (var offset = firstCount; offset < made.Length; offset += ChunkSize)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            var count = Math.Min(ChunkSize, made.Length - offset);
-                            AddRange(made, offset, count);
-                            if (offset + count < made.Length)
-                                await YieldToUiAsync(cancellationToken);
-                        }
-                    }
-                    ApplyFilter();
-                }
-                RaiseViewRefreshed();
-                timing?.Add(new(TimingLibrary, "cache.shown", Lap(), [("cards", Cards.Count)]));
+                await PopulateCachedCardsAsync(
+                    relevantCached,
+                    _cardIndex,
+                    FromCache,
+                    timing,
+                    TimingLibrary,
+                    Lap,
+                    cancellationToken);
             }
 
             var seen = new CardScanTracker(relevantCached);

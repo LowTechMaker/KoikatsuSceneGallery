@@ -3,7 +3,7 @@ using KoikatsuSceneGallery.Models;
 
 namespace KoikatsuSceneGallery.Services;
 
-public class CharacterCardService : CardScanService<CharacterCard>
+public class CharacterCardService : PngCardScanService<CharacterCard>
 {
     private readonly CharacterAnnotationStore? _annotations;
 
@@ -14,37 +14,19 @@ public class CharacterCardService : CardScanService<CharacterCard>
     internal CharacterCardService(CharacterAnnotationStore? annotations = null)
         => _annotations = annotations;
 
-    protected override IEnumerable<FileInfo> EnumerateCardFiles(string folder) =>
-        new DirectoryInfo(folder).EnumerateFiles("*.png", SearchOption.AllDirectories);
-
-    protected override void ConfigureWatcher(FileSystemWatcher watcher) =>
-        watcher.Filter = "*.png";
-
-    protected override CharacterCard? TryCreateCard(FileInfo info)
-    {
-        try
+    protected override CharacterCard CreateCard(
+        string filePath, long fileSize, DateTime dateModified, DateTime dateCreated, int width, int height) =>
+        new()
         {
-            if (!info.Exists) return null;
+            FilePath = filePath,
+            FileSize = fileSize,
+            DateModified = dateModified,
+            DateCreated = dateCreated,
+            Width = width,
+            Height = height,
+        };
 
-            var (width, height) = PngHelper.ReadDimensions(info.FullName);
-            var card = new CharacterCard
-            {
-                FilePath = info.FullName,
-                FileSize = info.Length,
-                DateModified = info.LastWriteTime,
-                DateCreated = info.CreationTime,
-                Width = width,
-                Height = height
-            };
-
-            ApplyAnnotations(card);
-            return card;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
+    protected override void OnCardCreated(CharacterCard card) => ApplyAnnotations(card);
 
     internal void ApplyAnnotations(CharacterCard card)
     {

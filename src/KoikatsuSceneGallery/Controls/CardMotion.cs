@@ -1,4 +1,5 @@
 using System.Numerics;
+using KoikatsuSceneGallery.Helpers;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
@@ -335,11 +336,6 @@ internal static class CardMotion
     public static readonly TimeSpan DrawOutDuration = TimeSpan.FromMilliseconds(140);
     public static readonly TimeSpan DeckPulseDuration = TimeSpan.FromMilliseconds(150);
 
-    public static TimeSpan StaggerStep(int count, TimeSpan preferred, TimeSpan budget)
-        => count <= 1
-            ? TimeSpan.Zero
-            : TimeSpan.FromTicks(Math.Min(preferred.Ticks, budget.Ticks / (count - 1)));
-
     public static void ApplyRestPose(UIElement visualElement, float restAngle, float opacity = 1f)
     {
         ElementCompositionPreview.SetIsTranslationEnabled(visualElement, true);
@@ -475,7 +471,7 @@ internal static class CardMotion
         }
         var compositor = ElementCompositionPreview.GetElementVisual(items[0].Visual).Compositor;
         var ease = Ease(compositor);
-        var step = StaggerStep(items.Count, TimeSpan.FromMilliseconds(16), CollectStaggerBudget);
+        var step = CollapseFlightGeometry.StaggerFor(items.Count, TimeSpan.FromMilliseconds(16), CollectStaggerBudget);
         var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
 
         for (var i = 0; i < items.Count; i++)
