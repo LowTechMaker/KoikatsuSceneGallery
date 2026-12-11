@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
@@ -75,32 +76,8 @@
   <data name="Gallery_Title.Text" xml:space="preserve">
     <value>場景卡</value>
   </data>
-  <data name="Gallery_SearchBox.PlaceholderText" xml:space="preserve">
-    <value>依路徑或檔名搜尋…</value>
-  </data>
-  <data name="Gallery_SearchBox.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>以逗號分隔多個關鍵字可進行 AND 搜尋，例如：作者,檔名</value>
-  </data>
-  <data name="Gallery_RandomButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>隨機開啟一張卡片</value>
-  </data>
-  <data name="Gallery_ShowR18Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>顯示 R-18 內容</value>
-  </data>
-  <data name="Gallery_FeelingLuckyLabel.Text" xml:space="preserve">
-    <value>手氣不錯</value>
-  </data>
-  <data name="Gallery_SortDirection.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>切換排序方向</value>
-  </data>
-  <data name="Gallery_Empty.Text" xml:space="preserve">
-    <value>找不到場景卡片。請在設定中新增資料夾。</value>
-  </data>
   <data name="Gallery_GeneratingLabel.Text" xml:space="preserve">
     <value>正在生成縮圖…</value>
-  </data>
-  <data name="Gallery_GameFilter.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>依遊戲版本篩選</value>
   </data>
   <data name="Gallery_FilterAll.Content" xml:space="preserve">
     <value>全部</value>
@@ -112,21 +89,9 @@
     <value>分析中…</value>
   </data>
   <!-- ScreenshotGalleryPage -->
-  <data name="Nav_Screenshots.Content" xml:space="preserve">
-    <value>截圖</value>
-  </data>
-  <data name="Screenshot_Title.Text" xml:space="preserve">
-    <value>截圖</value>
-  </data>
-  <data name="Screenshot_Empty.Text" xml:space="preserve">
-    <value>找不到截圖。請在設定中新增資料夾。</value>
-  </data>
   <!-- CoordinateGalleryPage -->
   <data name="Coordinate_Title.Text" xml:space="preserve">
     <value>服裝卡</value>
-  </data>
-  <data name="Coordinate_Empty.Text" xml:space="preserve">
-    <value>找不到服裝卡。請在設定中新增資料夾。</value>
   </data>
   <data name="Detail_CoordInfo.Text" xml:space="preserve">
     <value>服裝資訊</value>
@@ -140,76 +105,24 @@
   <data name="Settings_CoordFoldersDesc.Text" xml:space="preserve">
     <value>新增包含 Koikatsu 服裝卡 .png 檔案的資料夾。子資料夾會自動掃描。</value>
   </data>
-  <data name="Settings_ImportSubfolderHeader.Text" xml:space="preserve">
-    <value>整理子目錄</value>
-  </data>
-  <data name="Settings_ImportSubfolderDesc.Text" xml:space="preserve">
-    <value>在各根目錄下建立子目錄來存放整理好的卡片。Pixiv、BepisDB 等來源資料夾會自動加入。留空則直接放在根目錄。</value>
-  </data>
-  <data name="Settings_ImportSubfolderLabel.Text" xml:space="preserve">
-    <value>子目錄路徑</value>
-  </data>
-  <data name="Settings_ImportSubfolderPlaceholder.PlaceholderText" xml:space="preserve">
-    <value>Organized</value>
-  </data>
-  <data name="Settings_ArtworkSubfolder.Header" xml:space="preserve">
-    <value>貼文子資料夾門檻</value>
-  </data>
-  <data name="Settings_ArtworkSubfolderDesc.Text" xml:space="preserve">
-    <value>當同一貼文的卡片數量嚴格大於此值時，在作者資料夾下建立以貼文名稱命名的子資料夾。0 = 永遠建立；-1 = 永不建立。</value>
-  </data>
   <data name="Settings_CoordResolutionHeader.Text" xml:space="preserve">
     <value>服裝卡</value>
   </data>
-  <data name="Settings_CoordResolutionDesc.Text" xml:space="preserve">
-    <value>僅顯示符合特定解析度的服裝卡。停用則顯示全部卡片。</value>
-  </data>
-  <data name="Settings_CoordResolutionToggle.OnContent" xml:space="preserve">
-    <value>已啟用 — 依解析度篩選</value>
-  </data>
-  <data name="Settings_CoordResolutionToggle.OffContent" xml:space="preserve">
-    <value>已停用 — 顯示所有解析度</value>
-  </data>
   <data name="Settings_CoordResolutionInput.PlaceholderText" xml:space="preserve">
     <value>例如 252x352</value>
-  </data>
-  <data name="Settings_AddCoordResolution.Text" xml:space="preserve">
-    <value>新增</value>
-  </data>
-  <data name="Settings_RemoveCoordResolution.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>移除解析度</value>
   </data>
   <!-- CharacterGalleryPage -->
   <data name="Character_Title.Text" xml:space="preserve">
     <value>角色卡</value>
   </data>
-  <data name="Character_Empty.Text" xml:space="preserve">
-    <value>找不到角色卡。請在設定中新增資料夾。</value>
-  </data>
-  <data name="Character_SourceFilterLabel.Text" xml:space="preserve">
-    <value>來源：</value>
-  </data>
-  <data name="Character_SourceHF.Content" xml:space="preserve">
-    <value>無印 (HF)</value>
-  </data>
   <!-- DetailPage -->
-  <data name="Detail_GoBack.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>返回上一頁</value>
-  </data>
-  <data name="Detail_PrevButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>上一張（左方向鍵）</value>
-  </data>
-  <data name="Detail_NextButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>下一張（右方向鍵）</value>
-  </data>
-  <data name="Detail_RandomButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>隨機一張</value>
-  </data>
   <data name="Detail_VersionHistory.Text" xml:space="preserve">
   <data name="Detail_RevealVersion.Text" xml:space="preserve"><value>在檔案總管中顯示</value></data>
   <data name="Detail_DeleteVersion.Text" xml:space="preserve"><value>刪除這個版本…</value></data>
   <data name="Detail_DeleteVersion_Title" xml:space="preserve"><value>要刪除這個版本嗎？</value></data>
-  <data name="Detail_DeleteVersion_Body" xml:space="preserve"><value>{0}&#10;&#10;檔案會移到資源回收筒，可以從那裡還原。刪除後這個角色還有 {1} 個版本。</value></data>
+  <data name="Detail_DeleteVersion_Body" xml:space="preserve"><value>{0}
+
+檔案會移到資源回收筒，可以從那裡還原。刪除後這個角色還有 {1} 個版本。</value></data>
   <data name="Detail_DeleteVersion_Confirm" xml:space="preserve"><value>移到資源回收筒</value></data>
   <data name="Detail_DeleteVersion_FailedTitle" xml:space="preserve"><value>刪除失敗</value></data>
   <data name="Detail_DeleteVersion_Failed" xml:space="preserve"><value>刪不掉「{0}」，通常是有程式正在讀這個檔案。關掉之後再試一次。</value></data>
@@ -238,12 +151,6 @@
   </data>
   <data name="Detail_BepisDbId.Text" xml:space="preserve">
     <value>BepisDB ID</value>
-  </data>
-  <data name="Detail_RotateLeft.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>向左旋轉</value>
-  </data>
-  <data name="Detail_RotateRight.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>向右旋轉 (R)</value>
   </data>
   <data name="Detail_CharaInfo.Text" xml:space="preserve">
     <value>角色資訊</value>
@@ -322,50 +229,11 @@
   <data name="Settings_CharaFoldersDesc.Text" xml:space="preserve">
     <value>新增包含 Koikatsu 角色卡 .png 檔案的資料夾。子資料夾會自動掃描。</value>
   </data>
-  <data name="Settings_ScreenshotFoldersHeader.Text" xml:space="preserve">
-    <value>截圖</value>
-  </data>
-  <data name="Settings_ScreenshotFoldersDesc.Text" xml:space="preserve">
-    <value>新增包含截圖的資料夾（.png、.jpg、.jpeg、.bmp）。子資料夾會自動掃描。</value>
-  </data>
   <data name="Settings_DisplayHeader.Text" xml:space="preserve">
     <value>顯示</value>
   </data>
-  <data name="Settings_ShowFileNames.Header" xml:space="preserve">
-    <value>在縮圖上顯示檔名</value>
-  </data>
-  <data name="Settings_ShowFileNames.OnContent" xml:space="preserve">
-    <value>顯示</value>
-  </data>
-  <data name="Settings_ShowFileNames.OffContent" xml:space="preserve">
-    <value>隱藏</value>
-  </data>
-  <data name="Settings_ScrollToTop.Header" xml:space="preserve">
-    <value>排序變更時捲動至頂端</value>
-  </data>
-  <data name="Settings_ScrollToTop.OnContent" xml:space="preserve">
-    <value>啟用</value>
-  </data>
-  <data name="Settings_ScrollToTop.OffContent" xml:space="preserve">
-    <value>停用</value>
-  </data>
-  <data name="Settings_AuthorLiveTiles.Header" xml:space="preserve">
-    <value>作者動態磚</value>
-  </data>
-  <data name="Settings_AuthorLiveTiles.OnContent" xml:space="preserve">
-    <value>開</value>
-  </data>
-  <data name="Settings_AuthorLiveTiles.OffContent" xml:space="preserve">
-    <value>關</value>
-  </data>
   <data name="Settings_CacheHeader.Text" xml:space="preserve">
     <value>縮圖快取</value>
-  </data>
-  <data name="Settings_CacheDesc.Text" xml:space="preserve">
-    <value>縮圖會快取為小型 JPEG 檔案以加快載入速度。請選擇儲存位置。</value>
-  </data>
-  <data name="Settings_CacheFolderLabel.Text" xml:space="preserve">
-    <value>快取資料夾</value>
   </data>
   <data name="Settings_ChangeFolder.Text" xml:space="preserve">
     <value>變更資料夾</value>
@@ -382,15 +250,6 @@
   <data name="Settings_PluginDesc.Text" xml:space="preserve">
     <value>讀取場景內嵌資料，辨識 Madevil 環境與 Timeline 標籤。啟用後可補掃缺漏資料，或重新分析全部場景。</value>
   </data>
-  <data name="Settings_PluginToggle.Header" xml:space="preserve">
-    <value>分析場景外掛</value>
-  </data>
-  <data name="Settings_PluginToggle.OnContent" xml:space="preserve">
-    <value>已啟用</value>
-  </data>
-  <data name="Settings_PluginToggle.OffContent" xml:space="preserve">
-    <value>已停用</value>
-  </data>
   <data name="Settings_ScanMissing.Text" xml:space="preserve">
     <value>掃描未記錄</value>
   </data>
@@ -403,59 +262,17 @@
   <data name="Settings_SceneResolutionHeader.Text" xml:space="preserve">
     <value>場景卡</value>
   </data>
-  <data name="Settings_SceneResolutionDesc.Text" xml:space="preserve">
-    <value>僅顯示符合特定解析度的場景卡。停用則顯示全部卡片。</value>
-  </data>
-  <data name="Settings_ResolutionToggle.OnContent" xml:space="preserve">
-    <value>已啟用 — 依解析度篩選</value>
-  </data>
-  <data name="Settings_ResolutionToggle.OffContent" xml:space="preserve">
-    <value>已停用 — 顯示所有解析度</value>
-  </data>
   <data name="Settings_ResolutionInput.PlaceholderText" xml:space="preserve">
     <value>例如 1920x1080</value>
-  </data>
-  <data name="Settings_AddResolution.Text" xml:space="preserve">
-    <value>新增</value>
-  </data>
-  <data name="Settings_RemoveResolution.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>移除解析度</value>
   </data>
   <data name="Settings_CharaResolutionHeader.Text" xml:space="preserve">
     <value>角色卡</value>
   </data>
-  <data name="Settings_CharaResolutionDesc.Text" xml:space="preserve">
-    <value>僅顯示符合特定解析度的角色卡。停用則顯示全部卡片。</value>
-  </data>
-  <data name="Settings_CharaResolutionToggle.OnContent" xml:space="preserve">
-    <value>已啟用 — 依解析度篩選</value>
-  </data>
-  <data name="Settings_CharaResolutionToggle.OffContent" xml:space="preserve">
-    <value>已停用 — 顯示所有解析度</value>
-  </data>
   <data name="Settings_CharaResolutionInput.PlaceholderText" xml:space="preserve">
     <value>例如 252x352</value>
   </data>
-  <data name="Settings_AddCharaResolution.Text" xml:space="preserve">
-    <value>新增</value>
-  </data>
-  <data name="Settings_RemoveCharaResolution.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>移除解析度</value>
-  </data>
-  <data name="Settings_OcdHeader.Text" xml:space="preserve">
-    <value>強迫症選項</value>
-  </data>
   <data name="Settings_OcdDesc.Message" xml:space="preserve">
     <value>這些功能仍在實驗階段，可能調整或暫停維護。請依需求啟用。</value>
-  </data>
-  <data name="Settings_VisualSimilarity.Header" xml:space="preserve">
-    <value>視覺相似度偵測</value>
-  </data>
-  <data name="Settings_VisualSimilarity.OnContent" xml:space="preserve">
-    <value>開</value>
-  </data>
-  <data name="Settings_VisualSimilarity.OffContent" xml:space="preserve">
-    <value>關</value>
   </data>
   <data name="Import_SubfolderThreshold.Header" xml:space="preserve">
     <value>子資料夾門檻</value>
@@ -463,23 +280,14 @@
   <data name="Settings_AdvancedHeader.Text" xml:space="preserve">
     <value>進階</value>
   </data>
-  <data name="Settings_CacheBufferDesc.Text" xml:space="preserve">
-    <value>圖庫的畫面外渲染緩衝，以可見範圍的倍數計算。數值越大，會在畫面上下預先準備越多縮圖，縮放與快速捲動就越流暢。</value>
-  </data>
   <data name="Settings_CacheBufferWarning.Title" xml:space="preserve">
     <value>數值越大，越耗記憶體與 CPU</value>
   </data>
   <data name="Settings_CacheBufferWarning.Message" xml:space="preserve">
     <value>較大的緩衝會一次載入更多縮圖。在大型圖庫或較舊的電腦上，可能增加記憶體用量並拖慢載入速度。只有在縮放感覺卡頓時才調高。</value>
   </data>
-  <data name="Settings_CacheBuffer.Header" xml:space="preserve">
-    <value>渲染緩衝（可見範圍的倍數）</value>
-  </data>
   <data name="Settings_LanguageHeader.Text" xml:space="preserve">
     <value>語言</value>
-  </data>
-  <data name="Settings_LanguageDesc.Text" xml:space="preserve">
-    <value>變更語言需要重新啟動應用程式才會生效。</value>
   </data>
   <data name="Settings_LanguageSystem.Content" xml:space="preserve">
     <value>跟隨系統</value>
@@ -499,9 +307,6 @@
   </data>
   <data name="Authors_Header.Title" xml:space="preserve">
     <value>作者</value>
-  </data>
-  <data name="Authors_Empty.Text" xml:space="preserve">
-    <value>尚未偵測到作者。請將卡片資料夾命名為「作者名 (12345678)」（pixiv 使用者 ID），然後重新載入圖庫。</value>
   </data>
   <data name="Authors_SearchBox.PlaceholderText" xml:space="preserve">
     <value>搜尋作者</value>
@@ -576,9 +381,6 @@
   <data name="AuthorDetail_Assign" xml:space="preserve">
     <value>指定</value>
   </data>
-  <data name="AuthorDetail_Cancel" xml:space="preserve">
-    <value>取消</value>
-  </data>
   <data name="AuthorDetail_Done" xml:space="preserve">
     <value>完成</value>
   </data>
@@ -610,9 +412,6 @@
   </data>
   <data name="Plugins_Desc.Text" xml:space="preserve">
     <value>外掛提供可選功能，例如匯入、作者資訊、反向搜尋與網站整合。使用者可以依需求下載安裝。</value>
-  </data>
-  <data name="Plugins_InstallHeader.Text" xml:space="preserve">
-    <value>安裝教學</value>
   </data>
   <data name="Plugins_InstallStepDownload.Text" xml:space="preserve">
     <value>1. 從外掛的 GitHub Release 下載對應的 .zip 壓縮檔。</value>
@@ -732,121 +531,22 @@
   <data name="Import_Title.Text" xml:space="preserve">
     <value>匯入</value>
   </data>
-  <data name="Import_ReviewWorkspace.Text" xml:space="preserve">
-    <value>檢閱工作區</value>
-  </data>
-  <data name="Import_ReviewHeading.Text" xml:space="preserve">
-    <value>匯入前檢閱</value>
-  </data>
-  <data name="Import_ReviewDescription.Text" xml:space="preserve">
-    <value>先處理需要注意的卡片，再以全寬清單確認分級、來源與匯入目的地。</value>
-  </data>
-  <data name="Import_FetchFailedWorkspaceHint.Text" xml:space="preserve">
-    <value>指定資料庫作者或查詢相符項目以完成這些卡片。</value>
-  </data>
-  <data name="Import_UnknownWorkspaceTitle.Text" xml:space="preserve">
-    <value>需要識別</value>
-  </data>
-  <data name="Import_UnknownWorkspaceHint.Text" xml:space="preserve">
-    <value>設定作品或作者，也可使用反向圖片搜尋。</value>
-  </data>
-  <data name="Import_ReviewFiles.Text" xml:space="preserve">
-    <value>檔案</value>
-  </data>
-  <data name="Import_ResolvedWorkspaceTitle.Text" xml:space="preserve">
-    <value>已準備匯入</value>
-  </data>
-  <data name="Import_ResolvedWorkspaceHint.Text" xml:space="preserve">
-    <value>依分級、作者與作品分組；每個檔案都會顯示規劃的目的地。</value>
-  </data>
-  <data name="Import_Importing.Text" xml:space="preserve">
-    <value>正在匯入…</value>
-  </data>
   <data name="Import_AddFilesOverlayCard.AutomationProperties.Name" xml:space="preserve">
     <value>加入檔案：將 Koikatsu 卡片拖放到此處</value>
   </data>
   <data name="Import_DropZoneTitle.Text" xml:space="preserve"><value>將戀活卡片、mod 或壓縮包拖放到此處</value></data>
   <data name="Import_DropZoneHint.Text" xml:space="preserve"><value>PNG 卡片、.zipmod 與 .zip 壓縮包（會自動解開）</value></data>
-  <data name="Import_AllAges.Text" xml:space="preserve">
-    <value>全年齡</value>
-  </data>
-  <data name="Import_ImportAllLabel.Text" xml:space="preserve">
-    <value>全部匯入</value>
-  </data>
-  <data name="Import_ClearLabel.Text" xml:space="preserve">
-    <value>清除</value>
-  </data>
-  <data name="Import_UndoLabel.Text" xml:space="preserve">
-    <value>復原</value>
-  </data>
   <data name="Import_RejectedWarningMessage" xml:space="preserve">
     <value>已移除 {0} 個非 Koikatsu 卡片的檔案。</value>
-  </data>
-  <data name="Import_ScanningHint.Text" xml:space="preserve">
-    <value>正在掃描檔案…</value>
   </data>
   <data name="Import_RefreshLibraryIndex.Text" xml:space="preserve">
     <value>重新掃描收藏庫</value>
   </data>
-  <data name="Import_Tab_Matched.Header" xml:space="preserve">
-    <value>已識別</value>
-  </data>
-  <data name="Import_Tab_Unknown.Header" xml:space="preserve">
-    <value>未識別</value>
-  </data>
-  <data name="Import_UnknownHint.Message" xml:space="preserve">
-    <value>這些卡片未被任何來源識別，需要手動分類。</value>
-  </data>
-  <data name="Import_Analyzing.Text" xml:space="preserve">
-    <value>分析中…</value>
-  </data>
-  <data name="Import_FetchFailed.Text" xml:space="preserve">
-    <value>貼文已刪除或設為不公開</value>
-  </data>
   <data name="Import_SearchAuthor" xml:space="preserve">
     <value>搜尋作者…</value>
   </data>
-  <data name="Import_AuthorName.PlaceholderText" xml:space="preserve">
-    <value>作者名稱</value>
-  </data>
-  <data name="Import_ArtworkId.PlaceholderText" xml:space="preserve">
-    <value>作品 ID 或連結</value>
-  </data>
-  <data name="Import_AuthorId.PlaceholderText" xml:space="preserve">
-    <value>作者 ID</value>
-  </data>
-  <data name="Import_SelectAllUnknown.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>選取或取消所有未識別群組</value>
-  </data>
-  <data name="Import_SelectAllUnknownLabel.Text" xml:space="preserve">
-    <value>全選/取消</value>
-  </data>
-  <data name="Import_SelectAllFetchFailed.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>選取或取消所有貼文已刪除群組</value>
-  </data>
-  <data name="Import_SelectAllFetchFailedLabel.Text" xml:space="preserve">
-    <value>全選/取消</value>
-  </data>
-  <data name="Import_SearchSauceNao.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>用 SauceNao 搜尋</value>
-  </data>
   <data name="Import_SelectAuthor.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>選擇作者</value>
-  </data>
-  <data name="Import_RatingTooltip.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>分級</value>
-  </data>
-  <data name="Import_BatchRatingTooltip.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>為所有已選群組設定分級</value>
-  </data>
-  <data name="Import_ResolveSelectedArtwork.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>解析所選作品</value>
-  </data>
-  <data name="Import_ResolveArtwork.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>解析作品</value>
-  </data>
-  <data name="Import_RemoveGroup.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>移除群組</value>
   </data>
   <data name="Import_RemoveItem.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>移除</value>
@@ -893,56 +593,8 @@
   <data name="Import_SauceNaoApiKeyMissingMessage" xml:space="preserve">
     <value>請先在設定中輸入 SauceNao API key，再進行搜尋。</value>
   </data>
-  <data name="Settings_SauceNaoHeader.Text" xml:space="preserve">
-    <value>SauceNao</value>
-  </data>
-  <data name="Settings_SauceNaoDesc.Text" xml:space="preserve">
-    <value>在匯入頁反向搜尋已刪除或不公開的 Pixiv 貼文。</value>
-  </data>
-  <data name="Settings_SauceNaoApiKey.Header" xml:space="preserve">
-    <value>API key</value>
-  </data>
-  <data name="Settings_FolderNamingHeader.Text" xml:space="preserve">
-    <value>匯入資料夾命名</value>
-  </data>
-  <data name="Settings_FolderNamingDesc.Text" xml:space="preserve">
-    <value>自訂匯入卡片時使用的資料夾名稱。佔位符：{name}、{id}、{title}。</value>
-  </data>
-  <data name="Settings_AuthorFolderFormat.Header" xml:space="preserve">
-    <value>作者資料夾格式</value>
-  </data>
-  <data name="Settings_ArtworkFolderFormat.Header" xml:space="preserve">
-    <value>貼文子資料夾格式</value>
-  </data>
-  <data name="Settings_UnknownFolderName.Header" xml:space="preserve">
-    <value>未知作者資料夾名稱</value>
-  </data>
-  <data name="Settings_KoikatsuFolderName.Header" xml:space="preserve">
-    <value>Koikatsu 資料夾名稱</value>
-  </data>
-  <data name="Settings_KoikatsuSunshineFolderName.Header" xml:space="preserve">
-    <value>Koikatsu Sunshine 資料夾名稱</value>
-  </data>
-  <data name="Settings_GFolderName.Header" xml:space="preserve">
-    <value>全年齡資料夾名稱</value>
-  </data>
-  <data name="Settings_R18FolderName.Header" xml:space="preserve">
-    <value>R-18 資料夾名稱</value>
-  </data>
-  <data name="Settings_R18GFolderName.Header" xml:space="preserve">
-    <value>R-18G 資料夾名稱</value>
-  </data>
-  <data name="Detail_SamePost.Text" xml:space="preserve">
-    <value>同投稿</value>
-  </data>
-  <data name="Detail_SamePostCount.Text" xml:space="preserve">
-    <value> 件</value>
-  </data>
   <data name="Settings_NavigationHeader.Text" xml:space="preserve">
     <value>導覽列</value>
-  </data>
-  <data name="Settings_NavigationDesc.Text" xml:space="preserve">
-    <value>選擇要顯示的收藏庫內容與側邊欄頁面。</value>
   </data>
   <data name="Settings_ShowGalleryNav.Content" xml:space="preserve">
     <value>場景卡</value>
@@ -952,9 +604,6 @@
   </data>
   <data name="Settings_ShowCoordinatesNav.Content" xml:space="preserve">
     <value>服裝卡</value>
-  </data>
-  <data name="Settings_ShowScreenshotsNav.Content" xml:space="preserve">
-    <value>截圖</value>
   </data>
   <!-- SettingsCard resources -->
   <data name="SC_ShowFileNames.Header" xml:space="preserve">
@@ -1092,9 +741,6 @@
   <data name="Import_Progress_Counters" xml:space="preserve">
     <value>已提交 {0} | 失敗 {1} | 警告 {2}</value>
   </data>
-  <data name="Gallery_ThumbnailSizeComboBox.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>縮圖大小</value>
-  </data>
   <data name="Gallery_ThumbnailSizeSmall.Content" xml:space="preserve">
     <value>縮圖：小</value>
   </data>
@@ -1110,51 +756,23 @@
   <data name="Import_Review_Unassigned" xml:space="preserve"><value>待指派</value></data>
   <data name="Import_Review_IdentityPairRequired" xml:space="preserve"><value>身分覆寫必須同時選擇 Provider 與 ID。</value></data>
   <data name="Import_Review_NoChanges" xml:space="preserve"><value>請至少指定一項要套用的變更。</value></data>
-  <data name="Import_Review_MetadataCleared" xml:space="preserve"><value>無法重新擷取 metadata，已清除舊資料。</value></data>
   <data name="Import_Review_BatchApplied" xml:space="preserve"><value>已套用批次變更。</value></data>
-  <data name="Import_ReviewLoading.Text" xml:space="preserve"><value>正在建立收藏庫歸檔結構…</value></data>
-  <data name="Import_Review_SelectAll.Content" xml:space="preserve"><value>選取目前檢視</value></data>
-  <data name="Import_Review_FilterAll.Content" xml:space="preserve"><value>全部</value></data>
-  <data name="Import_Review_FlatHint.Text" xml:space="preserve"><value>選取檔案後，可批次編輯作者、作品或分級。</value></data>
-  <data name="Import_Review_InspectorTitle.Text" xml:space="preserve"><value>批次編輯</value></data>
   <data name="Import_Review_AuthorProvider.PlaceholderText" xml:space="preserve"><value>作者來源：不變更</value></data>
   <data name="Import_Review_AuthorId.PlaceholderText" xml:space="preserve"><value>作者 ID：不變更</value></data>
-  <data name="Import_Review_ArtworkProvider.PlaceholderText" xml:space="preserve"><value>作品來源：不變更</value></data>
-  <data name="Import_Review_ArtworkId.PlaceholderText" xml:space="preserve"><value>作品 ID：不變更</value></data>
-  <data name="Import_Review_Rating.PlaceholderText" xml:space="preserve"><value>分級：不變更</value></data>
-  <data name="Import_Review_KeepUnchanged.Content" xml:space="preserve"><value>不變更</value></data>
-  <data name="Import_Review_Apply.Content" xml:space="preserve"><value>套用選取項目</value></data>
   <data name="Import_ReviewEmpty_Title" xml:space="preserve"><value>目前沒有可匯入的卡片</value></data>
   <data name="Import_ReviewEmpty_Description" xml:space="preserve"><value>請先處理上方警告，或切換至「未識別」；產生目的地後的卡片會顯示在這裡。</value></data>
-  <data name="Import_ReviewSelection_Title.Text" xml:space="preserve"><value>選取卡片以進行批次編輯</value></data>
-  <data name="Import_ReviewSelection_Description.Text" xml:space="preserve"><value>選取一張以上目前可見的卡片，即可一起編輯作者、作品或分級。</value></data>
-  <data name="Import_Review_FileHeader.Text" xml:space="preserve"><value>檔案</value></data>
-  <data name="Import_Review_AuthorHeader.Text" xml:space="preserve"><value>作者</value></data>
-  <data name="Import_Review_ArtworkHeader.Text" xml:space="preserve"><value>作品</value></data>
-  <data name="Import_Review_RatingHeader.Text" xml:space="preserve"><value>分級</value></data>
-  <data name="Import_Review_DestinationHeader.Text" xml:space="preserve"><value>匯入目的地</value></data>
   <data name="Import_Review_NoDestination_Title" xml:space="preserve"><value>尚未產生匯入目的地</value></data>
   <data name="Import_Review_NoDestination_Description" xml:space="preserve"><value>已有 {0} 張卡片完成處理，正在等待最後一次目的地計算。</value></data>
   <data name="Import_Review_Summary" xml:space="preserve"><value>共 {0} 張卡片 · {1} 張可匯入</value></data>
   <data name="Import_Review_SelectionCount" xml:space="preserve"><value>顯示 {0} 張 · 已選 {1} 張</value></data>
   <data name="Import_Review_FilterEmpty.Text" xml:space="preserve"><value>此分頁目前沒有符合分級的圖片</value></data>
-  <data name="Import_Review_ShowAll.Content" xml:space="preserve"><value>顯示此分頁的全部分級</value></data>
-  <data name="Import_UnknownEmpty_Title.Text" xml:space="preserve"><value>沒有需要識別的卡片</value></data>
-  <data name="Import_UnknownEmpty_Description.Text" xml:space="preserve"><value>可切換至「已識別」檢閱匯入清單，也可以繼續拖入其他 PNG 卡片。</value></data>
   <data name="Import_Review_AlreadyInLibrary_Title" xml:space="preserve"><value>這些卡片已在收藏庫中</value></data>
   <data name="Import_Review_AlreadyInLibrary_Description" xml:space="preserve"><value>不需要重複匯入。可以清除清單，或繼續拖入其他 PNG 卡片。</value></data>
   <data name="Import_OptionsTitle.Text" xml:space="preserve"><value>匯入選項</value></data>
-  <data name="Import_SelectVisibleCompact.Content" xml:space="preserve"><value>全選</value></data>
-  <data name="Import_SelectVisibleCompact.AutomationProperties.Name" xml:space="preserve"><value>選取目前清單</value></data>
   <data name="Import_RatingFilter.AutomationProperties.Name" xml:space="preserve"><value>依分級篩選</value></data>
   <data name="Import_AllRatings.Content" xml:space="preserve"><value>全部分級</value></data>
-  <data name="Import_EditSelected.Content" xml:space="preserve"><value>編輯所選</value></data>
   <data name="Import_ActionCount" xml:space="preserve"><value>匯入所有可匯入的 {0} 張</value></data>
   <data name="Import_ActionCountCompact" xml:space="preserve"><value>匯入 {0} 張</value></data>
-  <data name="Import_EditSelectedMetadata.Text" xml:space="preserve"><value>取得作品資料</value></data>
-  <data name="Import_EditSelectedDetails.Text" xml:space="preserve"><value>調整分級與作者</value></data>
-  <data name="Import_SelectSection.Content" xml:space="preserve"><value>選取／取消本區</value></data>
-  <data name="Import_SelectSection.AutomationProperties.Name" xml:space="preserve"><value>選取或取消本區卡片</value></data>
   <data name="Import_More_Undo.Text" xml:space="preserve"><value>復原上次編輯</value></data>
   <data name="Import_More_Clear.Text" xml:space="preserve"><value>清空待匯入清單</value></data>
   <data name="Settings_Subtitle.Text" xml:space="preserve">
@@ -1304,12 +922,6 @@
   <data name="SceneGallery_FilterHeading.Text" xml:space="preserve">
     <value>顯示內容</value>
   </data>
-  <data name="SceneGallery_FilterButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>篩選內容與環境</value>
-  </data>
-  <data name="SceneGallery_Rating.Header" xml:space="preserve">
-    <value>分級</value>
-  </data>
   <data name="SceneGallery_Environment.Header" xml:space="preserve">
     <value>遊戲環境</value>
   </data>
@@ -1370,43 +982,27 @@
   <data name="Browser_Loading" xml:space="preserve"><value>正在載入收藏庫…</value></data>
   <data name="Loading_IndicatorName" xml:space="preserve"><value>載入中</value></data>
   <data name="Browser_Source" xml:space="preserve"><value>卡片來源</value></data>
-  <data name="Viewer_Fit" xml:space="preserve"><value>適合視窗</value></data>
-  <data name="Viewer_Original" xml:space="preserve"><value>原始大小</value></data>
-  <data name="Viewer_Info" xml:space="preserve"><value>顯示檔案資訊</value></data>
-  <data name="Viewer_Position" xml:space="preserve"><value>{0} / {1} 張</value></data>
   <data name="Browser_AllImages" xml:space="preserve"><value>全部圖片</value></data>
   <data name="PostDetail_OpenLocal.ToolTipService.ToolTip" xml:space="preserve"><value>在檢視器中開啟圖片</value></data>
   <data name="PostDetail_TagsExpander.Header" xml:space="preserve"><value>標籤</value></data>
   <data name="Authors_NoResults.Text" xml:space="preserve"><value>找不到符合的作者</value></data>
-  <data name="Import_StatusFilter.Header" xml:space="preserve"><value>處理狀態</value></data>
-  <data name="Import_StatusAll.Content" xml:space="preserve"><value>所有項目</value></data>
-  <data name="Import_StatusReady.Content" xml:space="preserve"><value>待確認</value></data>
-  <data name="Import_StatusNeedsInfo.Content" xml:space="preserve"><value>缺少資料</value></data>
-  <data name="Import_StatusFailed.Content" xml:space="preserve"><value>取得失敗</value></data>
-  <data name="Import_StatusExisting.Content" xml:space="preserve"><value>已在收藏庫</value></data>
   <data name="Import_Status_Ready" xml:space="preserve"><value>準備好</value></data>
   <data name="Import_Status_NeedsInfo" xml:space="preserve"><value>未識別</value></data>
   <data name="Import_Status_Failed" xml:space="preserve"><value>取得失敗</value></data>
   <data name="Import_Status_Existing" xml:space="preserve"><value>已在收藏庫</value></data>
   <data name="Import_Status_Analyzing" xml:space="preserve"><value>分析中</value></data>
   <data name="Import_Status_Completed" xml:space="preserve"><value>已完成</value></data>
-  <data name="Import_SearchSelected.Content" xml:space="preserve"><value>反向搜尋所選圖片</value></data>
-  <data name="Import_RemoveSelected.Content" xml:space="preserve"><value>從本次工作區移除</value></data>
   <data name="PostDetail_Saved" xml:space="preserve"><value>詳細資料已儲存在本機</value></data>
   <data name="PostDetail_Unsaved" xml:space="preserve"><value>詳細資料尚未儲存</value></data>
   <data name="PostDetail_LocalFiles" xml:space="preserve"><value>{0:N0} 張本機圖片</value></data>
   <data name="Import_ChooseFiles.Content" xml:space="preserve"><value>選擇檔案</value></data>
-  <data name="Import_IdentifiedCount" xml:space="preserve"><value>已識別（{0}）</value></data>
-  <data name="Import_UnidentifiedCount" xml:space="preserve"><value>未識別（{0}）</value></data>
   <data name="Import_LookupInput.PlaceholderText" xml:space="preserve"><value>貼文網址或作品 ID</value></data>
   <data name="Import_LookupInput.AutomationProperties.Name" xml:space="preserve"><value>貼文網址或作品 ID</value></data>
   <data name="Import_LookupProvider.PlaceholderText" xml:space="preserve"><value>來源：自動判斷</value></data>
   <data name="Import_LookupProvider.AutomationProperties.Name" xml:space="preserve"><value>作品來源，網址會自動判斷</value></data>
   <data name="Import_LookupFetch.Content" xml:space="preserve"><value>取得資料</value></data>
-  <data name="Import_ApplyRating.Content" xml:space="preserve"><value>套用分級</value></data>
   <data name="Import_AssignAuthor.Content" xml:space="preserve"><value>指定作者</value></data>
   <data name="Import_PickKnownAuthor.Text" xml:space="preserve"><value>選擇現有作者</value></data>
-  <data name="Import_SelectGroup.Content" xml:space="preserve"><value>選取／取消整組</value></data>
   <data name="Import_Review_GroupTitle" xml:space="preserve"><value>{0} · {1} 張</value></data>
   <data name="Import_Review_Working" xml:space="preserve"><value>正在取得資料，請稍候…</value></data>
   <data name="Import_Review_InputUnresolved" xml:space="preserve"><value>無法判斷來源。請確認網址屬於已安裝的外掛；若輸入純 ID，請選擇來源後重試。</value></data>
@@ -1415,9 +1011,6 @@
   <data name="Import_ReverseSelectionContext" xml:space="preserve"><value>搜尋圖片：{0}。將以這張圖片進行反向搜尋；確認結果後，套用至目前選取的 {1} 張圖片。</value></data>
   <data name="Import_ReverseConfirmTitle" xml:space="preserve"><value>確認反向搜尋圖片</value></data>
   <data name="Import_ReverseStart" xml:space="preserve"><value>開始搜尋</value></data>
-  <data name="Import_IdentifiedEmpty" xml:space="preserve"><value>尚無已識別圖片。可在「未識別」分頁取得資料或指定作者。</value></data>
-  <data name="Import_UnidentifiedEmpty" xml:space="preserve"><value>所有圖片都已識別。</value></data>
-  <data name="Import_Review_Rating.AutomationProperties.Name" xml:space="preserve"><value>要套用的分級</value></data>
   <data name="Import_Review_Undone" xml:space="preserve"><value>已復原上一次編輯。</value></data>
   <data name="Import_RatingSummaryLabel.Text" xml:space="preserve"><value>本次分級統計</value></data>
   <data name="Import_RatingSummary.ToolTipService.ToolTip" xml:space="preserve"><value>統計待匯入與已完成的圖片，不受目前分頁或篩選影響。</value></data>
@@ -1506,12 +1099,7 @@
   <data name="Metadata_SearchHint" xml:space="preserve">
     <value>搜尋姓名、暱稱、作者／資料 ID、外掛 GUID 或路徑</value>
   </data>
-  <data name="Browser_Origin.Header" xml:space="preserve"><value>來源</value></data>
-  <data name="Browser_Origin_All.Content" xml:space="preserve"><value>全部來源</value></data>
-  <data name="Browser_Origin_ExcludeLocal.Content" xml:space="preserve"><value>排除本地</value></data>
-  <data name="Browser_Origin_LocalOnly.Content" xml:space="preserve"><value>僅本地</value></data>
   <data name="Nav_LocalSources.Content" xml:space="preserve"><value>本地收藏</value></data>
-  <data name="LocalSources_Title.Text" xml:space="preserve"><value>本地收藏</value></data>
   <data name="LocalSources_DropZoneTitle.Text" xml:space="preserve"><value>把私下取得的卡片拖到這裡</value></data>
   <data name="LocalSources_DropZoneHint.Text" xml:space="preserve"><value>放在這裡的檔案全程不會對外查詢。</value></data>
   <data name="LocalSources_ChooseFiles.Content" xml:space="preserve"><value>選擇檔案</value></data>
@@ -1520,8 +1108,6 @@
   <data name="LocalSources_MoreThumbnails" xml:space="preserve"><value>+{0}</value></data>
   <data name="LocalSources_ClearStaging.Content" xml:space="preserve"><value>清空</value></data>
   <data name="LocalSources_DragFolderHint.Text" xml:space="preserve"><value>把這個資料夾拖到下方的來源上</value></data>
-  <data name="LocalSources_FolderAutomationName" xml:space="preserve"><value>待匯入的卡片。拖到某個來源上，或開啟快捷選單選擇來源。</value></data>
-  <data name="LocalSources_ImportToMenuHeader" xml:space="preserve"><value>匯入到</value></data>
   <data name="LocalSources_AddSource.Text" xml:space="preserve"><value>新增來源</value></data>
   <data name="LocalSources_ImportFiles.Text" xml:space="preserve"><value>匯入檔案</value></data>
   <data name="LocalSources_CloseDrawer.ToolTipService.ToolTip" xml:space="preserve"><value>收起匯入面板</value></data>
@@ -1536,14 +1122,12 @@
   <data name="LocalSources_ImportFailed" xml:space="preserve"><value>匯入失敗，{0} 張卡片保留在原處。</value></data>
   <data name="LocalSources_ImportNothingEligible" xml:space="preserve"><value>這裡沒有可以匯入的東西。</value></data>
   <data name="LocalSources_ImportBusy" xml:space="preserve"><value>已經有一個匯入正在進行，請等它完成後再試。</value></data>
-  <data name="LocalSources_Empty.Text" xml:space="preserve"><value>還沒有本地來源。先拖入卡片，再把資料夾放到「新增來源」上。</value></data>
   <data name="LocalSources_NewSourceTitle" xml:space="preserve"><value>新增本地來源</value></data>
   <data name="LocalSources_NewSourceNamePlaceholder" xml:space="preserve"><value>名稱，例如朋友的暱稱</value></data>
   <data name="LocalSources_NewSourceConfirm" xml:space="preserve"><value>建立</value></data>
   <data name="LocalSources_Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="LocalSources_ImportAlreadyInLibrary" xml:space="preserve"><value>這些卡片已經在圖庫裡了。</value></data>
   <data name="LocalSources_ImportNoDestination" xml:space="preserve"><value>算不出落地位置。請在設定裡確認這種卡片類型有設定圖庫資料夾。</value></data>
-  <data name="LocalSources_EditSource.Text" xml:space="preserve"><value>編輯…</value></data>
   <data name="Authors_EditLocal.Text" xml:space="preserve"><value>編輯本地來源…</value></data>
   <data name="AuthorDetail_EditLocal.ToolTipService.ToolTip" xml:space="preserve"><value>編輯名稱與頭像</value></data>
   <data name="LocalSources_Edit_Title" xml:space="preserve"><value>編輯本地來源</value></data>
@@ -1559,7 +1143,8 @@
   <data name="LocalSources_Edit_Close" xml:space="preserve"><value>知道了</value></data>
   <data name="LocalSources_Edit_FolderNote" xml:space="preserve"><value>改名時會一併改掉磁碟上的資料夾名稱，資料夾裡的識別碼保持不變。這批卡片的縮圖會重新產生。</value></data>
   <data name="LocalSources_Edit_FolderKeptTitle" xml:space="preserve"><value>有資料夾沒改到名字</value></data>
-  <data name="LocalSources_Edit_FolderKeptBody" xml:space="preserve"><value>來源已經改名為「{0}」，但下列資料夾改不動，通常是有程式正在讀裡面的檔案。卡片與名稱都不受影響，之後可以再改一次：&#10;{1}</value></data>
+  <data name="LocalSources_Edit_FolderKeptBody" xml:space="preserve"><value>來源已經改名為「{0}」，但下列資料夾改不動，通常是有程式正在讀裡面的檔案。卡片與名稱都不受影響，之後可以再改一次：
+{1}</value></data>
   <data name="LocalSources_ImportFailedCards" xml:space="preserve"><value>匯入失敗：{0} — {1}。{2} 張卡片全部保留在原處。</value></data>
   <data name="LocalSources_ImportFailedUnknown" xml:space="preserve"><value>匯入失敗，{0} 張卡片全部保留在原處。</value></data>
   <data name="LocalSources_ImportFailedManual" xml:space="preserve"><value>匯入失敗，而且 {0} 已經被移到圖庫、無法還原，請手動處理。其餘卡片保留在原處。</value></data>
@@ -1605,12 +1190,6 @@
   </data>
   <data name="Discovery_Joker" xml:space="preserve">
     <value>小丑牌</value>
-  </data>
-  <data name="Discovery_PokerHandEnd" xml:space="preserve">
-    <value>已發牌 · {0} 張</value>
-  </data>
-  <data name="Discovery_PokerProgress" xml:space="preserve">
-    <value>第 {0} 手 · 已抽 {1} / {2} 張</value>
   </data>
   <data name="Discovery_PokerProgressDeck" xml:space="preserve">
     <value>第 {0} 手 · {1} / {2} 張 · 牌堆剩餘 {3:N0} 張</value>
@@ -1969,20 +1548,7 @@
   <data name="Import_Action_LookupPendingCompact" xml:space="preserve">
     <value>網址未套用</value>
   </data>
-  <data name="Import_UnidentifiedWarnTitle" xml:space="preserve">
-    <value>有 {0} 張卡片尚未識別</value>
-  </data>
-  <data name="Import_UnidentifiedWarnBody" xml:space="preserve">
-    <value>這些卡片找不到作者，會匯入到未識別資料夾。要把它們匯入為未識別嗎？</value>
-  </data>
-  <data name="Import_UnidentifiedWarnImportAll" xml:space="preserve">
-    <value>一併匯入為未識別</value>
-  </data>
-  <data name="Import_UnidentifiedWarnIdentifiedOnly" xml:space="preserve">
-    <value>只匯入已識別的 {0} 張</value>
-  </data>
   <data name="Import_RemoveItemMenu.Text" xml:space="preserve"><value>從本次工作區移除</value></data>
-  <data name="Import_RemoveCheckedQuick.Content" xml:space="preserve"><value>移除勾選</value></data>
   <data name="Import_LinkMatch_Summary" xml:space="preserve"><value>貼文 {0}：連結列出 {1} 個檔案．已拖入吻合 {2} 張、缺少 {3} 個、不在清單內 {4} 張</value></data>
   <data name="Import_LinkMatch_Complete" xml:space="preserve"><value>貼文 {0}：連結列出 {1} 個檔案，已全部拖入（吻合 {2} 張）</value></data>
   <data name="Import_LinkMatch_NoMatch" xml:space="preserve"><value>貼文 {0}：連結列出 {1} 個檔案，但沒有任何已拖入的卡片吻合</value></data>
@@ -1991,7 +1557,6 @@
   <data name="Import_LinkMatch_NoPost" xml:space="preserve"><value>貼文 {0}：無法取得貼文資料，沒有比對連結</value></data>
   <data name="Import_LinkMatch_NoLinks" xml:space="preserve"><value>貼文 {0}：說明欄沒有可讀取檔名的下載連結</value></data>
   <data name="Import_LinkMatch_InLibrary" xml:space="preserve"><value>缺失，但收藏庫已有一模一樣的檔案：{0}</value></data>
-  <data name="Import_AuthorCheckOpen.Content" xml:space="preserve"><value>檢查作者貼文…</value></data>
   <data name="Import_AuthorCheck_Title" xml:space="preserve"><value>檢查作者貼文</value></data>
   <data name="Import_AuthorCheck_UrlPlaceholder" xml:space="preserve"><value>貼上作者網址，例如 https://www.pixiv.net/users/12345678</value></data>
   <data name="Import_AuthorCheck_Start" xml:space="preserve"><value>開始檢查</value></data>
@@ -2179,9 +1744,6 @@
   </data>
   <data name="Discovery_Header.Title" xml:space="preserve">
     <value>隨機探索</value>
-  </data>
-  <data name="Nav_Explore.Content" xml:space="preserve">
-    <value>探索</value>
   </data>
   <data name="FeatureUnavailable_PluginHint.Text" xml:space="preserve">
     <value>外掛是放在 Plugins 資料夾裡的 DLL 檔。外掛頁會列出已安裝的外掛，並說明如何加入新的外掛。</value>
@@ -2492,7 +2054,6 @@
   <data name="Home_Queued" xml:space="preserve"><value>想試</value></data>
   <data name="Home_QueuedEmpty" xml:space="preserve"><value>還沒有想試的場景。在任何一張卡上按「想試」或 Q 鍵，它就會出現在這裡。</value></data>
   <data name="Home_Deal" xml:space="preserve"><value>翻幾張看看</value></data>
-  <data name="Home_DealAgain" xml:space="preserve"><value>再發一手</value></data>
   <data name="Home_Recent" xml:space="preserve"><value>最近玩過</value></data>
   <data name="Home_Liked" xml:space="preserve"><value>最愛</value></data>
   <data name="CardState_Queue" xml:space="preserve"><value>想試</value></data>
@@ -2509,7 +2070,6 @@
   <data name="CardState_HiddenToast" xml:space="preserve"><value>已隱藏。可以在收藏庫的篩選中找回。</value></data>
   <data name="CardState_UnhiddenToast" xml:space="preserve"><value>已恢復顯示。</value></data>
   <data name="Browser_ShowHiddenToggle.Header" xml:space="preserve"><value>顯示「不要了」的卡片</value></data>
-  <data name="CardState_Used" xml:space="preserve"><value>玩過</value></data>
   <data name="CardMenu_AddSource" xml:space="preserve"><value>補上來源…</value></data>
   <data name="Reidentify_Title" xml:space="preserve"><value>補上來源</value></data>
   <data name="Reidentify_UrlHeader" xml:space="preserve"><value>貼文網址或編號</value></data>
@@ -2531,10 +2091,7 @@
   <data name="Reidentify_Done" xml:space="preserve"><value>已補上來源，卡片已移到作者資料夾。</value></data>
   <data name="Reidentify_DoneNoSidecar" xml:space="preserve"><value>卡片已移動，但貼文資料沒有存下來。</value></data>
   <data name="Reidentify_Failed" xml:space="preserve"><value>無法移動檔案：{0}</value></data>
-  <data name="Origin_NoSource" xml:space="preserve"><value>來源不明</value></data>
   <data name="Browser_NoSourceToggle.Header" xml:space="preserve"><value>只顯示來源不明的卡片</value></data>
-  <data name="LayoutMigration_Entry" xml:space="preserve"><value>整理資料夾結構…</value></data>
-  <data name="LayoutMigration_EntryDescription" xml:space="preserve"><value>把收藏庫從「平台＼遊戲＼分級＼作者＼貼文」改成「平台＼作者＼貼文」。會先列出計劃，確認後才搬動檔案。</value></data>
   <data name="LayoutMigration_Title" xml:space="preserve"><value>整理資料夾結構</value></data>
   <data name="LayoutMigration_Scanning" xml:space="preserve"><value>正在檢查資料夾…</value></data>
   <data name="LayoutMigration_NothingToDo" xml:space="preserve"><value>收藏庫已經是新的結構，沒有需要搬動的檔案。</value></data>
@@ -2545,7 +2102,6 @@
   <data name="LayoutMigration_ShowDetails" xml:space="preserve"><value>逐筆檢視</value></data>
   <data name="LayoutMigration_SavePlan" xml:space="preserve"><value>把計劃存成文字檔…</value></data>
   <data name="LayoutMigration_Run" xml:space="preserve"><value>開始搬動</value></data>
-  <data name="LayoutMigration_Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="LayoutMigration_Close" xml:space="preserve"><value>關閉</value></data>
   <data name="LayoutMigration_Stop" xml:space="preserve"><value>停止</value></data>
   <data name="LayoutMigration_Progress" xml:space="preserve"><value>已搬動 {0} / {1}</value></data>
@@ -2557,7 +2113,6 @@
   <data name="LayoutMigration_Resume" xml:space="preserve"><value>上次的整理沒有完成，要繼續嗎？</value></data>
   <data name="LayoutMigration_ReasonCollision" xml:space="preserve"><value>目的地已有同名但內容不同的檔案</value></data>
   <data name="LayoutMigration_ReasonDuplicate" xml:space="preserve"><value>目的地已有相同的檔案</value></data>
-  <data name="LayoutMigration_ReasonUnknownProvider" xml:space="preserve"><value>無法判斷屬於哪個平台</value></data>
   <data name="LayoutMigration_ReasonFailed" xml:space="preserve"><value>搬動失敗：{0}</value></data>
   <data name="LayoutMigration_AppBusy" xml:space="preserve"><value>請先等匯入或掃描結束。</value></data>
   <data name="SC_LayoutMigration.Header" xml:space="preserve"><value>整理資料夾結構</value></data>
@@ -2570,11 +2125,6 @@
   <data name="LayoutMigration_OutOfScope" xml:space="preserve"><value>{0} 個檔案不在整理範圍內，不會動到</value></data>
   <data name="Import_RatingsNotSaved" xml:space="preserve"><value>有 {0} 張卡的分級沒有存下來，它們現在會顯示為 G。請在卡片上重新設定分級。</value></data>
   <data name="LayoutMigration_NothingToMoveButLeft" xml:space="preserve"><value>沒有可以搬動的檔案，但還有 {0} 個檔案留在舊的資料夾裡：</value></data>
-  <data name="Home_DuelTitle" xml:space="preserve"><value>二選一</value></data>
-  <data name="Home_DuelHint" xml:space="preserve"><value>點你比較想玩的那張，它會進「想試」。</value></data>
-  <data name="Home_DuelSkip" xml:space="preserve"><value>都不要，換一組</value></data>
-  <data name="Home_DuelEmpty" xml:space="preserve"><value>沒有可以比的場景了。</value></data>
-  <data name="Home_DuelPicked" xml:space="preserve"><value>這一輪已選 {0} 張</value></data>
   <data name="Home_TileAuthorMore" xml:space="preserve"><value>這位作者還有 {0} 張</value></data>
   <data name="Home_TilePostMore" xml:space="preserve"><value>同一篇貼文還有 {0} 張</value></data>
   <data name="Home_ThemeAuthor" xml:space="preserve"><value>{0} 特輯</value></data>
@@ -2582,10 +2132,6 @@
   <data name="Home_ThemeNeverPlayed" xml:space="preserve"><value>收了還沒玩過的</value></data>
   <data name="Home_ThemeDusty" xml:space="preserve"><value>很久沒碰的最愛</value></data>
   <data name="Home_ThemeSimilar" xml:space="preserve"><value>和「{0}」很像的</value></data>
-  <data name="Home_ThemesReroll" xml:space="preserve"><value>換一批主題</value></data>
-  <data name="Home_ThemeSeeAll" xml:space="preserve"><value>全部看</value></data>
-  <data name="Home_ShelfShowAll" xml:space="preserve"><value>顯示全部（{0}）</value></data>
-  <data name="Home_ShelfCollapse" xml:space="preserve"><value>收合</value></data>
   <data name="Inspector_Name" xml:space="preserve"><value>詳細資訊</value></data>
   <data name="Inspector_Empty" xml:space="preserve"><value>選取一張卡片即可查看詳細資訊。按住 Ctrl 或 Shift 可多選。</value></data>
   <data name="Inspector_Open" xml:space="preserve"><value>開啟</value></data>
@@ -2609,18 +2155,12 @@
   <data name="Loupe_Previous" xml:space="preserve"><value>上一張（←）</value></data>
   <data name="Loupe_Next" xml:space="preserve"><value>下一張（→）</value></data>
   <data name="Loupe_Close" xml:space="preserve"><value>回到格狀清單（Esc）</value></data>
-  <data name="Loupe_ActualSize" xml:space="preserve"><value>實際大小</value></data>
   <data name="Loupe_Back" xml:space="preserve"><value>返回（Esc）</value></data>
   <data name="Loupe_ZoomOut" xml:space="preserve"><value>縮小（-）</value></data>
   <data name="Loupe_ZoomIn" xml:space="preserve"><value>放大（+）</value></data>
   <data name="Loupe_ZoomLevelTip" xml:space="preserve"><value>適合 / 特寫（雙擊圖片；按 0 回到適合）</value></data>
-  <data name="Loupe_Fit" xml:space="preserve"><value>適合</value></data>
   <data name="Loupe_Hint" xml:space="preserve"><value>← → 換卡 · 滾輪縮放 · 拖曳平移 · 雙擊特寫 · Esc 返回</value></data>
   <data name="Loupe_BackLabel" xml:space="preserve"><value>返回</value></data>
-  <data name="Browser_More" xml:space="preserve"><value>更多</value></data>
-  <data name="Authors_LocalSources" xml:space="preserve"><value>本地收藏</value></data>
-  <data name="Authors_LocalSourcesLabel.Text" xml:space="preserve"><value>本地收藏</value></data>
-  <data name="Home_TileSelected" xml:space="preserve"><value>已選取</value></data>
   <data name="TitleBar_RatingFilter" xml:space="preserve"><value>分級篩選</value></data>
   <data name="SC_RatingFilterEnabled.Header" xml:space="preserve"><value>啟用分級篩選</value></data>
   <data name="SC_RatingFilterEnabled.Description" xml:space="preserve"><value>開啟後，標題列會出現分級篩選，首頁、收藏庫與探索都會依它顯示或隱藏卡片。關閉則一律顯示所有分級。</value></data>
@@ -2630,7 +2170,6 @@
   <data name="Nav_ExploreHeader.Content" xml:space="preserve"><value>探索</value></data>
   <data name="Nav_ImportBusy" xml:space="preserve"><value>正在匯入</value></data>
   <data name="Nav_ImportAnalyzing" xml:space="preserve"><value>正在分析，剩餘 {0} 個</value></data>
-  <data name="Cookie_WebViewFailed" xml:space="preserve"><value>無法啟動 WebView2：{0}</value></data>
   <data name="Import_Error_FileExists" xml:space="preserve"><value>已有同名檔案</value></data>
   <data name="Import_Error_ArtworkConflict" xml:space="preserve"><value>另一個作品已使用此檔名：{0}</value></data>
   <data name="Format_LabelValue" xml:space="preserve"><value>{0}：{1}</value></data>
@@ -2638,7 +2177,6 @@
   <data name="Home_Featured" xml:space="preserve"><value>今日推薦</value></data>
   <data name="Home_FeaturedEmpty" xml:space="preserve"><value>暫時沒有可推薦的場景。</value></data>
   <data name="Home_FeaturedQueue" xml:space="preserve"><value>想試</value></data>
-  <data name="Home_FeaturedNext" xml:space="preserve"><value>換一張</value></data>
   <data name="Home_Stats" xml:space="preserve"><value>收藏庫</value></data>
   <data name="Home_StatsScenes" xml:space="preserve"><value>{0} 個場景</value></data>
   <data name="Home_StatsNew" xml:space="preserve"><value>本週新增 {0} 張</value></data>
@@ -2677,7 +2215,6 @@
   <data name="Launcher_Folders.Text" xml:space="preserve"><value>資料夾</value></data>
   <data name="Launcher_GameSettings.Text" xml:space="preserve"><value>遊戲設定</value></data>
   <data name="Launcher_NoInstall" xml:space="preserve"><value>沒有遊戲安裝</value></data>
-  <data name="Launcher_NoInstallHint" xml:space="preserve"><value>新增一份即可從這裡啟動遊戲</value></data>
   <data name="Launcher_SetUp" xml:space="preserve"><value>設定</value></data>
   <data name="Launcher_Running" xml:space="preserve"><value>執行中</value></data>
   <data name="Launcher_StudioRunning" xml:space="preserve"><value>Studio 執行中</value></data>
@@ -2685,7 +2222,6 @@
   <data name="Launcher_StudioAlreadyRunning" xml:space="preserve"><value>Studio 已在執行中，無法同時啟動兩個 Studio。</value></data>
   <data name="Launcher_Start" xml:space="preserve"><value>開始遊戲</value></data>
   <data name="Launcher_ManageInstalls" xml:space="preserve"><value>管理安裝…</value></data>
-  <data name="Launcher_NothingElse" xml:space="preserve"><value>沒有其他可啟動的程式</value></data>
   <data name="Launcher_KKManager" xml:space="preserve"><value>KKManager</value></data>
   <data name="Launcher_Section_Launch" xml:space="preserve">
     <value>啟動</value>
@@ -2829,15 +2365,12 @@
   <data name="ModUpdates_Install.Content" xml:space="preserve"><value>下載並安裝</value></data>
   <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>更新來源</value></data>
   <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>預設會檢查 GitHub 上的 IllusionMods（可關閉）。越靠上的來源優先級越高，可拖曳或點擊上下鍵調整順序。可以加入 GitHub 擁有者或儲存庫（owner/repo 或 github.com 連結），或列出模組檔案的網頁資料夾（https:// 連結）。</value></data>
-  <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>每日自動檢查</value></data>
   <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>移除來源</value></data>
   <data name="ModUpdates_MoveUp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上移</value></data>
   <data name="ModUpdates_MoveDown.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>下移</value></data>
   <data name="ModUpdates_NewSource.Header" xml:space="preserve"><value>加入來源</value></data>
   <data name="ModUpdates_NewSource.PlaceholderText" xml:space="preserve"><value>擁有者、owner/repo、github.com 連結或網頁資料夾連結</value></data>
   <data name="ModUpdates_AddSource.Content" xml:space="preserve"><value>加入</value></data>
-  <data name="ModUpdates_Token.Header" xml:space="preserve"><value>GitHub token（選填）</value></data>
-  <data name="ModUpdates_Token.PlaceholderText" xml:space="preserve"><value>可提高 GitHub 每小時 60 次的請求上限；以目前 Windows 使用者加密保存</value></data>
   <data name="ModUpdates_RowVersions" xml:space="preserve"><value>{0} → {1}</value></data>
   <data name="ModUpdates_IgnoreUpdate.Text" xml:space="preserve"><value>不要更新</value></data>
   <data name="ModUpdates_IgnoredToast" xml:space="preserve"><value>已停止更新「{0}」，可在設定中解除。</value></data>
@@ -2853,7 +2386,6 @@
   <data name="ModUpdates_ListSeparator" xml:space="preserve"><value>、</value></data>
   <data name="ModUpdates_DateUnknown" xml:space="preserve"><value>日期不明</value></data>
   <data name="ModUpdates_GroupHeader" xml:space="preserve"><value>{0}（{1}）</value></data>
-  <data name="ModUpdates_Grouping.Header" xml:space="preserve"><value>分組</value></data>
   <data name="ModUpdates_GroupNone.Content" xml:space="preserve"><value>不分組</value></data>
   <data name="ModUpdates_GroupOwner.Content" xml:space="preserve"><value>組織／使用者</value></data>
   <data name="ModUpdates_GroupRepository.Content" xml:space="preserve"><value>Repo</value></data>
@@ -2866,8 +2398,6 @@
   <data name="ModUpdates_FoundToast" xml:space="preserve"><value>找到 {0} 個新的更新，可到「更新」頁查看。</value></data>
   <data name="Activity_AppPluginUpdateCheck" xml:space="preserve"><value>檢查 SceneGallery 外掛更新</value></data>
   <data name="ModUpdates_TabUpdates" xml:space="preserve"><value>可更新（{0}）</value></data>
-  <data name="ModUpdates_TabSources.Text" xml:space="preserve"><value>來源與設定</value></data>
-  <data name="ModUpdates_Tabs.AutomationProperties.Name" xml:space="preserve"><value>更新頁面區段</value></data>
   <data name="ModUpdates_ProblemsBar.Title" xml:space="preserve"><value>部分來源無法檢查</value></data>
   <data name="ModUpdates_ProblemsRateLimitedHint" xml:space="preserve"><value>清單可能不完整。設定 GitHub token 可提高每小時 60 次的請求上限。</value></data>
   <data name="ModUpdates_ActionSetToken" xml:space="preserve"><value>設定 GitHub token</value></data>
