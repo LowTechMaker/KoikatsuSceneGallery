@@ -105,9 +105,9 @@ You can drop standalone plugins into the app's plugins folder (accessible from *
 
 | Plugin | What it adds |
 | --- | --- |
-| **Pixiv Authors** | Creator & artwork metadata lookup, tag translations, and SauceNAO lookup |
-| **Fanbox** | Recognize and fetch creator/post metadata from Fanbox |
-| **BepisDB** | Look up card metadata from BepisDB |
+| [**Pixiv Authors**](https://github.com/LowTechMaker/pixiv-data-plugin) | Creator & artwork metadata lookup, tag translations, and SauceNAO lookup |
+| [**Fanbox**](https://github.com/LowTechMaker/FanboxWebView2Plugin) | Recognize and fetch creator/post metadata from Fanbox |
+| [**BepisDB**](https://github.com/LowTechMaker/BepisDbPlugin) | Look up card metadata from BepisDB |
 
 ### In-Game Studio Browser
 
