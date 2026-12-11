@@ -2488,4 +2488,5 @@
   <data name="Analytics_NoSelection" xml:space="preserve"><value>—</value></data>
   <data name="Analytics_DrillDownCount" xml:space="preserve"><value>{0} 張卡片</value></data>
   <data name="Analytics_KindTabFormat" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Nav_Settings.Content" xml:space="preserve"><value>設定</value></data>
 </root>

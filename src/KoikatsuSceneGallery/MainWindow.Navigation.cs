@@ -57,6 +57,18 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
+    /// Writes the pane's settings entry text from our own resources. NavigationView fills
+    /// that entry from WinUI's .mui files, which follow the system display language and
+    /// cannot be retargeted by an unpackaged app, so without this the entry stays in the
+    /// system language while the rest of the app follows the language setting.
+    /// </summary>
+    private void ApplySettingsItemText()
+    {
+        if (NavView.SettingsItem is NavigationViewItem settingsItem)
+            settingsItem.Content = UiText.Get("Nav_Settings.Content");
+    }
+
+    /// <summary>
     /// Hides the library's tab heading while a card is open large over the
     /// library (the loupe takes the whole content area); shown again after.
     /// </summary>

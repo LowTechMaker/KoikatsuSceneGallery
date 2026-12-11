@@ -34,6 +34,10 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Instance = this;
 
+        // The pane's settings entry is built by NavigationView itself; its text has to be
+        // replaced once the template has run, which is what Loaded marks (MainWindow.Navigation.cs).
+        NavView.Loaded += (_, _) => ApplySettingsItemText();
+
         _logger = App.Services.GetRequiredService<IAppLogger>();
         _settings = App.Services.GetRequiredService<SettingsViewModel>();
         _libraries = App.Services.GetRequiredService<LibraryRegistry>();

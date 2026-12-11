@@ -2488,4 +2488,5 @@ The file goes to the recycle bin, so you can put it back from there. This charac
   <data name="Analytics_NoSelection" xml:space="preserve"><value>—</value></data>
   <data name="Analytics_DrillDownCount" xml:space="preserve"><value>{0} cards</value></data>
   <data name="Analytics_KindTabFormat" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Nav_Settings.Content" xml:space="preserve"><value>Settings</value></data>
 </root>
