@@ -56,11 +56,13 @@ if ($ReportUnused -or -not [string]::IsNullOrWhiteSpace($ReportPath)) {
     $xamlUids = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $csStringLiterals = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $dynamicPrefixes = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $dynamicExactKeys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 
     $uidRegex = [regex]'x:Uid\s*=\s*"([^"]+)"'
     $literalRegex = [regex]'"([A-Za-z][A-Za-z0-9_.]+)"'
     $interpolatedPrefixRegex = [regex]'\$"([A-Za-z][A-Za-z0-9_]*_)\{'
     $concatPrefixRegex = [regex]'"([A-Za-z][A-Za-z0-9_]*_)"\s*\+'
+    $concatSuffixRegex = [regex]'\+\s*"([A-Z][A-Za-z0-9_]*)"'
 
     $coreRoot = Join-Path $repoRoot "src\KoikatsuSceneGallery.Core"
     $sourceFiles = Get-ChildItem -LiteralPath $appRoot, $coreRoot -Include "*.xaml", "*.cs" -Recurse -File |
@@ -74,14 +76,26 @@ if ($ReportUnused -or -not [string]::IsNullOrWhiteSpace($ReportPath)) {
             }
         }
         else {
+            $fileLiterals = [System.Collections.Generic.List[string]]::new()
             foreach ($m in $literalRegex.Matches($text)) {
-                [void]$csStringLiterals.Add($m.Groups[1].Value)
+                $lit = $m.Groups[1].Value
+                [void]$csStringLiterals.Add($lit)
+                if ($lit.Contains('_')) {
+                    $fileLiterals.Add($lit)
+                }
             }
             foreach ($m in $interpolatedPrefixRegex.Matches($text)) {
                 [void]$dynamicPrefixes.Add($m.Groups[1].Value)
             }
             foreach ($m in $concatPrefixRegex.Matches($text)) {
                 [void]$dynamicPrefixes.Add($m.Groups[1].Value)
+            }
+            foreach ($m in $concatSuffixRegex.Matches($text)) {
+                $suffix = $m.Groups[1].Value
+                foreach ($lit in $fileLiterals) {
+                    if ($lit.Contains('.') -or $lit.EndsWith("_", [StringComparison]::Ordinal)) { continue }
+                    [void]$dynamicExactKeys.Add("$lit$suffix")
+                }
             }
         }
     }
@@ -100,11 +114,13 @@ if ($ReportUnused -or -not [string]::IsNullOrWhiteSpace($ReportPath)) {
             continue
         }
 
-        $matchedDynamic = $false
-        foreach ($prefix in $sortedPrefixes) {
-            if ($key.StartsWith($prefix, [StringComparison]::Ordinal)) {
-                $matchedDynamic = $true
-                break
+        $matchedDynamic = $dynamicExactKeys.Contains($key)
+        if (-not $matchedDynamic) {
+            foreach ($prefix in $sortedPrefixes) {
+                if ($key.StartsWith($prefix, [StringComparison]::Ordinal)) {
+                    $matchedDynamic = $true
+                    break
+                }
             }
         }
         if ($matchedDynamic) {
