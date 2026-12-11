@@ -19,6 +19,7 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
     private readonly DispatcherQueue _dispatcher;
     private readonly IAppLogger _logger;
     private readonly ImportBoard _board;
+    private readonly ImportResolutionCoordinator<ResolveDiagnosticResult>? _resolutionCoordinator;
     private readonly Task _settingsLoaded;
     private readonly Func<IReadOnlyList<string>, Task> _stageModsAsync;
     private readonly Func<IReadOnlyList<ImportItem>, int, CancellationToken, Task> _onBatchAnalyzedAsync;
@@ -41,12 +42,14 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         Func<IReadOnlyList<string>, Task> stageModsAsync,
         Func<IReadOnlyList<ImportItem>, int, CancellationToken, Task> onBatchAnalyzedAsync,
         Func<Task> afterBatchAsync,
-        IBackgroundActivityCenter? activities = null)
+        IBackgroundActivityCenter? activities = null,
+        ImportResolutionCoordinator<ResolveDiagnosticResult>? resolutionCoordinator = null)
     {
         _importService = importService;
         _dispatcher = dispatcher;
         _logger = logger;
         _board = board;
+        _resolutionCoordinator = resolutionCoordinator;
         _settingsLoaded = settingsLoaded;
         _stageModsAsync = stageModsAsync;
         _onBatchAnalyzedAsync = onBatchAnalyzedAsync;
@@ -107,7 +110,13 @@ internal sealed partial class ImportIntakeViewModel : ObservableObject
         {
             await _settingsLoaded;
 
-            rejected = await _importService.AnalyzeAsync(newPaths, _board.Items, _dispatcher, batch.Token);
+            rejected = await _importService.AnalyzeAsync(
+                newPaths,
+                _board.Items,
+                _dispatcher,
+                batch.Token,
+                options: null,
+                coordinator: _resolutionCoordinator);
             batch.AddRejectedCount(rejected);
             UpdateAnalysisProgress();
 

@@ -150,6 +150,7 @@ public partial class App : Application
         // before the plugins finish, and must see the plugins' sources once they do.
         var artworkSources = new LiveCapabilityList<IArtworkSource>(capabilities);
         var authorSources = new LiveCapabilityList<IAuthorSource>(capabilities);
+        var reverseImageSearchSources = new LiveCapabilityList<IReverseImageSearch>(capabilities);
 
         var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         var thumbnailBitmapCache = new ThumbnailBitmapCache(
@@ -215,19 +216,20 @@ public partial class App : Application
             new ImportTransactionExecutor(postMetadataStore).ExecuteTransactionAsync,
             action => dispatcherQueue.TryEnqueue(() => action()));
 
-        // Local import works with no online import plugin installed, so it is
-        // built unconditionally, on its own ImportService instance. Sharing one
-        // would let the two pages' destination resolutions replace each other:
-        // ImportResolutionCoordinator keeps a single pending request.
+        // One shared ImportService for both local and online import: each page
+        // owns its own ImportResolutionCoordinator so overlapping destination
+        // resolutions never cancel each other, while LiveCapabilityList sees
+        // plugins once they finish loading.
+        var importService = new ImportService(
+            artworkSources,
+            authorSources,
+            _settingsService.LoadConfigAsync,
+            _logger,
+            postMetadataStore,
+            libraryFileCache,
+            () => reverseImageSearchSources.FirstOrDefault());
         var localImportViewModel = new LocalImportViewModel(
-            new ImportService(
-                artworkSources,
-                authorSources,
-                reverseImageSearch: null,
-                _settingsService.LoadConfigAsync,
-                _logger,
-                postMetadataStore,
-                libraryFileCache),
+            importService,
             executionCoordinator,
             _localSourceRegistry,
             authorInfoService,
@@ -262,6 +264,7 @@ public partial class App : Application
             characterGalleryViewModel,
             coordinateGalleryViewModel,
             authorsViewModel,
+            importService,
             localImportViewModel,
             authorSourceCoordinator,
             postSidecarCache,
@@ -378,10 +381,9 @@ public partial class App : Application
             pluginLoad,
             settingsViewModel,
             cardStates,
+            importService,
             localImportViewModel,
             executionCoordinator,
-            postMetadataStore,
-            libraryFileCache,
             dispatcherQueue,
             shutdownToken);
     }
@@ -426,10 +428,9 @@ public partial class App : Application
         Task pluginLoad,
         SettingsViewModel settingsViewModel,
         CardStateService cardStates,
+        ImportService importService,
         LocalImportViewModel localImportViewModel,
         ImportExecutionCoordinator executionCoordinator,
-        PostMetadataStore postMetadataStore,
-        LibraryFileCache libraryFileCache,
         DispatcherQueue dispatcherQueue,
         CancellationToken shutdownToken)
     {
@@ -445,8 +446,8 @@ public partial class App : Application
 
         try
         {
-            AddPluginServices(settingsViewModel, cardStates, localImportViewModel, executionCoordinator,
-                postMetadataStore, libraryFileCache, dispatcherQueue);
+            AddPluginServices(settingsViewModel, cardStates, importService, localImportViewModel, executionCoordinator,
+                dispatcherQueue);
         }
         catch (Exception ex)
         {
@@ -488,10 +489,9 @@ public partial class App : Application
     private void AddPluginServices(
         SettingsViewModel settingsViewModel,
         CardStateService cardStates,
+        ImportService importService,
         LocalImportViewModel localImportViewModel,
         ImportExecutionCoordinator executionCoordinator,
-        PostMetadataStore postMetadataStore,
-        LibraryFileCache libraryFileCache,
         DispatcherQueue dispatcherQueue)
     {
         var capabilities = _pluginService.Capabilities;
@@ -499,14 +499,6 @@ public partial class App : Application
         if (artworkSources.Count == 0) return;
         var authorSources = capabilities.All<IAuthorSource>();
 
-        var importService = new ImportService(
-            artworkSources,
-            authorSources,
-            capabilities.All<IReverseImageSearch>().FirstOrDefault(),
-            _settingsService.LoadConfigAsync,
-            _logger,
-            postMetadataStore,
-            libraryFileCache);
         var importViewModel = new ImportViewModel(
             importService,
             executionCoordinator,
@@ -517,7 +509,6 @@ public partial class App : Application
             _activityCenter);
         importViewModel.Execution.FileCommittedRatings = (paths, items) => FileCommittedRatingsAsync(cardStates, paths, items);
 
-        Services.Add(importService);
         // Giving a library card its source later uses the import rules for
         // where it goes, so it exists only when import does.
         Services.Add(new LibraryCardReidentifier(
@@ -623,6 +614,7 @@ public partial class App : Application
         CharacterGalleryViewModel characterGalleryViewModel,
         CoordinateGalleryViewModel coordinateGalleryViewModel,
         AuthorsViewModel authorsViewModel,
+        ImportService importService,
         LocalImportViewModel localImportViewModel,
         AuthorSourceCoordinator authorSourceCoordinator,
         PostSidecarCache postSidecarCache,
@@ -730,6 +722,7 @@ public partial class App : Application
             postSidecarCache,
             _pluginService.Capabilities));
         Services.Add(authorsViewModel);
+        Services.Add(importService);
         Services.Add(localImportViewModel);
         Services.Add(authorSourceCoordinator);
     }

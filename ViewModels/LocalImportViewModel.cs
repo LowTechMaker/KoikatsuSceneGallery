@@ -51,6 +51,7 @@ public sealed partial class LocalImportViewModel : ObservableObject
     private static readonly TimeSpan TileRebuildDebounce = AppTiming.RebuildDebounce;
 
     private readonly ImportService _importService;
+    private readonly ImportResolutionCoordinator<ResolveDiagnosticResult> _resolutionCoordinator = new();
     private readonly ImportExecutionCoordinator _executionCoordinator;
     private readonly LocalSourceRegistry _localSourceRegistry;
     private readonly AuthorInfoService _authorInfoService;
@@ -344,6 +345,7 @@ public sealed partial class LocalImportViewModel : ObservableObject
         {
             try { cts.Cancel(); }
             catch (ObjectDisposedException) { }
+            _resolutionCoordinator.CancelAll();
             _executionCoordinator.Cancel();
         }
 
@@ -361,7 +363,8 @@ public sealed partial class LocalImportViewModel : ObservableObject
                 _items,
                 _publish,
                 cts.Token,
-                new ImportAnalysisOptions(new LocalSourceAssignment(target.Id, target.DisplayName)))
+                new ImportAnalysisOptions(new LocalSourceAssignment(target.Id, target.DisplayName)),
+                _resolutionCoordinator)
                 .ConfigureAwait(true);
             cts.Token.ThrowIfCancellationRequested();
 

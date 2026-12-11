@@ -127,8 +127,9 @@ internal sealed class ImportDestinationResolver(
         CancellationToken ct,
         int? artworkSubfolderThreshold = null,
         bool? useVisualSimilarity = null,
-        bool debounce = false)
-        => _resolution.RequestAsync(async token =>
+        bool debounce = false,
+        ImportResolutionCoordinator<ResolveDiagnosticResult>? coordinator = null)
+        => (coordinator ?? _resolution).RequestAsync(async token =>
         {
             var snapshot = await AwaitedUiPublication.InvokeAsync(enqueue, () =>
             {

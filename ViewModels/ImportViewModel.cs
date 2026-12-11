@@ -27,6 +27,7 @@ namespace KoikatsuSceneGallery.ViewModels;
 public partial class ImportViewModel : ObservableObject
 {
     private readonly ImportService _importService;
+    private readonly ImportResolutionCoordinator<ResolveDiagnosticResult> _resolutionCoordinator = new();
     private readonly ImportArtworkAssignment _artworkAssignment;
     private readonly ImportReviewEditService _reviewEditService;
     private readonly CapabilityRegistry _capabilities;
@@ -263,7 +264,7 @@ public partial class ImportViewModel : ObservableObject
             () => Assignment!.EnsureAuthorsLoaded());
         Intake = new ImportIntakeViewModel(
             importService, dispatcher, logger, Board, _settingsLoaded,
-            StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync, activityCenter);
+            StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync, activityCenter, _resolutionCoordinator);
 
         ModsPane = new ImportModsViewModel(settingsService, logger, path => Intake.ArchiveNameOf(path), activityCenter);
         ModsPane.ModsChanged += OnModsChanged;
@@ -759,7 +760,7 @@ public partial class ImportViewModel : ObservableObject
     private void Clear()
     {
         Intake.CancelAll();
-        _importService.CancelPendingResolution();
+        _resolutionCoordinator.CancelAll();
         Execution.Cancel();
         Assignment.ClearHistory();
         Assignment.CanUndoManualAssignment = false;
@@ -824,7 +825,7 @@ public partial class ImportViewModel : ObservableObject
         catch (OperationCanceledException ex) { _logger.LogError("Import.DebouncedResolveCanceled", ex); }
     }
 
-    // Delegates to ImportService's ImportResolutionCoordinator<ResolveDiagnosticResult>, which
+    // Delegates to ImportViewModel's own ImportResolutionCoordinator<ResolveDiagnosticResult>, which
     // serializes background library indexing, cancels superseded requests, coalesces bursts, and
     // publishes back to the UI thread through AwaitedUiPublication so stale runs never overwrite newer edits.
     private async Task ReResolveDestinationsAsync(CancellationToken ct = default, bool debounce = false)
@@ -835,7 +836,8 @@ public partial class ImportViewModel : ObservableObject
             ct,
             (int)ArtworkSubfolderThreshold,
             UseVisualSimilarity,
-            debounce);
+            debounce,
+            _resolutionCoordinator);
         Debug.WriteLine(
             $"Import.ResolveDiagnostics: bg={diagnostics.BackgroundIndexElapsedMs}ms, "
             + $"library-scan-index={diagnostics.BgLibraryScanAndCandidateIndexElapsedMs}ms, "

@@ -6,7 +6,7 @@ namespace KoikatsuSceneGallery.Services.Plugins;
 /// <summary>
 /// The capabilities of one type, read from the registry as they are now rather than
 /// as they were when a service was built. Services that keep a list of providers
-/// (the local import's <see cref="ImportService"/>, built before the plugins finish
+/// (such as the shared <see cref="ImportService"/>, built before the plugins finish
 /// loading since startup performance phase 2) see plugins that register later.
 /// The registry's order is kept; the list is rebuilt only after the registry changes.
 /// </summary>

@@ -14,10 +14,10 @@ namespace KoikatsuSceneGallery.Services;
 internal sealed class ImportRemoteLookupService(
     IReadOnlyList<IArtworkSource> importProviders,
     IReadOnlyList<IAuthorSource> authorProviders,
-    IReverseImageSearch? reverseImageSearch,
+    Func<IReverseImageSearch?> getReverseImageSearch,
     IAppLogger logger)
 {
-    public IReverseImageSearch? ReverseImageSearch => reverseImageSearch;
+    public IReverseImageSearch? ReverseImageSearch => getReverseImageSearch();
 
     public async Task EnrichAnalyzedItemsAsync(
         IReadOnlyList<ImportItem> validItems,
@@ -137,6 +137,7 @@ internal sealed class ImportRemoteLookupService(
         string imagePath,
         CancellationToken ct)
     {
+        var reverseImageSearch = getReverseImageSearch();
         if (reverseImageSearch is null)
             return null;
 

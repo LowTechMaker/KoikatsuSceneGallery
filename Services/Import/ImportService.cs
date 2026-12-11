@@ -48,6 +48,25 @@ public sealed class ImportService
         IAppLogger logger,
         PostMetadataStore metadataStore,
         LibraryFileCache libraryFileCache)
+        : this(
+            importProviders,
+            authorProviders,
+            loadConfig,
+            logger,
+            metadataStore,
+            libraryFileCache,
+            () => reverseImageSearch)
+    {
+    }
+
+    internal ImportService(
+        IReadOnlyList<IArtworkSource> importProviders,
+        IReadOnlyList<IAuthorSource> authorProviders,
+        Func<Task<SettingsService.ConfigData>> loadConfig,
+        IAppLogger logger,
+        PostMetadataStore metadataStore,
+        LibraryFileCache libraryFileCache,
+        Func<IReverseImageSearch?>? getReverseImageSearch = null)
     {
         async Task<ImportRoutingConfig> LoadRoutingConfig()
             => ToRoutingConfig(await loadConfig().ConfigureAwait(false));
@@ -72,7 +91,7 @@ public sealed class ImportService
         _remoteLookup = new ImportRemoteLookupService(
             importProviders,
             authorProviders,
-            reverseImageSearch,
+            getReverseImageSearch ?? (() => null),
             logger);
         _commit = new ImportCommitService(
             _destinationResolver,
@@ -118,14 +137,24 @@ public sealed class ImportService
         DispatcherQueue dispatcher,
         CancellationToken ct,
         ImportAnalysisOptions? options = null)
-        => AnalyzeAsync(filePaths, items, WrapDispatcher(dispatcher), ct, options);
+        => AnalyzeAsync(filePaths, items, WrapDispatcher(dispatcher), ct, options, coordinator: null);
+
+    internal Task<int> AnalyzeAsync(
+        IReadOnlyList<string> filePaths,
+        ObservableCollection<ImportItem> items,
+        DispatcherQueue dispatcher,
+        CancellationToken ct,
+        ImportAnalysisOptions? options,
+        ImportResolutionCoordinator<ResolveDiagnosticResult>? coordinator)
+        => AnalyzeAsync(filePaths, items, WrapDispatcher(dispatcher), ct, options, coordinator);
 
     internal async Task<int> AnalyzeAsync(
         IReadOnlyList<string> filePaths,
         ObservableCollection<ImportItem> items,
         Func<Action, bool> enqueue,
         CancellationToken ct,
-        ImportAnalysisOptions? options = null)
+        ImportAnalysisOptions? options = null,
+        ImportResolutionCoordinator<ResolveDiagnosticResult>? coordinator = null)
     {
         var (validItems, rejectedCount) = await _inspection.ClassifyBatchAsync(
             filePaths,
@@ -140,7 +169,7 @@ public sealed class ImportService
         }, ct).ConfigureAwait(false);
 
         await _remoteLookup.EnrichAnalyzedItemsAsync(validItems, items, enqueue, ct).ConfigureAwait(false);
-        await _destinationResolver.ReResolveWithDetailedDiagnosticsAsync(items, enqueue, ct).ConfigureAwait(false);
+        await _destinationResolver.ReResolveWithDetailedDiagnosticsAsync(items, enqueue, ct, coordinator: coordinator).ConfigureAwait(false);
 
         return rejectedCount;
     }
@@ -188,7 +217,25 @@ public sealed class ImportService
             ct,
             artworkSubfolderThreshold,
             useVisualSimilarity,
-            debounce);
+            debounce,
+            coordinator: null);
+
+    internal Task<ResolveDiagnosticResult> ReResolveWithDetailedDiagnosticsAsync(
+        ObservableCollection<ImportItem> items,
+        DispatcherQueue dispatcher,
+        CancellationToken ct,
+        int? artworkSubfolderThreshold,
+        bool? useVisualSimilarity,
+        bool debounce,
+        ImportResolutionCoordinator<ResolveDiagnosticResult>? coordinator)
+        => ReResolveWithDetailedDiagnosticsAsync(
+            items,
+            WrapDispatcher(dispatcher),
+            ct,
+            artworkSubfolderThreshold,
+            useVisualSimilarity,
+            debounce,
+            coordinator);
 
     internal Task<ResolveDiagnosticResult> ReResolveWithDetailedDiagnosticsAsync(
         ObservableCollection<ImportItem> items,
@@ -196,14 +243,16 @@ public sealed class ImportService
         CancellationToken ct,
         int? artworkSubfolderThreshold = null,
         bool? useVisualSimilarity = null,
-        bool debounce = false)
+        bool debounce = false,
+        ImportResolutionCoordinator<ResolveDiagnosticResult>? coordinator = null)
         => _destinationResolver.ReResolveWithDetailedDiagnosticsAsync(
             items,
             enqueue,
             ct,
             artworkSubfolderThreshold,
             useVisualSimilarity,
-            debounce);
+            debounce,
+            coordinator);
 
     public void CancelPendingResolution()
         => _destinationResolver.CancelPendingResolution();
