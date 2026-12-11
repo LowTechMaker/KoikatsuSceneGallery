@@ -8,12 +8,9 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
 
-namespace KoikatsuSceneGallery.Pages;
+namespace KoikatsuSceneGallery.Controls.Settings;
 
-/// <summary>
-/// Plugin &amp; zipmod update sources, daily auto-check, and GitHub token inside Settings → Folders.
-/// </summary>
-public sealed partial class SettingsPage
+public sealed partial class SettingsFoldersTab : UserControl
 {
     private ModUpdateService? _modUpdateService;
     private bool _modUpdatesAttached;
@@ -21,10 +18,19 @@ public sealed partial class SettingsPage
     private bool _pendingModUpdateReveal;
     private bool _pendingModUpdateFocusToken;
 
+    public SettingsViewModel ViewModel { get; }
     public ObservableCollection<ModUpdateSourceRow> ModUpdateSources { get; } = [];
     public ObservableCollection<ModUpdateIgnoreEntry> IgnoredModUpdates { get; } = [];
 
-    private void AttachModUpdateSettings()
+    public SettingsFoldersTab()
+    {
+        ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += (_, _) => Detach();
+    }
+
+    internal void Attach()
     {
         _modUpdateService ??= App.Services.GetRequiredService<ModUpdateService>();
         if (!_modUpdatesAttached)
@@ -36,7 +42,7 @@ public sealed partial class SettingsPage
         RefreshModUpdateSettings();
     }
 
-    private void DetachModUpdateSettings()
+    internal void Detach()
     {
         if (!_modUpdatesAttached) return;
         if (_modUpdateService is not null) _modUpdateService.Changed -= OnModUpdateSettingsChanged;
@@ -44,25 +50,24 @@ public sealed partial class SettingsPage
         _modUpdatesAttached = false;
     }
 
-    private void OpenModUpdateSettings(bool focusToken)
+    internal void RevealModUpdateSettings(bool focusToken)
     {
         _pendingModUpdateReveal = true;
         _pendingModUpdateFocusToken = focusToken;
-        SelectTab(SettingsSearchIndex.Folders);
-        if (FoldersTabContent is { IsLoaded: true })
-            DispatcherQueue.TryEnqueue(RevealModUpdateSettings);
+        if (IsLoaded)
+            DispatcherQueue.TryEnqueue(RunPendingReveal);
     }
 
-    private void FoldersTabContent_Loaded(object sender, RoutedEventArgs e)
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        RefreshModUpdateSettings();
+        Attach();
         if (_pendingModUpdateReveal)
-            DispatcherQueue.TryEnqueue(RevealModUpdateSettings);
+            DispatcherQueue.TryEnqueue(RunPendingReveal);
     }
 
-    private void RevealModUpdateSettings()
+    private void RunPendingReveal()
     {
-        if (!_pendingModUpdateReveal || FoldersTabContent is not { IsLoaded: true }) return;
+        if (!_pendingModUpdateReveal || !IsLoaded) return;
         var focusToken = _pendingModUpdateFocusToken;
         _pendingModUpdateReveal = false;
         _pendingModUpdateFocusToken = false;
@@ -80,7 +85,7 @@ public sealed partial class SettingsPage
 
     private void RefreshModUpdateSettings()
     {
-        if (FoldersTabContent is not { IsLoaded: true }) return;
+        if (!IsLoaded) return;
 
         if (ModUpdateTokenBox is not null)
         {
@@ -113,6 +118,31 @@ public sealed partial class SettingsPage
         if (ModUpdateIgnoredEmptyText is not null)
             ModUpdateIgnoredEmptyText.Visibility = IgnoredModUpdates.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void RemoveFolder_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveFolder", async () =>
+        {
+            if (sender is Button button && button.CommandParameter is string path)
+                await ViewModel.RemoveFolderCommand.ExecuteAsync(path);
+        });
+
+    private void RemoveCharacterFolder_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveCharacterFolder", async () =>
+        {
+            if (sender is Button button && button.CommandParameter is string path)
+                await ViewModel.RemoveCharacterFolderCommand.ExecuteAsync(path);
+        });
+
+    private void RemoveCoordinateFolder_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveCoordinateFolder", async () =>
+        {
+            if (sender is Button button && button.CommandParameter is string path)
+                await ViewModel.RemoveCoordinateFolderCommand.ExecuteAsync(path);
+        });
+
+    private void LayoutMigration_Click(object sender, RoutedEventArgs e)
+        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LayoutMigration", async () =>
+            await LayoutMigrationDialog.ShowAsync(XamlRoot));
 
     private void ModUpdateAddSource_Click(object sender, RoutedEventArgs e) => AddModUpdateSource();
 

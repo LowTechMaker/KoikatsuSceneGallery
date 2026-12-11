@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="KoikatsuSceneGallery.Controls.Settings.SettingsFiltersTab"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:appControls="using:KoikatsuSceneGallery.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:KoikatsuSceneGallery.Controls.Settings"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Styles/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="FilterCardStyle" TargetType="Border">
+                <Setter Property="Padding" Value="16" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <ItemsPanelTemplate x:Key="ResolutionChipPanel">
+                <appControls:WrapPanel Spacing="{StaticResource Space8}" />
+            </ItemsPanelTemplate>
+            <Style x:Key="ResolutionChipStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="CornerRadius" Value="6" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+        <StackPanel Spacing="{StaticResource Space8}">
+            <TextBlock x:Uid="Settings_SizeFiltersHeader" Style="{StaticResource SectionTitleTextBlockStyle}" />
+            <TextBlock x:Uid="Settings_FiltersIntro" Style="{StaticResource SettingsIntroStyle}" />
+            <Border Style="{StaticResource FilterCardStyle}">
+                <StackPanel Spacing="{StaticResource Space12}">
+                    <Grid ColumnSpacing="{StaticResource Space12}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="{StaticResource GlyphThumbnail}" FontSize="20" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}" VerticalAlignment="Center">
+                            <TextBlock x:Uid="Settings_SceneResolutionHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind GetResolutionFilterSummary(ViewModel.ResolutionFilterEnabled, ViewModel.AllowedResolutions.Count), Mode=OneWay}"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.AutomationId="SettingsSceneFilterSummary" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="Settings_SceneFilterToggle" Grid.Column="2" VerticalAlignment="Center"
+                                      IsOn="{x:Bind ViewModel.ResolutionFilterEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="SettingsSceneFilterToggle"
+                                      OnContent="" OffContent="" MinWidth="0" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.AllowedResolutions, Mode=OneWay}"
+                                  IsEnabled="{x:Bind ViewModel.ResolutionFilterEnabled, Mode=OneWay}"
+                                  ItemsPanel="{StaticResource ResolutionChipPanel}"
+                                  AutomationProperties.AutomationId="SettingsSceneResolutionChips">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Button Click="RemoveResolution_Click" CommandParameter="{x:Bind}"
+                                        Style="{StaticResource ResolutionChipStyle}"
+                                        AutomationProperties.Name="{x:Bind local:SettingsFiltersTab.GetRemoveResolutionLabel((x:String))}"
+                                        ToolTipService.ToolTip="{x:Bind local:SettingsFiltersTab.GetRemoveResolutionLabel((x:String))}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="{x:Bind}" />
+                                        <FontIcon Glyph="{StaticResource GlyphRemove}" FontSize="10" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Spacing="{StaticResource Space8}" Visibility="{x:Bind ViewModel.ResolutionFilterEnabled, Mode=OneWay}">
+                        <Grid ColumnSpacing="{StaticResource Space8}" HorizontalAlignment="Left" MaxWidth="360">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="ResolutionInput" x:Uid="Settings_ResolutionInput" MinWidth="140"
+                                     KeyDown="ResolutionInput_KeyDown" TextChanged="ResolutionInput_TextChanged" />
+                            <Button x:Uid="Settings_AddSize" Grid.Column="1" Click="AddResolution_Click" />
+                        </Grid>
+                        <TextBlock x:Name="ResolutionError" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                   TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource FilterCardStyle}">
+                <StackPanel Spacing="{StaticResource Space12}">
+                    <Grid ColumnSpacing="{StaticResource Space12}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="{StaticResource GlyphCharacter}" FontSize="20" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}" VerticalAlignment="Center">
+                            <TextBlock x:Uid="Settings_CharaResolutionHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind GetResolutionFilterSummary(ViewModel.CharacterResolutionFilterEnabled, ViewModel.CharacterAllowedResolutions.Count), Mode=OneWay}"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.AutomationId="SettingsCharaFilterSummary" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="Settings_CharaFilterToggle" Grid.Column="2" VerticalAlignment="Center"
+                                      IsOn="{x:Bind ViewModel.CharacterResolutionFilterEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="SettingsCharaFilterToggle"
+                                      OnContent="" OffContent="" MinWidth="0" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.CharacterAllowedResolutions, Mode=OneWay}"
+                                  IsEnabled="{x:Bind ViewModel.CharacterResolutionFilterEnabled, Mode=OneWay}"
+                                  ItemsPanel="{StaticResource ResolutionChipPanel}"
+                                  AutomationProperties.AutomationId="SettingsCharaResolutionChips">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Button Click="RemoveCharacterResolution_Click" CommandParameter="{x:Bind}"
+                                        Style="{StaticResource ResolutionChipStyle}"
+                                        AutomationProperties.Name="{x:Bind local:SettingsFiltersTab.GetRemoveResolutionLabel((x:String))}"
+                                        ToolTipService.ToolTip="{x:Bind local:SettingsFiltersTab.GetRemoveResolutionLabel((x:String))}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="{x:Bind}" />
+                                        <FontIcon Glyph="{StaticResource GlyphRemove}" FontSize="10" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Spacing="{StaticResource Space8}" Visibility="{x:Bind ViewModel.CharacterResolutionFilterEnabled, Mode=OneWay}">
+                        <Grid ColumnSpacing="{StaticResource Space8}" HorizontalAlignment="Left" MaxWidth="360">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CharacterResolutionInput" x:Uid="Settings_CharaResolutionInput" MinWidth="140"
+                                     KeyDown="CharacterResolutionInput_KeyDown" TextChanged="ResolutionInput_TextChanged" />
+                            <Button x:Uid="Settings_AddSize" Grid.Column="1" Click="AddCharacterResolution_Click" />
+                        </Grid>
+                        <TextBlock x:Name="CharacterResolutionError" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                   TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource FilterCardStyle}">
+                <StackPanel Spacing="{StaticResource Space12}">
+                    <Grid ColumnSpacing="{StaticResource Space12}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE790;" FontSize="20" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}" VerticalAlignment="Center">
+                            <TextBlock x:Uid="Settings_CoordResolutionHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind GetResolutionFilterSummary(ViewModel.CoordinateResolutionFilterEnabled, ViewModel.CoordinateAllowedResolutions.Count), Mode=OneWay}"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.AutomationId="SettingsCoordFilterSummary" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="Settings_CoordFilterToggle" Grid.Column="2" VerticalAlignment="Center"
+                                      IsOn="{x:Bind ViewModel.CoordinateResolutionFilterEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="SettingsCoordFilterToggle"
+                                      OnContent="" OffContent="" MinWidth="0" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.CoordinateAllowedResolutions, Mode=OneWay}"
+                                  IsEnabled="{x:Bind ViewModel.CoordinateResolutionFilterEnabled, Mode=OneWay}"
+                                  ItemsPanel="{StaticResource ResolutionChipPanel}"
+                                  AutomationProperties.AutomationId="SettingsCoordResolutionChips">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Button Click="RemoveCoordinateResolution_Click" CommandParameter="{x:Bind}"
+                                        Style="{StaticResource ResolutionChipStyle}"
+                                        AutomationProperties.Name="{x:Bind local:SettingsFiltersTab.GetRemoveResolutionLabel((x:String))}"
+                                        ToolTipService.ToolTip="{x:Bind local:SettingsFiltersTab.GetRemoveResolutionLabel((x:String))}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="{x:Bind}" />
+                                        <FontIcon Glyph="{StaticResource GlyphRemove}" FontSize="10" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Spacing="{StaticResource Space8}" Visibility="{x:Bind ViewModel.CoordinateResolutionFilterEnabled, Mode=OneWay}">
+                        <Grid ColumnSpacing="{StaticResource Space8}" HorizontalAlignment="Left" MaxWidth="360">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CoordinateResolutionInput" x:Uid="Settings_CoordResolutionInput" MinWidth="140"
+                                     KeyDown="CoordinateResolutionInput_KeyDown" TextChanged="ResolutionInput_TextChanged" />
+                            <Button x:Uid="Settings_AddSize" Grid.Column="1" Click="AddCoordinateResolution_Click" />
+                        </Grid>
+                        <TextBlock x:Name="CoordinateResolutionError" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                   TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Uid="Settings_SceneTagsHeader" Margin="0,20,0,4" Style="{StaticResource SectionTitleTextBlockStyle}" />
+            <Border Style="{StaticResource FilterCardStyle}">
+                <StackPanel Spacing="{StaticResource Space12}">
+                    <Grid ColumnSpacing="{StaticResource Space12}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xEA86;" FontSize="20" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
+                            <TextBlock x:Uid="Settings_PluginHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind GetPluginAnalysisSummary(ViewModel.PluginAnalysisEnabled), Mode=OneWay}"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="Settings_PluginAnalysisToggle" Grid.Column="2" VerticalAlignment="Center"
+                                      IsOn="{x:Bind ViewModel.PluginAnalysisEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="SettingsPluginAnalysisToggle" OnContent="" OffContent="" MinWidth="0" />
+                    </Grid>
+                    <TextBlock x:Uid="Settings_PluginDesc" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel Spacing="{StaticResource Space12}">
+                        <appControls:WrapPanel Spacing="{StaticResource Space8}">
+                            <Button
+                                Command="{x:Bind ViewModel.ScanMissingMetadataCommand}"
+                                IsEnabled="{x:Bind CanScanMetadata(ViewModel.PluginAnalysisEnabled, GalleryViewModel.IsNotParsingMetadata), Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                    <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE895;" />
+                                    <TextBlock x:Uid="Settings_ScanMissing" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                Command="{x:Bind ViewModel.RescanMetadataCommand}"
+                                IsEnabled="{x:Bind CanScanMetadata(ViewModel.PluginAnalysisEnabled, GalleryViewModel.IsNotParsingMetadata), Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                    <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphRefresh}" />
+                                    <TextBlock x:Uid="Settings_RescanAll" />
+                                </StackPanel>
+                            </Button>
+                        </appControls:WrapPanel>
+                        <StackPanel
+                            x:Name="MetadataScanProgressPanel"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource Space8}"
+                            VerticalAlignment="Center"
+                            x:Load="{x:Bind GalleryViewModel.IsParsingMetadata, Mode=OneWay}"
+                            Visibility="{x:Bind GalleryViewModel.IsParsingMetadata, Mode=OneWay}">
+                            <ProgressRing Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" IsActive="True" />
+                            <TextBlock x:Uid="Settings_ScanProgress" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind GalleryViewModel.PendingMetadataCount, Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!--  Missing-mod check: reads the games' mods folders and lists, in a
+                  card's details, the zipmods it needs that are not installed.  -->
+            <Border Style="{StaticResource FilterCardStyle}" Margin="0,8,0,0">
+                <StackPanel Spacing="{StaticResource Space12}">
+                    <Grid ColumnSpacing="{StaticResource Space12}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE74C;" FontSize="20" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
+                            <TextBlock x:Uid="Settings_ModAnalysisHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind GetModAnalysisSummary(ViewModel.ModAnalysisEnabled), Mode=OneWay}"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="Settings_ModAnalysisToggle" Grid.Column="2" VerticalAlignment="Center"
+                                      IsOn="{x:Bind ViewModel.ModAnalysisEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="SettingsModAnalysisToggle" OnContent="" OffContent="" MinWidth="0" />
+                    </Grid>
+                    <TextBlock x:Uid="Settings_ModAnalysisDesc" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">
+                        <Button
+                            AutomationProperties.AutomationId="SettingsRescanModsButton"
+                            Command="{x:Bind ViewModel.RescanModsCommand}"
+                            IsEnabled="{x:Bind CanRescanMods(ViewModel.ModAnalysisEnabled, ViewModel.IsRescanningMods), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphRefresh}" />
+                                <TextBlock x:Uid="Settings_RescanMods" />
+                            </StackPanel>
+                        </Button>
+                        <ProgressRing x:Name="ModRescanProgressRing" Width="{StaticResource RingSize}" Height="{StaticResource RingSize}" VerticalAlignment="Center"
+                                      x:Load="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}"
+                                      IsActive="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}"
+                                      Visibility="{x:Bind ViewModel.IsRescanningMods, Mode=OneWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!--  Studio companion: keeps UserData\SceneGallery\index.json in each game
+                  install for the CharaStudio plugin, and applies what it sends back.  -->
+            <Border Style="{StaticResource FilterCardStyle}" Margin="0,8,0,0">
+                <StackPanel Spacing="{StaticResource Space12}">
+                    <Grid ColumnSpacing="{StaticResource Space12}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE7FC;" FontSize="20" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
+                            <TextBlock x:Uid="Settings_StudioCompanionHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind GetStudioCompanionSummary(ViewModel.StudioCompanionEnabled), Mode=OneWay}"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Uid="Settings_StudioCompanionToggle" Grid.Column="2" VerticalAlignment="Center"
+                                      IsOn="{x:Bind ViewModel.StudioCompanionEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="SettingsStudioCompanionToggle" OnContent="" OffContent="" MinWidth="0" />
+                    </Grid>
+                    <TextBlock x:Uid="Settings_StudioCompanionDesc" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

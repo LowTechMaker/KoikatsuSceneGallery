@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="KoikatsuSceneGallery.Controls.Settings.SettingsAdvancedTab"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:appControls="using:KoikatsuSceneGallery.Controls"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Styles/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <ScrollViewer Style="{StaticResource SettingsScrollStyle}">
+        <StackPanel Spacing="{StaticResource Space8}">
+
+            <!-- Cache Section -->
+            <TextBlock
+                x:Uid="Settings_CacheHeader"
+                Margin="1,0,0,4"
+                Style="{StaticResource SectionTitleTextBlockStyle}" />
+
+            <controls:SettingsCard
+                x:Uid="SC_CacheFolder"
+                AutomationProperties.AutomationId="SettingsCacheFolderCard">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="{StaticResource GlyphFolder}" />
+                </controls:SettingsCard.HeaderIcon>
+                <TextBlock
+                    MaxWidth="400"
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind ViewModel.CacheFolderDisplay, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.CacheFolderDisplay, Mode=OneWay}" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Uid="SC_CacheUsage">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7F1;" />
+                </controls:SettingsCard.HeaderIcon>
+                <StackPanel Spacing="{StaticResource Space8}">
+                    <TextBlock Text="{x:Bind ViewModel.CacheUsageText, Mode=OneWay}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button x:Uid="Settings_RefreshCache" Command="{x:Bind ViewModel.RefreshCacheUsageCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanManageCache, Mode=OneWay}" HorizontalAlignment="Right" />
+                </StackPanel>
+            </controls:SettingsCard>
+
+            <controls:SettingsCard
+                x:Uid="SC_CacheActions"
+                IsEnabled="{x:Bind ViewModel.CanManageCache, Mode=OneWay}"
+                AutomationProperties.AutomationId="SettingsCacheActionsCard">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE90F;" />
+                </controls:SettingsCard.HeaderIcon>
+                <appControls:WrapPanel Spacing="{StaticResource Space8}">
+                    <Button Command="{x:Bind ViewModel.ChangeCacheFolderCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE8DA;" />
+                            <TextBlock x:Uid="Settings_ChangeFolder" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.ResetCacheFolderCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="&#xE777;" />
+                            <TextBlock x:Uid="Settings_ResetDefault" />
+                        </StackPanel>
+                    </Button>
+                    <Button Click="ClearCache_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                            <FontIcon FontSize="{StaticResource IconSize}" Glyph="{StaticResource GlyphDelete}" />
+                            <TextBlock x:Uid="Settings_ClearCache" />
+                        </StackPanel>
+                    </Button>
+                </appControls:WrapPanel>
+            </controls:SettingsCard>
+
+            <ProgressBar x:Name="CacheBusyProgressBar" IsIndeterminate="True"
+                         x:Load="{x:Bind ViewModel.IsCacheBusy, Mode=OneWay}"
+                         Visibility="{x:Bind ViewModel.IsCacheBusy, Mode=OneWay}" />
+            <InfoBar x:Name="CacheResultInfoBar" IsOpen="{x:Bind ViewModel.HasCacheResult, Mode=OneWay}" IsClosable="False"
+                     x:Load="{x:Bind ViewModel.HasCacheResult, Mode=OneWay}"
+                     Severity="{x:Bind ViewModel.CacheResultSeverity, Mode=OneWay}"
+                     Message="{x:Bind ViewModel.CacheResultMessage, Mode=OneWay}"
+                     AutomationProperties.AutomationId="SettingsCacheResult" />
+
+            <!-- Cache Buffer Section -->
+            <TextBlock
+                x:Uid="Settings_AdvancedHeader"
+                Margin="1,28,0,4"
+                Style="{StaticResource SectionTitleTextBlockStyle}" />
+
+            <controls:SettingsCard
+                x:Uid="SC_CacheBuffer"
+                AutomationProperties.AutomationId="SettingsCacheBufferCard">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7F8;" />
+                </controls:SettingsCard.HeaderIcon>
+                <NumberBox
+                    AutomationProperties.AutomationId="SettingsCacheBufferNumberBox"
+                    MinWidth="160"
+                    LargeChange="1"
+                    Maximum="40"
+                    Minimum="1"
+                    SmallChange="0.5"
+                    SpinButtonPlacementMode="Inline"
+                    Value="{x:Bind ViewModel.CacheLength, Mode=TwoWay}" />
+            </controls:SettingsCard>
+
+            <InfoBar
+                x:Uid="Settings_CacheBufferWarning"
+                Margin="0,4,0,0"
+                IsClosable="False"
+                IsOpen="True"
+                Severity="Warning" />
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -77,23 +77,43 @@ public class SettingsSearchIndexTests
     [Fact]
     public void TheIndexMatchesTheSettingsPage()
     {
-        var xaml = File.ReadAllText(Path.Combine(RepoRoot(), "Pages", "SettingsPage.xaml"));
+        var repoRoot = RepoRoot();
+        var xaml = File.ReadAllText(Path.Combine(repoRoot, "Pages", "SettingsPage.xaml"));
         var tabStarts = Regex.Matches(xaml, @"<appControls:SettingsTab\b").Select(m => m.Index).Append(xaml.Length).ToArray();
         Assert.Equal(SettingsSearchIndex.TabKeys.Count, tabStarts.Length - 1);
 
+        var referencedTabs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var onPage = new HashSet<(string, int, bool)>();
         for (var tab = 0; tab < tabStarts.Length - 1; tab++)
         {
             var section = xaml[tabStarts[tab]..tabStarts[tab + 1]];
-            foreach (Match m in Regex.Matches(section, @"<controls:Settings(?:Card|Expander)\s[^>]*?x:Uid=""([^""]+)""", RegexOptions.Singleline))
-                onPage.Add((m.Groups[1].Value, tab, true));
-            foreach (Match m in Regex.Matches(section, @"<TextBlock\s[^>]*?x:Uid=""([A-Za-z_]+Header)""", RegexOptions.Singleline))
-                onPage.Add((m.Groups[1].Value, tab, false));
+            CollectEntries(section, tab, onPage);
+            foreach (Match control in Regex.Matches(section, @"<settingsControls:(Settings\w+Tab)\b"))
+            {
+                var fileName = $"{control.Groups[1].Value}.xaml";
+                referencedTabs.Add(fileName);
+                var tabXaml = File.ReadAllText(Path.Combine(repoRoot, "Controls", "Settings", fileName));
+                CollectEntries(tabXaml, tab, onPage);
+            }
         }
+
+        var tabFilesOnDisk = Directory.GetFiles(Path.Combine(repoRoot, "Controls", "Settings"), "Settings*Tab.xaml")
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(tabFilesOnDisk, referencedTabs);
 
         var indexed = SettingsSearchIndex.Entries.Select(e => (e.Uid, e.Tab, e.IsCard)).ToHashSet();
         Assert.Empty(onPage.Except(indexed));
         Assert.Empty(indexed.Except(onPage));
+    }
+
+    private static void CollectEntries(string xaml, int tab, HashSet<(string, int, bool)> results)
+    {
+        foreach (Match m in Regex.Matches(xaml, @"<controls:Settings(?:Card|Expander)\s[^>]*?x:Uid=""([^""]+)""", RegexOptions.Singleline))
+            results.Add((m.Groups[1].Value, tab, true));
+        foreach (Match m in Regex.Matches(xaml, @"<TextBlock\s[^>]*?x:Uid=""([A-Za-z_]+Header)""", RegexOptions.Singleline))
+            results.Add((m.Groups[1].Value, tab, false));
     }
 
     [Fact]
