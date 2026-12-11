@@ -8,7 +8,12 @@
 2. **背景工作推播化**：耗時或可取消工作一律透過 DI `IBackgroundActivityCenter.Begin(...)` / `Report(...)` 回報（`MainWindow.Activity.cs` 僅為純消費者，禁止硬編碼訂閱服務事件或漏退訂）；`Changed` 事件必須在 lock 外觸發，分塊 I/O 須檢查 `CancellationToken` 並清理半成品。
 3. **生命週期與優雅關閉**：持有佇列、計時器、`FileSystemWatcher`、`SemaphoreSlim` 或背景任務的服務須實作 `StopAsync()`/`FlushAsync()` 與 `IDisposable` 並註冊進 `App.xaml.cs` 的 `ShutdownCoordinator`（或於 `MainWindow.Closed` 明確 `Dispose()`）；用 `AsyncOperationDrain` 追蹤進行中操作，終態發布須在資源／`CancellationTokenSource` 釋放（`End(cts)`）之後；啟動期背景任務一律傳入 `App.AppShutdownToken`（`Closed` 只 `SignalShutdown()`，不提前 `Dispose` CTS）。
 4. **原子寫入與防抖落盤**：整檔寫入一律使用 `AtomicFileReplace` / `AtomicJsonFile` / `AtomicTextFile`（GUID 暫存檔 + `WriteThrough` + 暫時性失敗退避重試），禁止固定 `*.tmp` 與無重試 `File.Move`；高頻存檔一律經 `AsyncDebouncedSaver` 合併並接軌 `FlushAsync()`，禁用 `.GetAwaiter().GetResult()` 同步阻塞寫檔；非明確要求勿改動 `src/SceneGallery.PluginCore/`。
-5. **分層與非同步事件安全**：`KoikatsuSceneGallery.Core` 及純 `net10.0` 基礎設施禁止引用 UI（`Microsoft.UI.*`、`Windows.*`、`UiText`、`App.Services`）；`*.xaml.cs`/`Controls` 禁做同步磁碟 I/O；`async void` 須包 `UiEventGuard.Run`，fire-and-forget 須呼叫 `.Observe(_logger, op)`；事件訂閱於 `Closed`/`OnNavigatedFrom` 成對退訂，`TryEnqueue` 內再檢釋放狀態。
+5. **分層與非同步事件安全**：`KoikatsuSceneGallery.Core` 及純 `net10.0` 基礎設施禁止引用 UI（`Microsoft.UI.*`、`Windows.*`、`UiText`、`App.Services`）；`*.xaml.cs`、`Controls` 與 `ViewModels` 禁做同步磁碟 I/O（由 `ViewModelSyncIoBoundaryTests` 把關）；`async void` 須包 `UiEventGuard.Run`，fire-and-forget 須呼叫 `.Observe(_logger, op)`；事件訂閱於 `Closed`/`OnNavigatedFrom` 成對退訂，`TryEnqueue` 內再檢釋放狀態。
+   - **Code-behind / ViewModel 純規則下放原則**：UI 層中的純商業規則、格式化或計算邏輯不專開大搬遷，日後修改到下列熱點檔案時順手下放至 `KoikatsuSceneGallery.Core`：
+     - `ImportPage.xaml.cs`、`ImportPage.AuthorCheck.cs`
+     - `LauncherPage.Tools.cs`（`FormatDuration`、`FormatWhen`）、`LauncherPage.xaml.cs`（`ScreenPixels`）
+     - `RandomDiscoveryPage.xaml.cs`（`Append`、`DealJoker`）
+     - `ModUpdatesViewModel`、`SettingsPage.Plugins.cs`、`AuthorsViewModel`、`UsageAnalyticsViewModel`、`HomeViewModel`
 6. **三語資源與換行符**：UI 字串異動須同步更新 `src/KoikatsuSceneGallery/Strings/{en-US,zh-Hant,zh-Hans}/Resources.resw`（受 `ResourceParityTests` 把關）；所有專案文字檔一律保持 CRLF（`\r\n`）。
 7. **目錄結構規則**：
    - `src/` 放置所有產品程式碼：主產品（GPL-3.0）`src/KoikatsuSceneGallery`（WinUI App）與 `src/KoikatsuSceneGallery.Core`（純 `net10.0` 核心邏輯），以及外掛平台套件（MIT 授權，各自保留獨立 `LICENSE` 與 NuGet 打包流程）`src/SceneGallery.PluginSdk` 與 `src/SceneGallery.PluginCore`。
