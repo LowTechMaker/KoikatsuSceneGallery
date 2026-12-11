@@ -14,6 +14,8 @@
      - `LauncherPage.Tools.cs`（`FormatDuration`、`FormatWhen`）、`LauncherPage.xaml.cs`（`ScreenPixels`）
      - `RandomDiscoveryPage.xaml.cs`（`Append`、`DealJoker`）
      - `ModUpdatesViewModel`、`SettingsPage.Plugins.cs`、`AuthorsViewModel`、`UsageAnalyticsViewModel`、`HomeViewModel`
+   - **僅剩測試呼叫的方法（15 項，日後再檢視去留；明細見本機 `docs/handoffs/test-only-methods-audit.md`）**：
+     - `SettingsService.LoadLanguageSync`、`UsageRecordService.DrainAsync`、`BrowserProfileService.LeaseCount` / `ProfileFor`、`CardStateStore.MarkUsedAsync`、`DetailNavigationHelper.FindAdjacentOnRemoval` / `RefreshAfterReload`、`CopySuffix.AreCopiesOfOneName`、`CardOriginNavPolicy.ShowLocalSources`、`CollapseFlightGeometry.OrderByDistance` / `UniformScale`、`AccentRamp.ToHex`、`LocalSourceIdentity.FormatFolderId`、`ImportDestinationPolicy.IsDuplicateFilename`、`ImportReviewWorkspace.ToggleSectionOnly`
 6. **三語資源與換行符**：UI 字串異動須同步更新 `src/KoikatsuSceneGallery/Strings/{en-US,zh-Hant,zh-Hans}/Resources.resw`（受 `ResourceParityTests` 把關）；所有專案文字檔一律保持 CRLF（`\r\n`）。
 7. **目錄結構規則**：
    - `src/` 放置所有產品程式碼：主產品（GPL-3.0）`src/KoikatsuSceneGallery`（WinUI App）與 `src/KoikatsuSceneGallery.Core`（純 `net10.0` 核心邏輯），以及外掛平台套件（MIT 授權，各自保留獨立 `LICENSE` 與 NuGet 打包流程）`src/SceneGallery.PluginSdk` 與 `src/SceneGallery.PluginCore`。
