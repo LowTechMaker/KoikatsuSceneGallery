@@ -11,7 +11,7 @@ foreach ($plugin in $plugins) {
 }
 & (Join-Path $repoRoot 'scripts/Test-PluginPackages.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'Source package validation failed.' }
-& dotnet test (Join-Path $repoRoot 'PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj') -c Release `
+& dotnet test (Join-Path $repoRoot 'tests/PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj') -c Release `
     --artifacts-path (Join-Path $validationRoot 'common') "-p:RestoreConfigFile=$config" `
     "-p:RestorePackagesPath=$(Join-Path $validationRoot 'common-packages')" --logger trx --results-directory (Join-Path $validationRoot 'common-results')
 if ($LASTEXITCODE -ne 0) { throw 'Shared lifecycle tests failed.' }

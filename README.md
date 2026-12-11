@@ -84,10 +84,10 @@ Requires Windows 10/11 (x64) and the **.NET 10 SDK**:
 dotnet build KoikatsuSceneGallery.sln -p:Platform=x64 -p:BuildLocalPlugins=false
 
 # Run headless Core unit tests
-dotnet test KoikatsuSceneGallery.Tests/KoikatsuSceneGallery.Tests.csproj
+dotnet test tests/KoikatsuSceneGallery.Tests/KoikatsuSceneGallery.Tests.csproj
 
 # Run Windows integration tests
-dotnet test KoikatsuSceneGallery.IntegrationTests/KoikatsuSceneGallery.IntegrationTests.csproj
+dotnet test tests/KoikatsuSceneGallery.IntegrationTests/KoikatsuSceneGallery.IntegrationTests.csproj
 ```
 
 ---

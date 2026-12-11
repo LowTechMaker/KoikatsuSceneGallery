@@ -49,13 +49,13 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - name: Test PluginCore
-        run: dotnet test KoikatsuSceneGallery/PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release
+        run: dotnet test KoikatsuSceneGallery/tests/PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release
 
       - name: Test Core
-        run: dotnet test KoikatsuSceneGallery/KoikatsuSceneGallery.Tests/KoikatsuSceneGallery.Tests.csproj -c Release
+        run: dotnet test KoikatsuSceneGallery/tests/KoikatsuSceneGallery.Tests/KoikatsuSceneGallery.Tests.csproj -c Release
 
       - name: Test Integration
-        run: dotnet test KoikatsuSceneGallery/KoikatsuSceneGallery.IntegrationTests/KoikatsuSceneGallery.IntegrationTests.csproj -c Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -p:SelfContained=true
+        run: dotnet test KoikatsuSceneGallery/tests/KoikatsuSceneGallery.IntegrationTests/KoikatsuSceneGallery.IntegrationTests.csproj -c Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -p:SelfContained=true
 
       - name: Publish application x64
         shell: pwsh
