@@ -1,0 +1,24 @@
+# Default text handling: Windows/.NET repository keeps CRLF for project files.
+* text=auto eol=crlf
+
+# Frontend site, GitHub workflows, and shell scripts use LF.
+site/** text eol=lf
+.github/workflows/*.yml text eol=lf
+.github/dependabot.yml text eol=lf
+*.sh text eol=lf
+
+# Binary assets and packages
+*.png binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
+*.zipmod binary
+*.nupkg binary
+*.snupkg binary
+*.dll binary
+*.exe binary
+*.pdb binary
+*.binlog binary

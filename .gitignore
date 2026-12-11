@@ -58,8 +58,7 @@ Generated\ Files/
 
 # Local sample/comparison cards (personal data, not for version control)
 compare/
-.claude/*
-!.claude/skills/
+/.claude/
 .codex-remote-attachments/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
@@ -72,12 +71,10 @@ compare/
 /CLAUDE.md
 /.agents/
 /.codex/
-/docs/*
-# Versioned engineering contracts; unrelated local work notes remain ignored.
-!/docs/app-conventions.md
-!/docs/plugin-conventions.md
-!/docs/plugin-architecture.md
-!/docs/plugin-refactor-handoff.md
+/.opencode/
+/.trail/
+/docs/handoffs/
+/docs/tasks/
 # Temporary test artifacts (local only; never tracked).
 .tmp-fast/
 animate_test/
