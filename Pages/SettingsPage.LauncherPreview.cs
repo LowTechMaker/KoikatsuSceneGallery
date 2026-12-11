@@ -115,15 +115,13 @@ public sealed partial class SettingsPage
     /// </summary>
     private void UpdateLauncherPreview(GameInstallation install)
     {
-        if (_launcherSettings is not { } launcher) return;
         LauncherPreview.PictureSource ??= PreviewWallPicture;
 
         var previous = Interlocked.Exchange(ref _previewCts, new CancellationTokenSource());
         previous?.Cancel();
         previous?.Dispose();
         var ct = _previewCts!.Token;
-        var logger = App.Services.GetRequiredService<IAppLogger>();
-        UpdateLauncherPreviewAsync(launcher, install, ct).Observe(logger, "Settings.LauncherPreview");
+        UpdateLauncherPreviewAsync(_launcherSettings, install, ct).Observe(_logger, "Settings.LauncherPreview");
     }
 
     private async Task UpdateLauncherPreviewAsync(LauncherService launcher, GameInstallation install, CancellationToken ct)
@@ -163,19 +161,17 @@ public sealed partial class SettingsPage
     /// <summary>The library's scene cards that already have a thumbnail; the same list while the count holds.</summary>
     private IReadOnlyList<string> PreviewWallThumbnails()
     {
-        var gallery = App.Services.GetRequiredService<GalleryViewModel>();
-        if (gallery.Cards.Count == _previewWallCardCount && _previewWallThumbnails.Count > 0) return _previewWallThumbnails;
-        _previewWallCardCount = gallery.Cards.Count;
-        _previewWallThumbnails = [.. gallery.Cards
+        if (_gallery.Cards.Count == _previewWallCardCount && _previewWallThumbnails.Count > 0) return _previewWallThumbnails;
+        _previewWallCardCount = _gallery.Cards.Count;
+        _previewWallThumbnails = [.. _gallery.Cards
             .Select(card => card.ThumbnailPath)
             .OfType<string>()
             .Take(PreviewWallCards)];
         return _previewWallThumbnails;
     }
 
-    private static Microsoft.UI.Xaml.Media.ImageSource? PreviewWallPicture(string thumbnail, int decodeWidth)
-        => App.Services.GetRequiredService<ThumbnailBitmapCache>()
-            .GetOrCreate(thumbnail, decodeWidth, DecodePixelType.Logical, "Settings.LauncherPreviewWall");
+    private Microsoft.UI.Xaml.Media.ImageSource? PreviewWallPicture(string thumbnail, int decodeWidth)
+        => _bitmapCache.GetOrCreate(thumbnail, decodeWidth, DecodePixelType.Logical, "Settings.LauncherPreviewWall");
 
     /// <summary>Leaving the page: no read, timer or frame hook outlives it; a slider change still pending is saved.</summary>
     private void StopLauncherPreview()

@@ -11,6 +11,13 @@ namespace KoikatsuSceneGallery.Pages;
 
 public sealed partial class SettingsPage : Page
 {
+    private readonly IAppLogger _logger;
+    private readonly PluginService _pluginService;
+    private readonly IDialogService _dialogs;
+    private readonly LauncherService _launcherSettings;
+    private readonly GalleryViewModel _gallery;
+    private readonly ThumbnailBitmapCache _bitmapCache;
+
     public SettingsViewModel ViewModel { get; }
 
     public SettingsTabLoadState TabLoad { get; } = new();
@@ -24,13 +31,19 @@ public sealed partial class SettingsPage : Page
     {
         NavigationCacheMode = NavigationCacheMode.Required;
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _pluginService = App.Services.GetRequiredService<PluginService>();
+        _dialogs = App.Services.GetRequiredService<IDialogService>();
+        _launcherSettings = App.Services.GetRequiredService<LauncherService>();
+        _gallery = App.Services.GetRequiredService<GalleryViewModel>();
+        _bitmapCache = App.Services.GetRequiredService<ThumbnailBitmapCache>();
         InitializeComponent();
         RefreshPluginItems();
-        App.Services.GetRequiredService<PluginService>().PluginsChanged += OnPluginsChanged;
+        _pluginService.PluginsChanged += OnPluginsChanged;
         Loaded += (_, _) =>
         {
-            App.Services.GetRequiredService<PluginService>().PluginsChanged -= OnPluginsChanged;
-            App.Services.GetRequiredService<PluginService>().PluginsChanged += OnPluginsChanged;
+            _pluginService.PluginsChanged -= OnPluginsChanged;
+            _pluginService.PluginsChanged += OnPluginsChanged;
             RefreshPluginItems();
             if (_pendingTarget is { } pending)
             {
@@ -38,7 +51,7 @@ public sealed partial class SettingsPage : Page
                 ShowTarget(pending);
             }
         };
-        Unloaded += (_, _) => App.Services.GetRequiredService<PluginService>().PluginsChanged -= OnPluginsChanged;
+        Unloaded += (_, _) => _pluginService.PluginsChanged -= OnPluginsChanged;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -58,11 +71,11 @@ public sealed partial class SettingsPage : Page
         if (!_isLoaded)
         {
             _isLoaded = true;
-            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.Navigate", ViewModel.LoadAsync);
+            UiEventGuard.Run(_logger, "Settings.Navigate", ViewModel.LoadAsync);
         }
         else
         {
-            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RefreshCache", async () =>
+            UiEventGuard.Run(_logger, "Settings.RefreshCache", async () =>
             {
                 if (ViewModel.RefreshCacheUsageCommand.CanExecute(null))
                 {

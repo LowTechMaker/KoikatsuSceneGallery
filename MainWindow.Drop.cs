@@ -59,7 +59,7 @@ public sealed partial class MainWindow
         if (e.Handled || !AcceptsWindowDrop(e)) return;
         e.Handled = true;
         var deferral = e.GetDeferral();
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Window.Drop", async () =>
+        UiEventGuard.Run(_logger, "Window.Drop", async () =>
         {
             try
             {

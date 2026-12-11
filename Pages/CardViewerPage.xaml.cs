@@ -26,6 +26,7 @@ namespace KoikatsuSceneGallery.Pages;
 /// </remarks>
 public sealed partial class CardViewerPage : Page
 {
+    private readonly LibraryRegistry _libraries = App.Services.GetRequiredService<LibraryRegistry>();
     private readonly CardLoupe _loupe = new();
     private readonly CardInspector _inspector = new() { Width = UiMetrics.InspectorWidth, Margin = new Thickness(UiMetrics.PaneGap, 0, 0, 0) };
     private BrowseContext? _context;
@@ -84,9 +85,8 @@ public sealed partial class CardViewerPage : Page
             return;
         }
         _context = BrowseContexts.From(e.Parameter);
-        var libraries = App.Services.GetRequiredService<LibraryRegistry>();
         // Neighbours as they are now: a card renamed or removed since is not offered.
-        var cards = _context.CurrentCards(libraries).ToList();
+        var cards = _context.CurrentCards(_libraries).ToList();
         var index = cards.FindIndex(c => string.Equals(c.FilePath, card.FilePath, StringComparison.OrdinalIgnoreCase));
         if (index < 0)
         {
@@ -94,7 +94,7 @@ public sealed partial class CardViewerPage : Page
             index = 0;
         }
         // The filmstrip asks for thumbnails the gallery may have cancelled when it was left.
-        libraries.ForCard(card).ViewModel.ActivateThumbnailRequests();
+        _libraries.ForCard(card).ViewModel.ActivateThumbnailRequests();
         _loupe.Open(cards, index);
     }
 

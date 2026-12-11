@@ -61,8 +61,7 @@ public sealed partial class MainWindow
     {
         if (_syncingRatingToggles || sender is not ToggleButton { Tag: string tag } button) return;
         if (!Enum.TryParse<RatingSet>(tag, out var rating)) return;
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        if (button.IsChecked != true && RatingFilterRule.IsLast(settings.RatingFilter, rating))
+        if (button.IsChecked != true && RatingFilterRule.IsLast(_settings.RatingFilter, rating))
         {
             _syncingRatingToggles = true;
             button.IsChecked = true;
@@ -74,7 +73,7 @@ public sealed partial class MainWindow
             }
             return;
         }
-        settings.RatingFilter = RatingFilterRule.Toggle(settings.RatingFilter, rating);
+        _settings.RatingFilter = RatingFilterRule.Toggle(_settings.RatingFilter, rating);
         // Shown at once; ApplyRatingFilter follows through the settings event.
         PaintRatingToggle(button);
     }
@@ -96,9 +95,8 @@ public sealed partial class MainWindow
     /// </summary>
     private void ApplyRatingFilter()
     {
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
         UpdateRatingFilterLayout();
-        var set = RatingFilterRule.Effective(enabled: true, settings.RatingFilter);
+        var set = RatingFilterRule.Effective(enabled: true, _settings.RatingFilter);
         _syncingRatingToggles = true;
         foreach (var (button, rating, label, _, _) in RatingToggles)
         {
@@ -117,7 +115,7 @@ public sealed partial class MainWindow
             }
         }
         _syncingRatingToggles = false;
-        App.Services.GetRequiredService<GalleryViewModel>().RatingFilter = settings.EffectiveRatingFilter;
+        _gallery.RatingFilter = _settings.EffectiveRatingFilter;
     }
 
     /// <summary>
@@ -127,7 +125,7 @@ public sealed partial class MainWindow
     private void UpdateRatingFilterLayout()
     {
         if (RatingFilterFrame is null) return;
-        var enabled = App.Services.GetRequiredService<SettingsViewModel>().RatingFilterEnabled;
+        var enabled = _settings.RatingFilterEnabled;
         // The launcher has nothing to filter: the segments step aside there.
         RatingFilterFrame.Visibility = enabled && !_launcherChrome ? Visibility.Visible : Visibility.Collapsed;
     }

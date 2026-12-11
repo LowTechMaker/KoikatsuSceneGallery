@@ -11,12 +11,16 @@ namespace KoikatsuSceneGallery.Controls.Settings;
 
 public sealed partial class SettingsFiltersTab : UserControl
 {
+    private readonly IAppLogger _logger;
+
     public SettingsViewModel ViewModel { get; }
-    public GalleryViewModel GalleryViewModel => App.Services.GetRequiredService<GalleryViewModel>();
+    public GalleryViewModel GalleryViewModel { get; }
 
     public SettingsFiltersTab()
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
+        GalleryViewModel = App.Services.GetRequiredService<GalleryViewModel>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
         InitializeComponent();
     }
 
@@ -42,12 +46,12 @@ public sealed partial class SettingsFiltersTab : UserControl
         => UiText.Get(enabled ? "Settings_StudioCompanionEnabled" : "Settings_StudioCompanionDisabled");
 
     private void AddResolution_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.AddResolution", TryAddResolution);
+        => UiEventGuard.Run(_logger, "Settings.AddResolution", TryAddResolution);
 
     private void ResolutionInput_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Enter)
-            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.AddResolution", TryAddResolution);
+            UiEventGuard.Run(_logger, "Settings.AddResolution", TryAddResolution);
     }
 
     private async Task TryAddResolution()
@@ -91,19 +95,19 @@ public sealed partial class SettingsFiltersTab : UserControl
     }
 
     private void RemoveResolution_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveResolution", async () =>
+        => UiEventGuard.Run(_logger, "Settings.RemoveResolution", async () =>
         {
             if (sender is Button button && button.CommandParameter is string resolution)
                 await ViewModel.RemoveResolutionCommand.ExecuteAsync(resolution);
         });
 
     private void AddCharacterResolution_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.AddCharacterResolution", TryAddCharacterResolution);
+        => UiEventGuard.Run(_logger, "Settings.AddCharacterResolution", TryAddCharacterResolution);
 
     private void CharacterResolutionInput_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Enter)
-            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.AddCharacterResolution", TryAddCharacterResolution);
+            UiEventGuard.Run(_logger, "Settings.AddCharacterResolution", TryAddCharacterResolution);
     }
 
     private async Task TryAddCharacterResolution()
@@ -113,12 +117,12 @@ public sealed partial class SettingsFiltersTab : UserControl
     }
 
     private void AddCoordinateResolution_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.AddCoordinateResolution", TryAddCoordinateResolution);
+        => UiEventGuard.Run(_logger, "Settings.AddCoordinateResolution", TryAddCoordinateResolution);
 
     private void CoordinateResolutionInput_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Enter)
-            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.AddCoordinateResolution", TryAddCoordinateResolution);
+            UiEventGuard.Run(_logger, "Settings.AddCoordinateResolution", TryAddCoordinateResolution);
     }
 
     private async Task TryAddCoordinateResolution()
@@ -128,14 +132,14 @@ public sealed partial class SettingsFiltersTab : UserControl
     }
 
     private void RemoveCoordinateResolution_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveCoordinateResolution", async () =>
+        => UiEventGuard.Run(_logger, "Settings.RemoveCoordinateResolution", async () =>
         {
             if (sender is Button button && button.CommandParameter is string resolution)
                 await ViewModel.RemoveCoordinateResolutionCommand.ExecuteAsync(resolution);
         });
 
     private void RemoveCharacterResolution_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveCharacterResolution", async () =>
+        => UiEventGuard.Run(_logger, "Settings.RemoveCharacterResolution", async () =>
         {
             if (sender is Button button && button.CommandParameter is string resolution)
                 await ViewModel.RemoveCharacterResolutionCommand.ExecuteAsync(resolution);

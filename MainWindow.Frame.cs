@@ -105,7 +105,7 @@ public sealed partial class MainWindow
         if (!SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0,
                 SwpNoSize | SwpNoMove | SwpNoZOrder | SwpNoActivate | SwpNoOwnerZOrder | SwpFrameChanged))
         {
-            App.Services.GetRequiredService<Services.IAppLogger>().LogError(
+            _logger.LogError(
                 "MainWindow.RefreshFrame", new COMException("SetWindowPos failed", Marshal.GetLastPInvokeError()));
         }
     }

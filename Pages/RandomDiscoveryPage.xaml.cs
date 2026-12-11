@@ -18,6 +18,7 @@ public sealed partial class RandomDiscoveryPage : Page
 {
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
     private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
+    private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
     private readonly DiscoveryShuffle<string> _shuffle = new(Random.Shared, StringComparer.OrdinalIgnoreCase);
     private readonly DiscoveryCollection _items;
     private readonly GalleryLayoutEngine _layout;
@@ -309,7 +310,7 @@ public sealed partial class RandomDiscoveryPage : Page
         if (!_active) return;
         if (_loading) { _reloadRequested = true; return; }
         _reloadRequested = false;
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Discovery.Load", async () =>
+        UiEventGuard.Run(_logger, "Discovery.Load", async () =>
         {
             _loading = true;
             if (ErrorBar is not null) ErrorBar.IsOpen = false;
@@ -317,7 +318,7 @@ public sealed partial class RandomDiscoveryPage : Page
             try { await _gallery.LoadCardsCommand.ExecuteAsync(null); }
             catch (Exception ex)
             {
-                App.Services.GetRequiredService<IAppLogger>().LogError("Discovery.Load", ex);
+                _logger.LogError("Discovery.Load", ex);
                 if (FindName(nameof(ErrorBar)) is InfoBar errorBar)
                     errorBar.IsOpen = true;
             }

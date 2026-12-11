@@ -22,7 +22,7 @@ public sealed partial class MainWindow
 
     private void ApplyNavVisibility()
     {
-        var vm = App.Services.GetRequiredService<SettingsViewModel>();
+        var vm = _settings;
         SetNavItemVisibility("gallery", vm.ShowGalleryNav);
         SetNavItemVisibility("characters", vm.ShowCharactersNav);
         SetNavItemVisibility("coordinates", vm.ShowCoordinatesNav);
@@ -39,15 +39,14 @@ public sealed partial class MainWindow
         // actually there.
         // Without the plugin at all, the entry stays and explains itself
         // instead (CardOriginNavPolicy.Authors).
-        var capabilities = App.Services.GetRequiredService<PluginService>().Capabilities;
-        var tagCloud = App.Services.GetRequiredService<TagCloudService>();
-        var authors = App.Services.GetRequiredService<AuthorsViewModel>().ProvidersWithAuthors;
+        var capabilities = _pluginService.Capabilities;
+        var authors = _authors.ProvidersWithAuthors;
         _authorsEntry = CardOriginNavPolicy.Authors(
             vm.EffectiveBrowseOrigin,
             PlatformAvailability.HasAny(capabilities.All<IAuthorSource>().Select(provider => provider.ProviderId)),
             authors);
         _tagsEntry = CardOriginNavPolicy.Tags(
-            vm.EffectiveBrowseOrigin, tagCloud.HasAnyPlatform, tagCloud.PlatformsOfferingTags);
+            vm.EffectiveBrowseOrigin, _tagCloud.HasAnyPlatform, _tagCloud.PlatformsOfferingTags);
         _importEntry = CardOriginNavPolicy.Import(App.Services.GetService<ImportViewModel>() is not null);
         // Authors is always in the pane (local sources are authors too: without
         // a platform plugin the entry opens them). Tags sit in the explore
@@ -238,7 +237,7 @@ public sealed partial class MainWindow
         if (browser is not null)
             browser.ApplyLibraryFacet(filter);
         else
-            App.Services.GetRequiredService<LibraryRegistry>().Get(targetKind).ViewModel.FacetFilter = filter;
+            _libraries.Get(targetKind).ViewModel.FacetFilter = filter;
     }
 
     private void UpdateLibraryNavVisibility()

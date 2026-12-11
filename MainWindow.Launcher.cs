@@ -41,7 +41,7 @@ public sealed partial class MainWindow
             }
             catch (Exception ex)
             {
-                App.Services.GetRequiredService<Services.IAppLogger>().LogError("MainWindow.LauncherBackdrop", ex);
+                _logger.LogError("MainWindow.LauncherBackdrop", ex);
                 LauncherBackdropSlot.Children.Clear();
                 launcher!.ReturnBackdrop();
             }
@@ -87,7 +87,7 @@ public sealed partial class MainWindow
         _launcherEventsHooked = true;
         try
         {
-            var launcher = App.Services.GetRequiredService<Services.LauncherService>();
+            var launcher = _launcher;
             _launcherService = launcher;
             // The launcher page starts the game only after its transition has played to
             // the last frame, so the window steps aside as the game comes up.
@@ -104,7 +104,7 @@ public sealed partial class MainWindow
         catch (Exception ex)
         {
             // Cosmetic: never let this keep the window from opening.
-            App.Services.GetRequiredService<Services.IAppLogger>().LogError("MainWindow.LauncherEvents", ex);
+            _logger.LogError("MainWindow.LauncherEvents", ex);
         }
     }
 

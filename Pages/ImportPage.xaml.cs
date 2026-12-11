@@ -22,14 +22,19 @@ public sealed partial class ImportPage : Page
     public ImportViewModel ViewModel { get; }
 
     // The auto-import switch is a saved setting, so it lives on the settings view model.
-    public SettingsViewModel Settings { get; } = App.Services.GetRequiredService<SettingsViewModel>();
+    public SettingsViewModel Settings { get; }
 
+    private readonly IAppLogger _logger;
+    private readonly IDialogService _dialogs;
     private readonly ImportAuthorPickerModel _authorPicker;
     private readonly ImportClipboardWatcher _clipboardWatcher;
 
     public ImportPage()
     {
         ViewModel = App.Services.GetService<ImportViewModel>()!;
+        Settings = App.Services.GetRequiredService<SettingsViewModel>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _dialogs = App.Services.GetRequiredService<IDialogService>();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
@@ -40,7 +45,7 @@ public sealed partial class ImportPage : Page
             TryOfferAuthorCheck,
             text => ViewModel.LinkMatch.TryFillFromClipboard(text),
             action => DispatcherQueue.TryEnqueue(() => action()),
-            App.Services.GetRequiredService<IAppLogger>());
+            _logger);
 
         ViewModel.Execution.ResolveConflicts = ShowConflictDialogAsync;
         UpdateSteps();
@@ -324,7 +329,7 @@ public sealed partial class ImportPage : Page
     }
 
     private void PickFiles_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.PickFiles", async () =>
+        => UiEventGuard.Run(_logger, "Import.PickFiles", async () =>
         {
             if (ViewModel.IsImporting) return;
             // The Windows App SDK picker: the old Windows.Storage one failed (E_FAIL) when
@@ -351,7 +356,7 @@ public sealed partial class ImportPage : Page
     }
 
     private void Page_Drop(object sender, DragEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.Drop", async () =>
+        => UiEventGuard.Run(_logger, "Import.Drop", async () =>
         {
             if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
             await AddDroppedItemsAsync(await e.DataView.GetStorageItemsAsync());
@@ -366,7 +371,7 @@ public sealed partial class ImportPage : Page
         base.OnNavigatedTo(e);
         if (e.Parameter is not ImportDropRequest request) return;
 
-        void Add() => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.WindowDrop",
+        void Add() => UiEventGuard.Run(_logger, "Import.WindowDrop",
             () => AddDroppedItemsAsync(request.Items));
 
         // The accepted-files animation needs the page on screen.
@@ -386,7 +391,7 @@ public sealed partial class ImportPage : Page
     private async Task AddDroppedItemsAsync(IReadOnlyList<Windows.Storage.IStorageItem> storageItems)
     {
         var paths = await ImportDropCollector.CollectAsync(
-            storageItems, App.Services.GetRequiredService<IAppLogger>());
+            storageItems, _logger);
 
         if (paths.Count == 0) return;
         await PlayAddFilesAcceptedAsync();
@@ -459,7 +464,7 @@ public sealed partial class ImportPage : Page
     }
 
     private void ApplySelectionRating_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.SelectionRating", async () =>
+        => UiEventGuard.Run(_logger, "Import.SelectionRating", async () =>
         {
             if (sender is not FrameworkElement { Tag: string tag } || !int.TryParse(tag, out var index)) return;
             ViewModel.Review.ReviewRatingOverrideIndex = index;
@@ -588,7 +593,7 @@ public sealed partial class ImportPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
         dialog.Resources["ContentDialogMaxWidth"] = 900.0;
-        if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.Conflict") != ContentDialogResult.Primary) return null;
+        if (await _dialogs.ShowAsync(dialog, "Import.Conflict") != ContentDialogResult.Primary) return null;
 
         return pickers.ToDictionary(
             pair => pair.Conflict,
@@ -600,12 +605,12 @@ public sealed partial class ImportPage : Page
     {
         if (e.Key != Windows.System.VirtualKey.Enter || !ViewModel.IsReviewWorkspaceEnabled) return;
         e.Handled = true;
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.Lookup",
+        UiEventGuard.Run(_logger, "Import.Lookup",
             () => ViewModel.FetchReviewArtworkCommand.ExecuteAsync(null));
     }
 
     private void ConfirmImport_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.Confirm",
+        => UiEventGuard.Run(_logger, "Import.Confirm",
             () => ViewModel.Execution.ImportAllAsync());
 
     private bool _pickReviewAuthor;
@@ -621,7 +626,7 @@ public sealed partial class ImportPage : Page
     }
 
     private void SearchSelected_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.SearchSelected", async () =>
+        => UiEventGuard.Run(_logger, "Import.SearchSelected", async () =>
         {
             var selected = ViewModel.Review.SelectedVisibleReviewItems;
             if (selected.Count == 0 || !ViewModel.IsReviewWorkspaceEnabled) return;
@@ -646,7 +651,7 @@ public sealed partial class ImportPage : Page
                 CloseButtonText = UiText.Get("Import_SauceNaoCancelButton"),
                 DefaultButton = ContentDialogButton.Primary
             };
-            if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(confirmation, "Import.ReverseConfirm") != ContentDialogResult.Primary) return;
+            if (await _dialogs.ShowAsync(confirmation, "Import.ReverseConfirm") != ContentDialogResult.Primary) return;
             ViewModel.IsResolvingReview = true;
             ViewModel.Review.ReviewBatchStatusText = UiText.Get("Import_Review_Working");
             try
@@ -672,7 +677,7 @@ public sealed partial class ImportPage : Page
         });
 
     private void AssignAuthor_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AssignAuthor", async () =>
+        => UiEventGuard.Run(_logger, "Import.AssignAuthor", async () =>
         {
         if (sender is Button { CommandParameter: ImportArtworkGroup group })
             await ViewModel.Assignment.AssignAuthorCommand.ExecuteAsync(group);
@@ -785,7 +790,7 @@ public sealed partial class ImportPage : Page
     }
 
     private void AuthorPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.SelectAuthor", async () =>
+        => UiEventGuard.Run(_logger, "Import.SelectAuthor", async () =>
         {
         if (sender is not ListView || e.AddedItems.Count == 0 || e.AddedItems[0] is not SelectableAuthor author) return;
 
@@ -829,21 +834,21 @@ public sealed partial class ImportPage : Page
         });
 
     private void AssignAuthorToUnknownGroup_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AssignUnknownAuthor", async () =>
+        => UiEventGuard.Run(_logger, "Import.AssignUnknownAuthor", async () =>
         {
         if (sender is Button { CommandParameter: ImportUnknownGroup group })
             await ViewModel.Assignment.AssignAuthorToUnknownGroupCommand.ExecuteAsync(group);
         });
 
     private void AssignArtworkIdToUnknownGroup_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AssignUnknownArtwork", async () =>
+        => UiEventGuard.Run(_logger, "Import.AssignUnknownArtwork", async () =>
         {
         if (sender is Button { CommandParameter: ImportUnknownGroup group })
             await ViewModel.Assignment.AssignArtworkIdToUnknownGroupCommand.ExecuteAsync(group);
         });
 
     private void SearchSauceNaoForUnknown_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.SearchUnknownImage", async () =>
+        => UiEventGuard.Run(_logger, "Import.SearchUnknownImage", async () =>
         {
         if (sender is not Button { CommandParameter: ImportUnknownGroup group } button)
             return;
@@ -881,7 +886,7 @@ public sealed partial class ImportPage : Page
         });
 
     private void SearchSauceNaoForFetchFailed_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.SearchFailedImage", async () =>
+        => UiEventGuard.Run(_logger, "Import.SearchFailedImage", async () =>
         {
         if (sender is not Button { CommandParameter: ImportArtworkGroup group } button)
             return;
@@ -992,7 +997,7 @@ public sealed partial class ImportPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        var response = await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.SauceNaoResult");
+        var response = await _dialogs.ShowAsync(dialog, "Import.SauceNaoResult");
         if (response != ContentDialogResult.Primary)
             return null;
 
@@ -1010,7 +1015,7 @@ public sealed partial class ImportPage : Page
             Content = message,
             CloseButtonText = UiText.Get("Import_SauceNaoCloseButton"),
         };
-        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.Message");
+        await _dialogs.ShowAsync(dialog, "Import.Message");
     }
 
     private void SetBatchRatingFetchFailed_AllAges(object sender, RoutedEventArgs e) =>

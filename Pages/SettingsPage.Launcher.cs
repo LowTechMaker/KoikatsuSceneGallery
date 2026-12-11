@@ -20,7 +20,6 @@ namespace KoikatsuSceneGallery.Pages;
 /// </summary>
 public sealed partial class SettingsPage
 {
-    private LauncherService? _launcherSettings;
     private bool _launcherAttached;
     private bool _fillingLauncher;
     /// <summary>The install the appearance cards edit; the active one at first.</summary>
@@ -36,7 +35,6 @@ public sealed partial class SettingsPage
 
     private void AttachLauncherSettings()
     {
-        _launcherSettings ??= App.Services.GetRequiredService<LauncherService>();
         if (!_launcherAttached)
         {
             _launcherSettings.Changed += OnLauncherSettingsChanged;
@@ -47,7 +45,7 @@ public sealed partial class SettingsPage
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
-        if (_launcherAttached && _launcherSettings is not null)
+        if (_launcherAttached)
         {
             _launcherSettings.Changed -= OnLauncherSettingsChanged;
             _launcherAttached = false;
@@ -154,8 +152,8 @@ public sealed partial class SettingsPage
     /// <summary>Saves a change to the install the appearance cards show.</summary>
     private void ChangeAppearance(string operation, Func<GameInstallation, GameInstallation> change)
     {
-        if (_fillingLauncher || _launcherSettings is null || _appearanceId is not { } id) return;
-        _launcherSettings.UpdateInstallAsync(id, change).Observe(App.Services.GetRequiredService<IAppLogger>(), operation);
+        if (_fillingLauncher || _appearanceId is not { } id) return;
+        _launcherSettings.UpdateInstallAsync(id, change).Observe(_logger, operation);
     }
 
     private void LauncherProfileBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
@@ -181,7 +179,7 @@ public sealed partial class SettingsPage
     }
 
     private void LauncherPickBackground_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherPickBackground", async () =>
+        => UiEventGuard.Run(_logger, "Settings.LauncherPickBackground", async () =>
         {
             if (await LauncherInstallsDialog.PickImageAsync() is not { } image) return;
             ChangeAppearance("Settings.LauncherBackgroundImage",
@@ -192,7 +190,7 @@ public sealed partial class SettingsPage
         => ChangeAppearance("Settings.LauncherBackgroundImage", install => install with { BackgroundImage = null });
 
     private void LauncherPickScreenshotFolder_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherPickScreenshotFolder", async () =>
+        => UiEventGuard.Run(_logger, "Settings.LauncherPickScreenshotFolder", async () =>
         {
             if (await LauncherInstallsDialog.PickFolderAsync() is not { } folder) return;
             ChangeAppearance("Settings.LauncherScreenshotFolder", install => install with { ScreenshotFolder = folder });
@@ -202,7 +200,7 @@ public sealed partial class SettingsPage
         => ChangeAppearance("Settings.LauncherScreenshotFolder", install => install with { ScreenshotFolder = null });
 
     private void LauncherPickChara_Click(SplitButton sender, SplitButtonClickEventArgs args)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherPickChara", async () =>
+        => UiEventGuard.Run(_logger, "Settings.LauncherPickChara", async () =>
         {
             if (await LauncherInstallsDialog.PickImageAsync() is not { } image) return;
             ChangeAppearance("Settings.LauncherChara", install => install with { CharaImage = image, HideChara = false });
@@ -218,20 +216,20 @@ public sealed partial class SettingsPage
     }
 
     private void LauncherInstalls_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherInstalls", async () =>
-            await LauncherInstallsDialog.ShowAsync(XamlRoot, App.Services.GetRequiredService<LauncherService>()));
+        => UiEventGuard.Run(_logger, "Settings.LauncherInstalls", async () =>
+            await LauncherInstallsDialog.ShowAsync(XamlRoot, _launcherSettings));
 
     private void LauncherHideVrToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_fillingLauncher || _launcherSettings is null) return;
+        if (_fillingLauncher) return;
         _launcherSettings.SetHideVrAsync(LauncherHideVrToggle.IsOn)
-            .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherHideVr");
+            .Observe(_logger, "Settings.LauncherHideVr");
     }
 
     private void LauncherMinimizeToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_fillingLauncher || _launcherSettings is null) return;
+        if (_fillingLauncher) return;
         _launcherSettings.SetMinimizeWhileRunningAsync(LauncherMinimizeToggle.IsOn)
-            .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.LauncherMinimize");
+            .Observe(_logger, "Settings.LauncherMinimize");
     }
 }

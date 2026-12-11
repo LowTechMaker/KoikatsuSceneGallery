@@ -58,7 +58,7 @@ public sealed partial class SettingsPage
     private void RefreshPluginItems()
     {
         PluginItems.Clear();
-        foreach (var p in App.Services.GetRequiredService<PluginService>().Plugins)
+        foreach (var p in _pluginService.Plugins)
         {
             PluginItems.Add(new PluginListItem(
                 p.Id,
@@ -78,17 +78,16 @@ public sealed partial class SettingsPage
     }
 
     private void OpenPluginsFolder_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.OpenPluginsFolder", async () =>
+        => UiEventGuard.Run(_logger, "Settings.OpenPluginsFolder", async () =>
         {
         // The folder may not exist yet on a build that shipped without plugins;
         // create it so the button always lands the user somewhere useful.
-        var pluginService = App.Services.GetRequiredService<PluginService>();
-        Directory.CreateDirectory(pluginService.PluginsDirectory);
-        await Launcher.LaunchFolderPathAsync(pluginService.PluginsDirectory);
+        Directory.CreateDirectory(_pluginService.PluginsDirectory);
+        await Launcher.LaunchFolderPathAsync(_pluginService.PluginsDirectory);
         });
 
     private void PluginItem_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.OpenPlugin", async () =>
+        => UiEventGuard.Run(_logger, "Settings.OpenPlugin", async () =>
         {
         if (sender is Button { CommandParameter: PluginListItem item })
             await ShowPluginSettingsDialogAsync(item);
@@ -97,9 +96,8 @@ public sealed partial class SettingsPage
     private async Task ShowPluginSettingsDialogAsync(PluginListItem item)
     {
         var panel = new StackPanel { Spacing = 16, MinWidth = 420, MaxWidth = 720 };
-        var pluginService = App.Services.GetRequiredService<PluginService>();
-        var settingsStore = pluginService.SettingsFor(item.Id);
-        var actions = pluginService.ActionsFor(item.Id);
+        var settingsStore = _pluginService.SettingsFor(item.Id);
+        var actions = _pluginService.ActionsFor(item.Id);
         var editors = new Dictionary<string, FrameworkElement>();
         InfoBar? validationBar = null;
 
@@ -133,9 +131,9 @@ public sealed partial class SettingsPage
             details.Children.Add(BuildDetailRow(UiText.Get("Plugins_DetailError"), item.Error!));
 
         // Host-owned browser profiles the plugin signs in with (ADR-005).
-        var profileSlots = pluginService.BrowserProfilesFor(item.Id);
+        var profileSlots = _pluginService.BrowserProfilesFor(item.Id);
         // SDK 2.1: slots whose plugin reports their sign-in get a status line.
-        var accountSlots = pluginService.AccountStatusSlotsFor(item.Id);
+        var accountSlots = _pluginService.AccountStatusSlotsFor(item.Id);
         var accountLines = new List<AccountStatusLine>();
         var dialogClosed = new CancellationTokenSource();
         foreach (var slot in profileSlots)
@@ -144,8 +142,8 @@ public sealed partial class SettingsPage
             if (accountSlots.Contains(slot.Slot, StringComparer.OrdinalIgnoreCase))
             {
                 var line = new AccountStatusLine(slot.Slot);
-                line.Recheck.Click += (_, _) => CheckAccountStatusAsync(pluginService, item.Id, line, dialogClosed.Token)
-                    .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.AccountStatus");
+                line.Recheck.Click += (_, _) => CheckAccountStatusAsync(_pluginService, item.Id, line, dialogClosed.Token)
+                    .Observe(_logger, "Settings.AccountStatus");
                 details.Children.Add(line.Row);
                 accountLines.Add(line);
             }
@@ -154,8 +152,8 @@ public sealed partial class SettingsPage
         void RefreshAccountStatus()
         {
             foreach (var line in accountLines)
-                CheckAccountStatusAsync(pluginService, item.Id, line, dialogClosed.Token)
-                    .Observe(App.Services.GetRequiredService<IAppLogger>(), "Settings.AccountStatus");
+                CheckAccountStatusAsync(_pluginService, item.Id, line, dialogClosed.Token)
+                    .Observe(_logger, "Settings.AccountStatus");
         }
 
         panel.Children.Add(details);
@@ -171,7 +169,7 @@ public sealed partial class SettingsPage
                 Message = UiText.Get("Plugins_ProfileRestartNeeded"),
             };
             foreach (var slot in separableSlots)
-                panel.Children.Add(BuildSeparateProfileRow(pluginService, item.Id, slot, profileSlots.Count, () => restartBar.IsOpen = true));
+                panel.Children.Add(BuildSeparateProfileRow(_pluginService, item.Id, slot, profileSlots.Count, () => restartBar.IsOpen = true));
             panel.Children.Add(restartBar);
         }
 
@@ -196,7 +194,7 @@ public sealed partial class SettingsPage
         // artwork at a time, and the library, the sidecars and the hours-long
         // run are the app's. Offered only by plugins that opted in.
         Controls.ArtworkRefetchPanel? refetchPanel = null;
-        if (pluginService.Capabilities.ForPlugin<IArtworkSource>(item.Id).FirstOrDefault(source => source.CanRefresh) is { } refresher
+        if (_pluginService.Capabilities.ForPlugin<IArtworkSource>(item.Id).FirstOrDefault(source => source.CanRefresh) is { } refresher
             && App.Services.GetService<ArtworkRefetchService>() is { } refetch
             && refetch.IsAvailableFor(refresher.ProviderId))
         {
@@ -264,7 +262,7 @@ public sealed partial class SettingsPage
 
         try
         {
-            await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Settings.PluginSettings");
+            await _dialogs.ShowAsync(dialog, "Settings.PluginSettings");
         }
         finally
         {
@@ -322,7 +320,7 @@ public sealed partial class SettingsPage
     /// PluginService does the plugin call on the thread pool. Never throws;
     /// fire-and-forget is safe.
     /// </summary>
-    private static async Task CheckAccountStatusAsync(
+    private async Task CheckAccountStatusAsync(
         PluginService pluginService, string pluginId, AccountStatusLine line, CancellationToken dialogClosed)
     {
         if (dialogClosed.IsCancellationRequested) return;
@@ -341,7 +339,7 @@ public sealed partial class SettingsPage
         }
         catch (Exception ex)
         {
-            App.Services.GetService<IAppLogger>()?.LogError("Settings.AccountStatus", ex);
+            _logger.LogError("Settings.AccountStatus", ex);
             status = null;
         }
 

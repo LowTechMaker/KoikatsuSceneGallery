@@ -76,6 +76,12 @@ public sealed partial class LibraryBrowser : UserControl
     private IReadOnlyList<CardBase>? _lastScopeRef;
     private object? _lastScopedFilterStamp;
     private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
+    private readonly LibraryRegistry _libraries = App.Services.GetRequiredService<LibraryRegistry>();
+    private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
+    private readonly KoikatsuSceneGallery.Services.Plugins.CapabilityRegistry _capabilities = App.Services.GetRequiredService<PluginService>().Capabilities;
+    private readonly ThumbnailBitmapCache? _bitmapCache = App.Services.GetService<ThumbnailBitmapCache>();
+    private readonly TagCloudService? _tagCloud = App.Services.GetService<TagCloudService>();
+    private readonly AuthorInfoService? _authorInfo = App.Services.GetService<AuthorInfoService>();
     public LibraryBrowser()
     {
         InitializeComponent();
@@ -112,7 +118,7 @@ public sealed partial class LibraryBrowser : UserControl
     public void Initialize(LibraryKind kind, IReadOnlyList<CardBase>? scope = null, string? title = null)
     {
         _scope = scope; _scopeTitle = title;
-        _adapter = App.Services.GetRequiredService<LibraryRegistry>().Get(kind);
+        _adapter = _libraries.Get(kind);
         _layout = new(_adapter.ImageRatio, GalleryGrid, DispatcherQueue, count => { if (_scope is null) VM.SetShuffleDisplayCount(count); }, _settings, _settings.ShowFileNames ? GalleryEntry.CaptionHeight + GalleryEntry.StackRoom : 0);
         if (_scope is not null)
         {
@@ -221,7 +227,7 @@ public sealed partial class LibraryBrowser : UserControl
 
     // A load cancelled by leaving the page leaves the gallery holding part of the folder.
     private void ReloadIfFileCountChanged() =>
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Browser.FileCountCheck", async () =>
+        UiEventGuard.Run(_logger, "Browser.FileCountCheck", async () =>
         { if (await VM.ReloadIfFileCountChangedAsync()) { MarkItemsDirty(); QueueRefresh(); } });
     public void Deactivate()
     {
@@ -252,7 +258,7 @@ public sealed partial class LibraryBrowser : UserControl
     private void Load()
     {
         _reload = false;
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Browser.Load", async () =>
+        UiEventGuard.Run(_logger, "Browser.Load", async () =>
         { await _adapter!.LoadAsync(); MarkItemsDirty(); QueueRefresh(); });
     }
     private void QueueRefresh() { if (_active && !_refresh.IsRunning) _refresh.Start(); }
@@ -297,9 +303,7 @@ public sealed partial class LibraryBrowser : UserControl
         var cacheKey = (card, author?.Key.ProviderId, author?.Key.Id);
         if (_keys.TryGetValue(cacheKey, out var key)) return key;
         // Shared with the tag page through CardGroupKey; only the cache is local.
-        key = CardGroupKey.For(card,
-            App.Services.GetRequiredService<PluginService>().Capabilities,
-            App.Services.GetRequiredService<IAppLogger>());
+        key = CardGroupKey.For(card, _capabilities, _logger);
         return _keys[cacheKey] = key;
     }
     private object? CurrentScopedFilterStamp()
@@ -320,7 +324,7 @@ public sealed partial class LibraryBrowser : UserControl
     {
         _refresh.Stop(); if (!_active || _adapter is null) return;
 
-        var authorsVersion = App.Services.GetService<AuthorInfoService>()?.AuthorsVersion ?? 0;
+        var authorsVersion = _authorInfo?.AuthorsVersion ?? 0;
         var scopedFilterStamp = _scope is null ? null : CurrentScopedFilterStamp();
         var needsItemsRebuild = _itemsDirty
             || !_hasBuiltItems

@@ -16,7 +16,15 @@ public sealed partial class MainWindow : Window
     /// <summary>The app's one window, for controls that open a section (the library's "More" menu).</summary>
     private ElementTheme _userTheme = ElementTheme.Default;
     private Action<string>? _onThemeChanged;
+    private readonly IAppLogger _logger;
     private readonly SettingsViewModel _settings;
+    private readonly LibraryRegistry _libraries;
+    private readonly PluginService _pluginService;
+    private readonly TagCloudService _tagCloud;
+    private readonly AuthorsViewModel _authors;
+    private readonly GalleryViewModel _gallery;
+    private readonly LauncherService _launcher;
+    private readonly PluginServicesReadiness _pluginServices;
     private bool _importHooked;
 
     internal static MainWindow? Instance { get; private set; }
@@ -25,6 +33,16 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Instance = this;
+
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _settings = App.Services.GetRequiredService<SettingsViewModel>();
+        _libraries = App.Services.GetRequiredService<LibraryRegistry>();
+        _pluginService = App.Services.GetRequiredService<PluginService>();
+        _tagCloud = App.Services.GetRequiredService<TagCloudService>();
+        _authors = App.Services.GetRequiredService<AuthorsViewModel>();
+        _gallery = App.Services.GetRequiredService<GalleryViewModel>();
+        _launcher = App.Services.GetRequiredService<LauncherService>();
+        _pluginServices = App.Services.GetRequiredService<PluginServicesReadiness>();
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -42,13 +60,11 @@ public sealed partial class MainWindow : Window
         // Online import exists only once the plugins have loaded, which may be after
         // the window opens (startup performance phase 2): hooked up when it does.
         HookImportViewModel();
-        var pluginServices = App.Services.GetRequiredService<PluginServicesReadiness>();
-        pluginServices.Ready += OnPluginServicesReady;
+        _pluginServices.Ready += OnPluginServicesReady;
 
         InitializeActivity();
 
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        _settings = settings;
+        var settings = _settings;
         _onThemeChanged = theme => DispatcherQueue.TryEnqueue(() => ApplyUserTheme(ParseElementTheme(theme)));
         settings.ThemeChanged += _onThemeChanged;
         ApplyUserTheme(ParseElementTheme(settings.SelectedTheme));
@@ -60,7 +76,7 @@ public sealed partial class MainWindow : Window
         // that already existed for "no platform plugin": browsing is pinned to
         // all, the switch is hidden, and the stored choice is left untouched
         // so it is not lost if the switch comes back.
-        var installed = App.Services.GetRequiredService<TagCloudService>().InstalledProviderIds();
+        var installed = _tagCloud.InstalledProviderIds();
         var platforms = PlatformAvailability.Online(installed);
         settings.PlatformFilteringAvailable = false;
         _originSelectorAvailable = false;
@@ -83,13 +99,12 @@ public sealed partial class MainWindow : Window
         // finishes the tag entry is offered for every platform, and a platform
         // that turns out to have none would otherwise keep offering an empty
         // page for the whole session.
-        var tagCloud = App.Services.GetRequiredService<TagCloudService>();
-        tagCloud.CloudChanged += OnTagCloudChanged;
-        WarmTagCloudWhenCardsArrive(tagCloud);
+        _tagCloud.CloudChanged += OnTagCloudChanged;
+        WarmTagCloudWhenCardsArrive(_tagCloud);
         // The author tabs are built from the installed providers, but not until
         // the author scan runs, so the entry would otherwise stay hidden from
         // startup until something else happened to recompute visibility.
-        App.Services.GetRequiredService<AuthorsViewModel>().ProviderTabs.CollectionChanged +=
+        _authors.ProviderTabs.CollectionChanged +=
             (_, _) => DispatcherQueue.TryEnqueue(ApplyNavVisibility);
         settings.BrowseOriginChanged += OnBrowseOriginChanged;
         BuildRatingFilterMenu();
@@ -99,7 +114,7 @@ public sealed partial class MainWindow : Window
         {
             if (_onThemeChanged is not null)
                 settings.ThemeChanged -= _onThemeChanged;
-            pluginServices.Ready -= OnPluginServicesReady;
+            _pluginServices.Ready -= OnPluginServicesReady;
             CleanupFrameRefresh();
             CleanupLauncherChrome();
             CleanupActivity();
@@ -257,13 +272,13 @@ public sealed partial class MainWindow : Window
         // batches, so the collection is non-empty long before it is complete.
         // Building then reads only the author folders of whatever arrived first
         // and records the platforms missing from that batch as having no tags.
-        var scenes = App.Services.GetRequiredService<LibraryRegistry>().Get(LibraryKind.Scenes);
+        var scenes = _libraries.Get(LibraryKind.Scenes);
         void OnReloaded()
         {
             if (tagCloud.Cloud is not null) return;
             scenes.ViewModel.CardsReloaded -= OnReloaded;
             tagCloud.BuildAsync()
-                .Observe(App.Services.GetRequiredService<IAppLogger>(), "MainWindow.WarmTagCloud");
+                .Observe(_logger, "MainWindow.WarmTagCloud");
         }
 
         if (!scenes.ViewModel.IsLoading && scenes.Cards.Count > 0) OnReloaded();

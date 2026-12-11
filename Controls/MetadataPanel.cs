@@ -12,6 +12,8 @@ public sealed class MetadataPanel : UserControl
     public static readonly DependencyProperty FilePathProperty = DependencyProperty.Register(
         nameof(FilePath), typeof(string), typeof(MetadataPanel), new PropertyMetadata(null, OnPathChanged));
     public string? FilePath { get => (string?)GetValue(FilePathProperty); set => SetValue(FilePathProperty, value); }
+    private readonly IAppLogger _logger;
+    private readonly InstalledModService? _installed;
     private readonly MetadataPanelViewModel _vm;
     private readonly Expander _expander = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
@@ -38,7 +40,9 @@ public sealed class MetadataPanel : UserControl
 
     public MetadataPanel()
     {
-        _vm = new MetadataPanelViewModel(App.Services.GetRequiredService<IAppLogger>());
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _installed = App.Services.GetService<InstalledModService>();
+        _vm = new MetadataPanelViewModel(_logger);
         _expander.Header = UiText.Get("Metadata_Title");
         _json.Content = UiText.Get("Metadata_ExportJson");
         _csv.Content = UiText.Get("Metadata_ExportCsv");
@@ -66,7 +70,7 @@ public sealed class MetadataPanel : UserControl
         panel._export?.Cancel(); panel._vm.SetPath((string?)args.NewValue);
         if (panel.IsLoaded && panel._expander.IsExpanded) panel.Load();
     }
-    private void Load() => _vm.LoadAsync().Observe(App.Services.GetRequiredService<IAppLogger>(), "MetadataPanel.Load");
+    private void Load() => _vm.LoadAsync().Observe(_logger, "MetadataPanel.Load");
 
     private void Render()
     {
@@ -148,9 +152,9 @@ public sealed class MetadataPanel : UserControl
     /// The card's zipmods that are not installed, for the CSV's MissingZipmods column; null
     /// (column left empty) when that cannot be said: check turned off, no game folder, unreadable.
     /// </summary>
-    private static async Task<IReadOnlyList<string>?> MissingZipmodsAsync(string path, CancellationToken token)
+    private async Task<IReadOnlyList<string>?> MissingZipmodsAsync(string path, CancellationToken token)
     {
-        if (App.Services.GetService<InstalledModService>() is not { IsEnabled: true } installed) return null;
+        if (_installed is not { IsEnabled: true } installed) return null;
         var required = await Task.Run(() => CardModRequirementsReader.TryRead(path, token), token);
         if (required is null) return null;
         if (required.IsEmpty) return [];
@@ -159,7 +163,7 @@ public sealed class MetadataPanel : UserControl
         return result.State == ModAvailabilityState.Ready ? result.Missing : null;
     }
 
-    private void Export(bool csv) => ExportAsync(csv).Observe(App.Services.GetRequiredService<IAppLogger>(), "MetadataPanel.Export");
+    private void Export(bool csv) => ExportAsync(csv).Observe(_logger, "MetadataPanel.Export");
     private async Task ExportAsync(bool csv)
     {
         if (_exporting || _vm.Document is not { } document) return;
@@ -186,7 +190,7 @@ public sealed class MetadataPanel : UserControl
         catch (Exception ex)
         {
             if (ReferenceEquals(_vm.Document, document)) _vm.StatusText = UiText.Get("Metadata_ExportFailed");
-            App.Services.GetRequiredService<IAppLogger>().LogError("MetadataPanel.Export", ex);
+            _logger.LogError("MetadataPanel.Export", ex);
         }
         finally { _export.Dispose(); _export = null; _exporting = false; Render(); }
     }

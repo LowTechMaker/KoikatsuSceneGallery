@@ -12,7 +12,8 @@ namespace KoikatsuSceneGallery.Controls.Settings;
 
 public sealed partial class SettingsFoldersTab : UserControl
 {
-    private ModUpdateService? _modUpdateService;
+    private readonly ModUpdateService _modUpdateService;
+    private readonly IAppLogger _logger;
     private bool _modUpdatesAttached;
     private bool _loadingModUpdateToken;
     private bool _pendingModUpdateReveal;
@@ -25,6 +26,8 @@ public sealed partial class SettingsFoldersTab : UserControl
     public SettingsFoldersTab()
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
+        _modUpdateService = App.Services.GetRequiredService<ModUpdateService>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += (_, _) => Detach();
@@ -32,7 +35,6 @@ public sealed partial class SettingsFoldersTab : UserControl
 
     internal void Attach()
     {
-        _modUpdateService ??= App.Services.GetRequiredService<ModUpdateService>();
         if (!_modUpdatesAttached)
         {
             _modUpdateService.Changed += OnModUpdateSettingsChanged;
@@ -45,7 +47,7 @@ public sealed partial class SettingsFoldersTab : UserControl
     internal void Detach()
     {
         if (!_modUpdatesAttached) return;
-        if (_modUpdateService is not null) _modUpdateService.Changed -= OnModUpdateSettingsChanged;
+        _modUpdateService.Changed -= OnModUpdateSettingsChanged;
         ViewModel.ModUpdateSettingsChanged -= OnModUpdateSettingsChanged;
         _modUpdatesAttached = false;
     }
@@ -98,7 +100,7 @@ public sealed partial class SettingsFoldersTab : UserControl
             }
         }
 
-        var failures = (_modUpdateService?.LastResult?.Sources ?? [])
+        var failures = (_modUpdateService.LastResult?.Sources ?? [])
             .ToDictionary(scan => scan.SourceId, scan => scan.Failure);
         var sources = ViewModel.GetModUpdateSources();
         ModUpdateSources.Clear();
@@ -120,28 +122,28 @@ public sealed partial class SettingsFoldersTab : UserControl
     }
 
     private void RemoveFolder_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveFolder", async () =>
+        => UiEventGuard.Run(_logger, "Settings.RemoveFolder", async () =>
         {
             if (sender is Button button && button.CommandParameter is string path)
                 await ViewModel.RemoveFolderCommand.ExecuteAsync(path);
         });
 
     private void RemoveCharacterFolder_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveCharacterFolder", async () =>
+        => UiEventGuard.Run(_logger, "Settings.RemoveCharacterFolder", async () =>
         {
             if (sender is Button button && button.CommandParameter is string path)
                 await ViewModel.RemoveCharacterFolderCommand.ExecuteAsync(path);
         });
 
     private void RemoveCoordinateFolder_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.RemoveCoordinateFolder", async () =>
+        => UiEventGuard.Run(_logger, "Settings.RemoveCoordinateFolder", async () =>
         {
             if (sender is Button button && button.CommandParameter is string path)
                 await ViewModel.RemoveCoordinateFolderCommand.ExecuteAsync(path);
         });
 
     private void LayoutMigration_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Settings.LayoutMigration", async () =>
+        => UiEventGuard.Run(_logger, "Settings.LayoutMigration", async () =>
             await LayoutMigrationDialog.ShowAsync(XamlRoot));
 
     private void ModUpdateAddSource_Click(object sender, RoutedEventArgs e) => AddModUpdateSource();

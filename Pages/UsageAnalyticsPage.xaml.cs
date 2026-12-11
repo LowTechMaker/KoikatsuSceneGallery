@@ -15,22 +15,16 @@ public sealed partial class UsageAnalyticsPage : Page
 {
     private const double WideLayoutBreakpoint = 900;
 
-    private readonly UsageRecordService _records = App.Services.GetRequiredService<UsageRecordService>();
-    private readonly CardStateService _states = App.Services.GetRequiredService<CardStateService>();
-    private readonly LibraryRegistry _libraries = App.Services.GetRequiredService<LibraryRegistry>();
-    private readonly TagCloudService _tagCloud = App.Services.GetRequiredService<TagCloudService>();
-    private readonly AuthorInfoService _authors = App.Services.GetRequiredService<AuthorInfoService>();
-    private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
+    private readonly UsageRecordService _records;
+    private readonly CardStateService _states;
+    private readonly LibraryRegistry _libraries;
+    private readonly TagCloudService _tagCloud;
+    private readonly AuthorInfoService _authors;
+    private readonly GalleryViewModel _gallery;
+    private readonly SettingsViewModel _settings;
+    private readonly IAppLogger _logger;
 
-    private readonly UsageAnalyticsViewModel _viewModel = new(
-        App.Services.GetRequiredService<UsageRecordService>(),
-        App.Services.GetRequiredService<CardStateService>(),
-        App.Services.GetRequiredService<LibraryRegistry>(),
-        App.Services.GetRequiredService<GalleryViewModel>(),
-        App.Services.GetRequiredService<TagDictionaryService>(),
-        App.Services.GetRequiredService<PostSidecarCache>(),
-        App.Services.GetRequiredService<PluginService>().Capabilities,
-        App.Services.GetRequiredService<IAppLogger>());
+    private readonly UsageAnalyticsViewModel _viewModel;
 
     private readonly KeyedLazyPool<LibraryKind, LibraryBrowser> _browsers = new();
     private readonly DispatcherQueueTimer _stateDebounceTimer;
@@ -47,6 +41,23 @@ public sealed partial class UsageAnalyticsPage : Page
 
     public UsageAnalyticsPage()
     {
+        _records = App.Services.GetRequiredService<UsageRecordService>();
+        _states = App.Services.GetRequiredService<CardStateService>();
+        _libraries = App.Services.GetRequiredService<LibraryRegistry>();
+        _tagCloud = App.Services.GetRequiredService<TagCloudService>();
+        _authors = App.Services.GetRequiredService<AuthorInfoService>();
+        _gallery = App.Services.GetRequiredService<GalleryViewModel>();
+        _settings = App.Services.GetRequiredService<SettingsViewModel>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _viewModel = new(
+            _records,
+            _states,
+            _libraries,
+            _gallery,
+            App.Services.GetRequiredService<TagDictionaryService>(),
+            App.Services.GetRequiredService<PostSidecarCache>(),
+            App.Services.GetRequiredService<PluginService>().Capabilities,
+            _logger);
         InitializeComponent();
         _initialized = true;
         NavigationCacheMode = NavigationCacheMode.Required;
@@ -77,7 +88,7 @@ public sealed partial class UsageAnalyticsPage : Page
                 UiEventGuard.Run(_logger, "Analytics.LoadLibrary", () => library.LoadAsync());
         }
 
-        App.Services.GetRequiredService<GalleryViewModel>().ActivateThumbnailRequests();
+        _gallery.ActivateThumbnailRequests();
         SyncFilterControls();
         UpdateViewChrome();
         Reload();
@@ -265,7 +276,7 @@ public sealed partial class UsageAnalyticsPage : Page
 
     private void OpenAuthor(AuthorUsageRow row)
     {
-        if (App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("authors"))
+        if (_settings.IsSimpleModeHidden("authors"))
         {
             MainWindow.Instance?.ShowLibraryFacet(LibraryFacetKind.Author, row.AuthorKey, row.DisplayName);
             return;

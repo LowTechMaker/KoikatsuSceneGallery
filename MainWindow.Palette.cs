@@ -112,7 +112,7 @@ public sealed partial class MainWindow
     private void AddActionCommands(List<PaletteCandidate<PaletteEntry>> list)
     {
         var command = UiText.Get("Palette_CategoryCommand");
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
+        var settings = _settings;
 
         if (OriginSelectorBar.Visibility != Visibility.Visible && OriginSelectorPicker.Visibility != Visibility.Visible)
             return;
@@ -148,7 +148,7 @@ public sealed partial class MainWindow
     {
         var category = UiText.Get("Palette_CategoryAuthor");
         var hideAuthors = _settings.IsSimpleModeHidden("authors");
-        foreach (var tab in App.Services.GetRequiredService<AuthorsViewModel>().ProviderTabs)
+        foreach (var tab in _authors.ProviderTabs)
         {
             foreach (var summary in tab.Authors)
             {
@@ -165,7 +165,7 @@ public sealed partial class MainWindow
     private void AddCards(List<PaletteCandidate<PaletteEntry>> list)
     {
         var category = UiText.Get("Palette_CategoryCard");
-        foreach (var library in App.Services.GetRequiredService<LibraryRegistry>().All)
+        foreach (var library in _libraries.All)
         {
             var glyph = library.Kind switch
             {

@@ -16,14 +16,19 @@ public sealed record TagDisplay(string Display);
 
 public sealed partial class PostDetailPage : Page
 {
-    public PostDetailViewModel ViewModel { get; } = new(
-        App.Services.GetRequiredService<IAppLogger>());
+    private readonly IAppLogger _logger;
+    private readonly LibraryRegistry _libraries;
+
+    public PostDetailViewModel ViewModel { get; }
 
     private CancellationTokenSource? _cts;
     private SceneGallery.PluginSdk.AuthorKey? _authorScope;
 
     public PostDetailPage()
     {
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _libraries = App.Services.GetRequiredService<LibraryRegistry>();
+        ViewModel = new(_logger);
         InitializeComponent();
         BackNavigation.EscapeGoesBack(this);
         NavigationCacheMode = NavigationCacheMode.Required;
@@ -53,7 +58,7 @@ public sealed partial class PostDetailPage : Page
             {
                 _cts = new CancellationTokenSource();
                 ViewModel.LoadDetailAsync(postService, _cts.Token)
-                    .Observe(App.Services.GetRequiredService<IAppLogger>(), "PostDetail.Load");
+                    .Observe(_logger, "PostDetail.Load");
             }
         }
     }
@@ -82,7 +87,7 @@ public sealed partial class PostDetailPage : Page
 
     private void OpenLocalImage(LocalImagePreview preview)
     {
-        var live = App.Services.GetRequiredService<KoikatsuSceneGallery.Services.LibraryRegistry>().All.SelectMany(library => library.Cards)
+        var live = _libraries.All.SelectMany(library => library.Cards)
             .DistinctBy(c => c.FilePath, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(c => c.FilePath, StringComparer.OrdinalIgnoreCase);
         var cards = ViewModel.LocalImages.Where(p => live.ContainsKey(p.FilePath)).Select(p => live[p.FilePath]).ToArray();
@@ -136,14 +141,14 @@ public sealed partial class PostDetailPage : Page
         : card;
 
     private void OpenInBrowser_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "PostDetail.OpenBrowser", async () =>
+        => UiEventGuard.Run(_logger, "PostDetail.OpenBrowser", async () =>
         {
             if (ViewModel.Post is { } post)
                 await Windows.System.Launcher.LaunchUriAsync(new Uri(post.ArtworkUrl));
         });
 
     private void Save_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "PostDetail.Save", async () =>
+        => UiEventGuard.Run(_logger, "PostDetail.Save", async () =>
         {
             if (App.Services.GetService<AuthorPostService>() is { } postService)
                 await ViewModel.SaveToCacheAsync(postService, _cts?.Token ?? CancellationToken.None);

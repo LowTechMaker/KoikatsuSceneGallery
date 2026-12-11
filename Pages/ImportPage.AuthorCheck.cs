@@ -33,7 +33,7 @@ public sealed partial class ImportPage
             return false;
 
         _lastOfferedAuthorUrl = url;
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AuthorCheck",
+        UiEventGuard.Run(_logger, "Import.AuthorCheck",
             () => ShowAuthorCheckAsync(url, autoStart: true));
         return true;
     }
@@ -41,7 +41,7 @@ public sealed partial class ImportPage
     private void OpenAuthorCheck_Click(object sender, RoutedEventArgs e)
     {
         ReviewEditFlyout.Hide();
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AuthorCheck", async () =>
+        UiEventGuard.Run(_logger, "Import.AuthorCheck", async () =>
         {
             string? prefill = null;
             try
@@ -159,7 +159,7 @@ public sealed partial class ImportPage
                 }
                 catch (Exception ex)
                 {
-                    App.Services.GetRequiredService<IAppLogger>().LogError("Import.AuthorCheck", ex);
+                    _logger.LogError("Import.AuthorCheck", ex);
                     progressBar.Visibility = Visibility.Collapsed;
                     status.Text = UiText.Get("Import_AuthorCheck_Failed");
                 }
@@ -172,7 +172,7 @@ public sealed partial class ImportPage
             }
 
             applyButton.Click += (_, _) => UiEventGuard.Run(
-                App.Services.GetRequiredService<IAppLogger>(), "Import.AuthorCheckApply", async () =>
+                _logger, "Import.AuthorCheckApply", async () =>
                 {
                     if (lastResult is null || running) return;
                     running = true;
@@ -197,22 +197,22 @@ public sealed partial class ImportPage
                     }
                 });
             startButton.Click += (_, _) => UiEventGuard.Run(
-                App.Services.GetRequiredService<IAppLogger>(), "Import.AuthorCheck", StartAsync);
+                _logger, "Import.AuthorCheck", StartAsync);
             urlBox.KeyDown += (_, e) =>
             {
                 if (e.Key != Windows.System.VirtualKey.Enter) return;
                 e.Handled = true;
-                UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AuthorCheck", StartAsync);
+                UiEventGuard.Run(_logger, "Import.AuthorCheck", StartAsync);
             };
             dialog.Opened += (_, _) =>
             {
                 if (autoStart)
-                    UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Import.AuthorCheck", StartAsync);
+                    UiEventGuard.Run(_logger, "Import.AuthorCheck", StartAsync);
             };
             // Closing the dialog is how the run is stopped.
             dialog.Closing += (_, _) => cts?.Cancel();
 
-            await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "Import.AuthorCheck");
+            await _dialogs.ShowAsync(dialog, "Import.AuthorCheck");
         }
         finally
         {

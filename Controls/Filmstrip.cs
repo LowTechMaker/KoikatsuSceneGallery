@@ -32,6 +32,12 @@ internal sealed class Filmstrip : Grid
     private readonly Dictionary<string, Tile> _tiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Path, string? Provider, string? Author), string> _keys = [];
     private readonly Action<CardBase> _open;
+    private readonly KoikatsuSceneGallery.Services.Plugins.CapabilityRegistry _capabilities = App.Services.GetRequiredService<PluginService>().Capabilities;
+    private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
+    private readonly LibraryRegistry _libraries = App.Services.GetRequiredService<LibraryRegistry>();
+    private readonly ViewModels.GalleryViewModel _scenes = App.Services.GetRequiredService<ViewModels.GalleryViewModel>();
+    private readonly ViewModels.CharacterGalleryViewModel _characters = App.Services.GetRequiredService<ViewModels.CharacterGalleryViewModel>();
+    private readonly ViewModels.CoordinateGalleryViewModel _coordinates = App.Services.GetRequiredService<ViewModels.CoordinateGalleryViewModel>();
     private Tile? _current;
 
     public Filmstrip(Action<CardBase> open)
@@ -78,7 +84,7 @@ internal sealed class Filmstrip : Grid
         {
             var card = window[i];
             if (!_tiles.TryGetValue(card.FilePath, out var tile) || !ReferenceEquals(tile.Card, card))
-                _tiles[card.FilePath] = tile = new Tile(card, _open);
+                _tiles[card.FilePath] = tile = new Tile(card, _open, RequestCardThumbnail, ReleaseCardThumbnail);
             tile.SetState(i == index - start, dimmed[i]);
             kept.Add(card.FilePath);
             tiles[i] = tile;
@@ -113,10 +119,33 @@ internal sealed class Filmstrip : Grid
         var author = (card as IAuthorOwner)?.Author;
         var cacheKey = (card.FilePath, author?.Key.ProviderId, author?.Key.Id);
         if (_keys.TryGetValue(cacheKey, out var key)) return key;
-        key = CardGroupKey.For(card,
-            App.Services.GetRequiredService<PluginService>().Capabilities,
-            App.Services.GetRequiredService<IAppLogger>());
+        key = CardGroupKey.For(card, _capabilities, _logger);
         return _keys[cacheKey] = key;
+    }
+
+    private void RequestCardThumbnail(CardBase card)
+    {
+        switch (card)
+        {
+            case SceneCard scene:
+                _scenes.ActivateThumbnailRequests();
+                _scenes.RequestThumbnail(scene, ThumbnailWorkPriority.Visible);
+                break;
+            case CharacterCard character:
+                _characters.ActivateThumbnailRequests();
+                _characters.RequestThumbnail(character, ThumbnailWorkPriority.Visible);
+                break;
+            case CoordinateCard coordinate:
+                _coordinates.ActivateThumbnailRequests();
+                _coordinates.RequestThumbnail(coordinate, ThumbnailWorkPriority.Visible);
+                break;
+        }
+    }
+
+    private void ReleaseCardThumbnail(CardBase card)
+    {
+        if (card.ThumbnailUri is null)
+            _libraries.ForCard(card).Thumbnail(card, release: true);
     }
 
     private sealed class Tile : Button
@@ -129,7 +158,7 @@ internal sealed class Filmstrip : Grid
 
         public CardBase Card { get; }
 
-        public Tile(CardBase card, Action<CardBase> open)
+        public Tile(CardBase card, Action<CardBase> open, Action<CardBase> requestThumbnail, Action<CardBase> releaseThumbnail)
         {
             Card = card;
             var ratio = card.Width > 0 && card.Height > 0 ? Math.Clamp((double)card.Width / card.Height, 0.5, 2.0) : 1.0;
@@ -166,7 +195,7 @@ internal sealed class Filmstrip : Grid
             {
                 Card.PropertyChanged -= Card_PropertyChanged;
                 Card.PropertyChanged += Card_PropertyChanged;
-                if (!LoadThumbnail()) RequestThumbnail(Card);
+                if (!LoadThumbnail()) requestThumbnail(Card);
             };
             Unloaded += (_, _) =>
             {
@@ -174,33 +203,8 @@ internal sealed class Filmstrip : Grid
                 // already been loaded again; it is still on screen then.
                 if (VisualTreeHelper.GetParent(this) is not null) return;
                 Card.PropertyChanged -= Card_PropertyChanged;
-                if (Card.ThumbnailUri is null) App.Services.GetRequiredService<LibraryRegistry>().ForCard(Card).Thumbnail(Card, release: true);
+                releaseThumbnail(Card);
             };
-        }
-
-        // As the author page does: leaving the gallery cancels its thumbnail
-        // session, which refuses every request until it is activated again,
-        // and the visible priority keeps these ahead of any prefetch work.
-        private static void RequestThumbnail(CardBase card)
-        {
-            switch (card)
-            {
-                case SceneCard scene:
-                    var scenes = App.Services.GetRequiredService<ViewModels.GalleryViewModel>();
-                    scenes.ActivateThumbnailRequests();
-                    scenes.RequestThumbnail(scene, ThumbnailWorkPriority.Visible);
-                    break;
-                case CharacterCard character:
-                    var characters = App.Services.GetRequiredService<ViewModels.CharacterGalleryViewModel>();
-                    characters.ActivateThumbnailRequests();
-                    characters.RequestThumbnail(character, ThumbnailWorkPriority.Visible);
-                    break;
-                case CoordinateCard coordinate:
-                    var coordinates = App.Services.GetRequiredService<ViewModels.CoordinateGalleryViewModel>();
-                    coordinates.ActivateThumbnailRequests();
-                    coordinates.RequestThumbnail(coordinate, ThumbnailWorkPriority.Visible);
-                    break;
-            }
         }
 
         private readonly Image _image;

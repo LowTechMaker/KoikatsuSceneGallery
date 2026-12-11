@@ -27,6 +27,8 @@ public sealed partial class HomePage : Page
     private readonly UsageRecordService _usage = App.Services.GetRequiredService<UsageRecordService>();
     private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
+    private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
+    private readonly LibraryRegistry _libraries = App.Services.GetRequiredService<LibraryRegistry>();
     private readonly CardLoupe _loupe = new() { Margin = new Thickness(0, 0, 0, 16) };
     private readonly HomeFeatured _featured;
     private readonly HomeStats _stats = new();
@@ -68,13 +70,12 @@ public sealed partial class HomePage : Page
 
         // Simple mode: excludes Author/Tag theme kinds when those sections are hidden,
         // and hides the reroll button when neither Author nor Tag is available.
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
         Loaded += (_, _) =>
         {
-            settings.SimpleModeChanged += OnSimpleModeChanged;
+            _settings.SimpleModeChanged += OnSimpleModeChanged;
             ApplySimpleMode();
         };
-        Unloaded += (_, _) => settings.SimpleModeChanged -= OnSimpleModeChanged;
+        Unloaded += (_, _) => _settings.SimpleModeChanged -= OnSimpleModeChanged;
         ApplySimpleMode();
     }
 
@@ -85,9 +86,8 @@ public sealed partial class HomePage : Page
 
     private void ApplySimpleMode()
     {
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        var hideAuthors = settings.IsSimpleModeHidden("authors");
-        var hideTags = settings.IsSimpleModeHidden("tags");
+        var hideAuthors = _settings.IsSimpleModeHidden("authors");
+        var hideTags = _settings.IsSimpleModeHidden("tags");
         _viewModel.AllowedThemes = !hideAuthors && !hideTags
             ? null
             : BuildAllowedThemes(hideAuthors, hideTags);
@@ -248,7 +248,7 @@ public sealed partial class HomePage : Page
     private void SeeAll(HomeShelf shelf)
     {
         if (shelf.Key == HomeViewModel.RecentKey
-            && !App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("usage"))
+            && !_settings.IsSimpleModeHidden("usage"))
         {
             Frame.Navigate(typeof(UsageHistoryPage));
             return;
@@ -256,7 +256,7 @@ public sealed partial class HomePage : Page
         // Today's author has a page of their own; any other shelf opens its list.
         if (shelf is { Theme: ThemeKind.Author, SubjectKey: { } key } && _viewModel.AuthorFor(key) is { } summary)
         {
-            if (App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("authors"))
+            if (_settings.IsSimpleModeHidden("authors"))
                 MainWindow.Instance?.ShowLibraryFacet(LibraryFacetKind.Author, summary.Display.Key, summary.Display.Name);
             else
                 Frame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary));
@@ -363,11 +363,10 @@ public sealed partial class HomePage : Page
     private void Reconcile()
     {
         if (_gallery.IsLoading) return;
-        string[] paths = [.. App.Services.GetRequiredService<LibraryRegistry>().All
+        string[] paths = [.. _libraries.All
             .SelectMany(library => library.Cards)
             .Select(card => card.FilePath)];
-        _states.ReconcileAsync(paths).Observe(
-            App.Services.GetRequiredService<IAppLogger>(), "CardState.Reconcile");
+        _states.ReconcileAsync(paths).Observe(_logger, "CardState.Reconcile");
     }
 
     // Raised off the UI thread, once per card: a batch of ten changes should

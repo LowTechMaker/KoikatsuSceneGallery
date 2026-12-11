@@ -16,7 +16,10 @@ namespace KoikatsuSceneGallery.Pages;
 public sealed partial class AuthorsPage : Page
 {
     public AuthorsViewModel ViewModel { get; }
-    public LocalImportViewModel LocalImport { get; } = App.Services.GetRequiredService<LocalImportViewModel>();
+    public LocalImportViewModel LocalImport { get; }
+    private readonly SettingsViewModel _settings;
+    private readonly AuthorSourceCoordinator _coordinator;
+    private readonly IAppLogger _logger;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchTimer;
     private readonly StagedCardFlightAnimator _animator;
     private AuthorProviderTabViewModel? _currentTab;
@@ -32,10 +35,14 @@ public sealed partial class AuthorsPage : Page
     public AuthorsPage()
     {
         ViewModel = App.Services.GetRequiredService<AuthorsViewModel>();
+        LocalImport = App.Services.GetRequiredService<LocalImportViewModel>();
+        _settings = App.Services.GetRequiredService<SettingsViewModel>();
+        _coordinator = App.Services.GetRequiredService<AuthorSourceCoordinator>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
         // Switching between two platforms that both have authors leaves this
         // page open, so the picker has to follow rather than wait for the next
         // navigation.
-        App.Services.GetRequiredService<SettingsViewModel>().BrowseOriginChanged +=
+        _settings.BrowseOriginChanged +=
             _ => DispatcherQueue.TryEnqueue(ApplySelectedPlatform);
         InitializeComponent();
         TitleText.Text = UiText.Get("Authors_Header.Title");
@@ -70,10 +77,8 @@ public sealed partial class AuthorsPage : Page
         // startup, and folder-setting changes explicitly trigger a rebuild. Do not
         // rebuild every card here: it synchronously clears and reassigns authors
         // for the whole library and makes opening this page hitch.
-        var coordinator = App.Services.GetRequiredService<AuthorSourceCoordinator>();
-        var logger = App.Services.GetRequiredService<IAppLogger>();
-        coordinator.EnsureLoadedAsync().Observe(logger, "Authors.EnsureLoaded");
-        coordinator.ReloadChangedGalleriesAsync().Observe(logger, "Authors.FileCountCheck");
+        _coordinator.EnsureLoadedAsync().Observe(_logger, "Authors.EnsureLoaded");
+        _coordinator.ReloadChangedGalleriesAsync().Observe(_logger, "Authors.FileCountCheck");
     }
 
     public void SelectProvider(string? providerId)
@@ -211,7 +216,7 @@ public sealed partial class AuthorsPage : Page
     /// </remarks>
     private void ApplySelectedPlatform()
     {
-        var selected = App.Services.GetRequiredService<SettingsViewModel>().EffectiveBrowseOrigin;
+        var selected = _settings.EffectiveBrowseOrigin;
         var named = !selected.IsAll;
 
         AuthorProviderTabViewModel? requested = null;
@@ -388,7 +393,7 @@ public sealed partial class AuthorsPage : Page
     }
 
     private void OpenProfile_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Authors.OpenProfile", async () =>
+        => UiEventGuard.Run(_logger, "Authors.OpenProfile", async () =>
         {
             // A local source has no profile, and the menu item is hidden for
             // one; guarded here as well so no path can launch an empty Uri.
@@ -403,7 +408,7 @@ public sealed partial class AuthorsPage : Page
         => Frame.Navigate(typeof(AuthorDetailPage), new AuthorDetailNavigationParameter(summary));
 
     private void AddLocalSource_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Authors.NewLocalSource", async () =>
+        => UiEventGuard.Run(_logger, "Authors.NewLocalSource", async () =>
         {
             var created = await LocalSourceImportUi.CreateSourceDialogAsync(XamlRoot, LocalImport);
             if (created is not null && LocalImport.CanAssign)
@@ -452,7 +457,7 @@ public sealed partial class AuthorsPage : Page
     }
 
     private void PickFiles_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.PickFiles", async () =>
+        => UiEventGuard.Run(_logger, "LocalSources.PickFiles", async () =>
         {
             var paths = await LocalSourceImportUi.PickPngPathsAsync(XamlRoot);
             if (paths.Length > 0)
@@ -483,7 +488,7 @@ public sealed partial class AuthorsPage : Page
     private void DropZone_DragLeave(object sender, DragEventArgs e) { }
 
     private void DropZone_Drop(object sender, DragEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.Drop", async () =>
+        => UiEventGuard.Run(_logger, "LocalSources.Drop", async () =>
         {
             if (e.DataView.Contains(LocalSourceImportUi.StagedBatchFormat)
                 || !e.DataView.Contains(StandardDataFormats.StorageItems)
@@ -587,7 +592,7 @@ public sealed partial class AuthorsPage : Page
     }
 
     private void AssignTile(object tile)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.Assign", async () =>
+        => UiEventGuard.Run(_logger, "LocalSources.Assign", async () =>
         {
             var target = tile switch
             {
@@ -661,7 +666,7 @@ public sealed partial class AuthorsPage : Page
             if (!LocalImport.CanAssign) return;
             e.AcceptedOperation = DataPackageOperation.Move;
             e.Handled = true;
-            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.DropStaged", async () =>
+            UiEventGuard.Run(_logger, "LocalSources.DropStaged", async () =>
             {
                 await LocalImport.ImportStagedToAsync(entry);
                 if (LocalImport.HasStagedCards) _animator.Reset();
@@ -673,7 +678,7 @@ public sealed partial class AuthorsPage : Page
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
             e.Handled = true;
-            UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "LocalSources.DropDirect", async () =>
+            UiEventGuard.Run(_logger, "LocalSources.DropDirect", async () =>
             {
                 var paths = await LocalSourceImportUi.CollectDroppedPngPathsAsync(await e.DataView.GetStorageItemsAsync());
                 if (paths.Count > 0)
@@ -695,7 +700,7 @@ public sealed partial class AuthorsPage : Page
     {
         if (!IsLoaded || XamlRoot is null) return;
         UiEventGuard.Run(
-            App.Services.GetRequiredService<IAppLogger>(),
+            _logger,
             "LocalSources.Duplicates",
             () => LocalSourceImportUi.ShowDuplicatesDialogAsync(XamlRoot, paths));
     }
@@ -706,13 +711,13 @@ public sealed partial class AuthorsPage : Page
             return;
 
         UiEventGuard.Run(
-            App.Services.GetRequiredService<IAppLogger>(),
+            _logger,
             "Authors.EditLocal",
             () => LocalSourceEditing.RunAsync(XamlRoot, summary.Display.Key.Id));
     }
 
     private void RefreshOne_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "Authors.RefreshOne", async () =>
+        => UiEventGuard.Run(_logger, "Authors.RefreshOne", async () =>
         {
             if (sender is FrameworkElement { Tag: AuthorSummary summary })
                 await ViewModel.RefreshOneAsync(summary);

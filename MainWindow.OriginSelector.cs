@@ -83,7 +83,7 @@ public sealed partial class MainWindow
 
     private void OnBrowseOriginChanged(CardOriginSelection origin)
     {
-        var effective = App.Services.GetRequiredService<SettingsViewModel>().EffectiveBrowseOrigin;
+        var effective = _settings.EffectiveBrowseOrigin;
         DispatcherQueue.TryEnqueue(() =>
         {
             SelectOriginItem(effective);
@@ -98,9 +98,9 @@ public sealed partial class MainWindow
     /// Pushes the mode into every gallery. Each view model already rebuilds its
     /// shuffle queue and re-filters when the value lands.
     /// </summary>
-    private static void ApplyBrowseOrigin(CardOriginSelection origin)
+    private void ApplyBrowseOrigin(CardOriginSelection origin)
     {
-        foreach (var library in App.Services.GetRequiredService<LibraryRegistry>().All)
+        foreach (var library in _libraries.All)
             library.ViewModel.OriginFilter = origin;
     }
 
@@ -138,15 +138,14 @@ public sealed partial class MainWindow
     {
         if (_suppressOriginSelectionChanged) return;
         if ((sender as Segmented)?.SelectedItem is not FrameworkElement { Tag: string tag }) return;
-        App.Services.GetRequiredService<SettingsViewModel>().BrowseOrigin =
+        _settings.BrowseOrigin =
             CardOriginSelection.Parse(tag);
     }
 
     private void OriginSelectorPicker_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not RadioMenuFlyoutItem { Tag: string tag }) return;
-        var settings = App.Services.GetRequiredService<SettingsViewModel>();
-        settings.BrowseOrigin = CardOriginSelection.Parse(tag);
-        SelectOriginItem(settings.EffectiveBrowseOrigin);
+        _settings.BrowseOrigin = CardOriginSelection.Parse(tag);
+        SelectOriginItem(_settings.EffectiveBrowseOrigin);
     }
 }

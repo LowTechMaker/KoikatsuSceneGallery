@@ -32,8 +32,13 @@ public sealed partial class AuthorLiveTileControl : UserControl
     private Vector3KeyFrameAnimation? _outSlide;
     private ScalarKeyFrameAnimation? _outFade;
 
+    private readonly SettingsViewModel _settings;
+    private readonly IAppLogger _logger;
+
     public AuthorLiveTileControl()
     {
+        _settings = App.Services.GetRequiredService<SettingsViewModel>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -79,7 +84,7 @@ public sealed partial class AuthorLiveTileControl : UserControl
 
         _imageCache.Clear();
         _imageCacheOrder.Clear();
-        var liveTilesEnabled = App.Services.GetRequiredService<SettingsViewModel>()?.AuthorLiveTilesEnabled == true;
+        var liveTilesEnabled = _settings.AuthorLiveTilesEnabled == true;
         _thumbnailPaths = summary.ThumbnailPaths;
         var useLiveTile = liveTilesEnabled && _thumbnailPaths.Count > 0;
 
@@ -193,7 +198,7 @@ public sealed partial class AuthorLiveTileControl : UserControl
     {
         ApplySummary();
         ResetVisuals();
-        if (_thumbnailPaths.Count > 1 && App.Services.GetRequiredService<SettingsViewModel>()?.AuthorLiveTilesEnabled == true)
+        if (_thumbnailPaths.Count > 1 && _settings.AuthorLiveTilesEnabled == true)
             StartCycling();
     }
 
@@ -308,7 +313,7 @@ public sealed partial class AuthorLiveTileControl : UserControl
         }
         catch (InvalidOperationException ex)
         {
-            App.Services.GetRequiredService<IAppLogger>()
+            _logger
                 .LogError("AuthorLiveTile.StartAnimation", ex);
         }
     }

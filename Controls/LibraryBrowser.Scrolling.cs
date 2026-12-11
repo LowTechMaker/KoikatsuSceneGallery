@@ -231,7 +231,7 @@ public sealed partial class LibraryBrowser
         if (items is null || items.Count == 0)
             return;
 
-        var cache = App.Services.GetService<ThumbnailBitmapCache>();
+        var cache = _bitmapCache;
         if (cache is null)
             return;
 
@@ -262,7 +262,7 @@ public sealed partial class LibraryBrowser
         if (last < first || first < 0)
             return;
 
-        var bitmapCache = App.Services.GetService<ThumbnailBitmapCache>();
+        var bitmapCache = _bitmapCache;
         if (bitmapCache is null)
             return;
 
@@ -294,7 +294,7 @@ public sealed partial class LibraryBrowser
         if (last < first || first < 0)
             return;
 
-        var bitmapCache = App.Services.GetService<ThumbnailBitmapCache>();
+        var bitmapCache = _bitmapCache;
         List<(Uri Uri, int DecodePixelWidth)>? prewarmItems = null;
         List<CardBase>? missing = null;
         for (var i = first; i <= last; i++)

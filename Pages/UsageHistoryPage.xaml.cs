@@ -11,13 +11,12 @@ namespace KoikatsuSceneGallery.Pages;
 
 public sealed partial class UsageHistoryPage : Page
 {
-    private readonly UsageRecordService _records = App.Services.GetRequiredService<UsageRecordService>();
-    private readonly LibraryRegistry _libraries = App.Services.GetRequiredService<LibraryRegistry>();
-    private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
-    private readonly UsageHistoryViewModel _viewModel = new(
-        App.Services.GetRequiredService<UsageRecordService>(),
-        App.Services.GetRequiredService<CardStateService>(),
-        App.Services.GetRequiredService<LibraryRegistry>());
+    private readonly UsageRecordService _records;
+    private readonly LibraryRegistry _libraries;
+    private readonly GalleryViewModel _gallery;
+    private readonly IDialogService _dialogs;
+    private readonly IAppLogger _logger;
+    private readonly UsageHistoryViewModel _viewModel;
 
     private readonly KeyedLazyPool<LibraryKind, LibraryBrowser> _browsers = new();
     private LibraryBrowser? _activeBrowser;
@@ -29,6 +28,15 @@ public sealed partial class UsageHistoryPage : Page
 
     public UsageHistoryPage()
     {
+        _records = App.Services.GetRequiredService<UsageRecordService>();
+        _libraries = App.Services.GetRequiredService<LibraryRegistry>();
+        _gallery = App.Services.GetRequiredService<GalleryViewModel>();
+        _dialogs = App.Services.GetRequiredService<IDialogService>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _viewModel = new(
+            _records,
+            App.Services.GetRequiredService<CardStateService>(),
+            _libraries);
         InitializeComponent();
         _initialized = true;
         NavigationCacheMode = NavigationCacheMode.Required;
@@ -70,7 +78,7 @@ public sealed partial class UsageHistoryPage : Page
             if (library.Cards.Count == 0)
                 UiEventGuard.Run(_logger, "Usage.LoadLibrary", () => library.LoadAsync());
         }
-        App.Services.GetRequiredService<GalleryViewModel>().ActivateThumbnailRequests();
+        _gallery.ActivateThumbnailRequests();
         Reload();
     }
 
@@ -242,7 +250,7 @@ public sealed partial class UsageHistoryPage : Page
                 CloseButtonText = UiText.Get("Usage_ClearConfirmNo"),
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await App.Services.GetRequiredService<IDialogService>().ShowAsync(confirm, "Usage.ClearConfirm") != ContentDialogResult.Primary) return;
+            if (await _dialogs.ShowAsync(confirm, "Usage.ClearConfirm") != ContentDialogResult.Primary) return;
             await _viewModel.ClearAsync();
             SyncScopesToBrowsers();
             UpdateChrome();

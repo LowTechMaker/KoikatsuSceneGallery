@@ -37,6 +37,7 @@ internal sealed class CardInspector : UserControl
 
     private readonly CardStateService _states = App.Services.GetRequiredService<CardStateService>();
     private readonly HomeViewModel? _home = App.Services.GetService<HomeViewModel>();
+    private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
     private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
 
     private readonly StackPanel _body = new() { Spacing = UiMetrics.InspectorSectionSpacing, Padding = new Thickness(UiMetrics.InspectorPadding) };
@@ -461,7 +462,7 @@ internal sealed class CardInspector : UserControl
     private void GoToAuthor()
     {
         if (_cards is not [var card] || (card as IAuthorOwner)?.Author is not { } author) return;
-        if (App.Services.GetRequiredService<SettingsViewModel>().IsSimpleModeHidden("authors"))
+        if (_settings.IsSimpleModeHidden("authors"))
         {
             var kind = card switch
             {

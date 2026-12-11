@@ -24,6 +24,7 @@ internal sealed class HomeStats : UserControl
     private readonly GalleryViewModel _gallery = App.Services.GetRequiredService<GalleryViewModel>();
     private readonly SettingsViewModel _settings = App.Services.GetRequiredService<SettingsViewModel>();
     private readonly UserCardRatingStore _ratings = App.Services.GetRequiredService<UserCardRatingStore>();
+    private readonly IAppLogger _logger = App.Services.GetRequiredService<IAppLogger>();
     /// <summary>Null until the plugins have loaded (and for good without an import plugin).</summary>
     private ImportViewModel? _import;
     private readonly Services.Plugins.PluginServicesReadiness _pluginServices = App.Services.GetRequiredService<Services.Plugins.PluginServicesReadiness>();
@@ -124,7 +125,7 @@ internal sealed class HomeStats : UserControl
         _counting = true;
         var roots = _settings.FolderPaths.ToArray();
         var paths = cards.Select(card => card.FilePath).ToArray();
-        CountUnratedAsync(roots, paths).Observe(App.Services.GetRequiredService<IAppLogger>(), "Home.CountUnrated");
+        CountUnratedAsync(roots, paths).Observe(_logger, "Home.CountUnrated");
     }
 
     private async Task CountUnratedAsync(string[] roots, string[] paths)
@@ -140,7 +141,7 @@ internal sealed class HomeStats : UserControl
         }
         catch (Exception ex)
         {
-            App.Services.GetRequiredService<IAppLogger>().LogError("Home.CountUnrated", ex);
+            _logger.LogError("Home.CountUnrated", ex);
         }
         finally { _counting = false; }
     }

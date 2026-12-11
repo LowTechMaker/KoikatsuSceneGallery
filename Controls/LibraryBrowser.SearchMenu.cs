@@ -242,7 +242,7 @@ public sealed partial class LibraryBrowser
     private IReadOnlyList<LibraryFacetEntry> BuildTagEntries()
     {
         _tagEntryLookup.Clear();
-        var tagCloud = App.Services.GetService<TagCloudService>();
+        var tagCloud = _tagCloud;
         if (tagCloud is null)
             return [];
 
@@ -284,9 +284,8 @@ public sealed partial class LibraryBrowser
             return;
         }
 
-        if (_tagEntryLookup.TryGetValue(entry.Key, out var tagEntry))
+        if (_tagEntryLookup.TryGetValue(entry.Key, out var tagEntry) && _tagCloud is { } tagCloud)
         {
-            var tagCloud = App.Services.GetRequiredService<TagCloudService>();
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var list in tagCloud.CardsFor(tagEntry).Values)
             {

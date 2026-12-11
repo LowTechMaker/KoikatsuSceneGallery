@@ -14,12 +14,16 @@ namespace KoikatsuSceneGallery.Pages;
 
 public sealed partial class AuthorDetailPage : Page
 {
-    public AuthorDetailViewModel ViewModel { get; } = new(
-        () => App.Services.GetService<AuthorPostService>(),
-        App.Services.GetRequiredService<GalleryViewModel>(),
-        App.Services.GetRequiredService<CharacterGalleryViewModel>(),
-        App.Services.GetRequiredService<CoordinateGalleryViewModel>(),
-        App.Services.GetRequiredService<IAppLogger>());
+    private readonly GalleryViewModel _scenes;
+    private readonly CharacterGalleryViewModel _characters;
+    private readonly CoordinateGalleryViewModel _coordinates;
+    private readonly IAppLogger _logger;
+    private readonly IDialogService _dialogs;
+    private readonly AuthorSourceCoordinator _coordinator;
+    private readonly AuthorInfoService _authorInfo;
+    private readonly LocalImportViewModel _localImport;
+
+    public AuthorDetailViewModel ViewModel { get; }
 
     private const double PostImageRatio = 3.0 / 4.0;
     private const double PostDesiredWidth = 160;
@@ -85,6 +89,20 @@ public sealed partial class AuthorDetailPage : Page
 
     public AuthorDetailPage()
     {
+        _scenes = App.Services.GetRequiredService<GalleryViewModel>();
+        _characters = App.Services.GetRequiredService<CharacterGalleryViewModel>();
+        _coordinates = App.Services.GetRequiredService<CoordinateGalleryViewModel>();
+        _logger = App.Services.GetRequiredService<IAppLogger>();
+        _dialogs = App.Services.GetRequiredService<IDialogService>();
+        _coordinator = App.Services.GetRequiredService<AuthorSourceCoordinator>();
+        _authorInfo = App.Services.GetRequiredService<AuthorInfoService>();
+        _localImport = App.Services.GetRequiredService<LocalImportViewModel>();
+        ViewModel = new(
+            () => App.Services.GetService<AuthorPostService>(),
+            _scenes,
+            _characters,
+            _coordinates,
+            _logger);
         InitializeComponent();
         BackNavigation.EscapeGoesBack(this);
         // This page is parameterized by author. Reusing one required cache entry
@@ -124,7 +142,7 @@ public sealed partial class AuthorDetailPage : Page
             {
                 _postsCts = new CancellationTokenSource();
                 ViewModel.LoadPostsAsync(postService, _postsCts.Token)
-                    .Observe(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.LoadPosts");
+                    .Observe(_logger, "AuthorDetail.LoadPosts");
             }
             ReloadChangedGalleries();
         }
@@ -147,9 +165,9 @@ public sealed partial class AuthorDetailPage : Page
     private void ReloadChangedGalleries()
     {
         var author = ViewModel.Author?.Key;
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.FileCountCheck", async () =>
+        UiEventGuard.Run(_logger, "AuthorDetail.FileCountCheck", async () =>
         {
-            var reloaded = await App.Services.GetRequiredService<AuthorSourceCoordinator>()
+            var reloaded = await _coordinator
                 .ReloadChangedGalleriesAsync();
             if (!reloaded || !_isNavigatedTo || ViewModel.Author?.Key != author)
                 return;
@@ -186,12 +204,9 @@ public sealed partial class AuthorDetailPage : Page
 
     private void RequestOverviewThumbnails()
     {
-        var scenes = App.Services.GetRequiredService<GalleryViewModel>();
-        var characters = App.Services.GetRequiredService<CharacterGalleryViewModel>();
-        var coordinates = App.Services.GetRequiredService<CoordinateGalleryViewModel>();
-        scenes.ActivateThumbnailRequests();
-        characters.ActivateThumbnailRequests();
-        coordinates.ActivateThumbnailRequests();
+        _scenes.ActivateThumbnailRequests();
+        _characters.ActivateThumbnailRequests();
+        _coordinates.ActivateThumbnailRequests();
 
         foreach (var card in ViewModel.ScenePreviews)
             RequestThumbnail(card);
@@ -270,57 +285,51 @@ public sealed partial class AuthorDetailPage : Page
     private void RequestThumbnail(SceneCard card)
     {
         _requestedSceneThumbnails.Add(card);
-        App.Services.GetRequiredService<GalleryViewModel>()
-            .RequestThumbnail(card, ThumbnailWorkPriority.Visible);
+        _scenes.RequestThumbnail(card, ThumbnailWorkPriority.Visible);
     }
 
     private void RequestThumbnail(CharacterCard card)
     {
         _requestedCharacterThumbnails.Add(card);
-        App.Services.GetRequiredService<CharacterGalleryViewModel>()
-            .RequestThumbnail(card, ThumbnailWorkPriority.Visible);
+        _characters.RequestThumbnail(card, ThumbnailWorkPriority.Visible);
     }
 
     private void RequestThumbnail(CoordinateCard card)
     {
         _requestedCoordinateThumbnails.Add(card);
-        App.Services.GetRequiredService<CoordinateGalleryViewModel>()
-            .RequestThumbnail(card, ThumbnailWorkPriority.Visible);
+        _coordinates.RequestThumbnail(card, ThumbnailWorkPriority.Visible);
     }
 
     private void ReleaseThumbnail(SceneCard card)
     {
         _requestedSceneThumbnails.Remove(card);
-        App.Services.GetRequiredService<GalleryViewModel>().ReleaseThumbnail(card);
+        _scenes.ReleaseThumbnail(card);
     }
 
     private void ReleaseThumbnail(CharacterCard card)
     {
         _requestedCharacterThumbnails.Remove(card);
-        App.Services.GetRequiredService<CharacterGalleryViewModel>().ReleaseThumbnail(card);
+        _characters.ReleaseThumbnail(card);
     }
 
     private void ReleaseThumbnail(CoordinateCard card)
     {
         _requestedCoordinateThumbnails.Remove(card);
-        App.Services.GetRequiredService<CoordinateGalleryViewModel>().ReleaseThumbnail(card);
+        _coordinates.ReleaseThumbnail(card);
     }
 
     private void ReleaseRequestedThumbnails()
     {
-        var sceneViewModel = App.Services.GetRequiredService<GalleryViewModel>();
         foreach (var card in _requestedSceneThumbnails)
-            sceneViewModel.ReleaseThumbnail(card);
+            _scenes.ReleaseThumbnail(card);
         _requestedSceneThumbnails.Clear();
 
-        var characterViewModel = App.Services.GetRequiredService<CharacterGalleryViewModel>();
         foreach (var card in _requestedCharacterThumbnails)
-            characterViewModel.ReleaseThumbnail(card);
+            _characters.ReleaseThumbnail(card);
         _requestedCharacterThumbnails.Clear();
 
-        var coordinateViewModel = App.Services.GetRequiredService<CoordinateGalleryViewModel>();
         foreach (var card in _requestedCoordinateThumbnails)
-            coordinateViewModel.ReleaseThumbnail(card);
+            _coordinates.ReleaseThumbnail(card);
         _requestedCoordinateThumbnails.Clear();
     }
 
@@ -373,7 +382,7 @@ public sealed partial class AuthorDetailPage : Page
 
 
     private void OpenProfile_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.OpenProfile", async () =>
+        => UiEventGuard.Run(_logger, "AuthorDetail.OpenProfile", async () =>
         {
             if (ViewModel.Author is { HasProfileUrl: true } author)
                 await Windows.System.Launcher.LaunchUriAsync(new Uri(author.ProfileUrl));
@@ -413,7 +422,7 @@ public sealed partial class AuthorDetailPage : Page
             return;
 
         UiEventGuard.Run(
-            App.Services.GetRequiredService<IAppLogger>(),
+            _logger,
             "AuthorDetail.EditLocal",
             // The header binds to the AuthorDisplay instance, which the
             // author refresh inside mutates in place, so nothing needs
@@ -422,7 +431,7 @@ public sealed partial class AuthorDetailPage : Page
     }
 
     private void ImportLocalFiles_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.PickImport", async () =>
+        => UiEventGuard.Run(_logger, "AuthorDetail.PickImport", async () =>
         {
             if (ViewModel.Author is not { IsLocalSource: true } || XamlRoot is null) return;
             var paths = await LocalSourceImportUi.PickPngPathsAsync(XamlRoot);
@@ -437,8 +446,7 @@ public sealed partial class AuthorDetailPage : Page
             || InternalDrag.IsInternal(e.DataView))
             return;
 
-        var localImport = App.Services.GetRequiredService<LocalImportViewModel>();
-        e.AcceptedOperation = localImport.IsImporting ? DataPackageOperation.None : DataPackageOperation.Copy;
+        e.AcceptedOperation = _localImport.IsImporting ? DataPackageOperation.None : DataPackageOperation.Copy;
         if (e.AcceptedOperation == DataPackageOperation.Copy)
         {
             e.DragUIOverride.Caption = UiText.Format("LocalSources_DropCaption", ViewModel.Author?.Name ?? "");
@@ -457,7 +465,7 @@ public sealed partial class AuthorDetailPage : Page
 
         e.AcceptedOperation = DataPackageOperation.Copy;
         e.Handled = true;
-        UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.DropImport", async () =>
+        UiEventGuard.Run(_logger, "AuthorDetail.DropImport", async () =>
         {
             var paths = await LocalSourceImportUi.CollectDroppedPngPathsAsync(await e.DataView.GetStorageItemsAsync());
             if (paths.Count > 0)
@@ -471,31 +479,30 @@ public sealed partial class AuthorDetailPage : Page
         var entry = LocalSourceImportUi.ResolveEntry(author.Key.Id);
         if (entry is null) return;
 
-        var localImport = App.Services.GetRequiredService<LocalImportViewModel>();
         IReadOnlyList<string>? duplicates = null;
         void CaptureDuplicates(IReadOnlyList<string> kept) => duplicates = kept;
-        localImport.DuplicatesKept += CaptureDuplicates;
+        _localImport.DuplicatesKept += CaptureDuplicates;
         try
         {
-            await LocalSourceImportUi.ImportFilesDirectlyToAsync(localImport, paths, entry);
+            await LocalSourceImportUi.ImportFilesDirectlyToAsync(_localImport, paths, entry);
         }
         finally
         {
-            localImport.DuplicatesKept -= CaptureDuplicates;
+            _localImport.DuplicatesKept -= CaptureDuplicates;
         }
 
-        if (!string.IsNullOrWhiteSpace(localImport.StatusText))
-            AppToast.Show(localImport.StatusText, key: "LocalImport");
+        if (!string.IsNullOrWhiteSpace(_localImport.StatusText))
+            AppToast.Show(_localImport.StatusText, key: "LocalImport");
 
         if (duplicates is { Count: > 0 } keptPaths && _isNavigatedTo && XamlRoot is not null)
             await LocalSourceImportUi.ShowDuplicatesDialogAsync(XamlRoot, keptPaths);
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.Refresh", async () =>
+        => UiEventGuard.Run(_logger, "AuthorDetail.Refresh", async () =>
         {
             if (ViewModel.Author is { } author)
-                await App.Services.GetRequiredService<AuthorInfoService>().RefreshAuthorAsync(author.Key);
+                await _authorInfo.RefreshAuthorAsync(author.Key);
         });
 
     private void ScenesGrid_ItemClick(object sender, ItemClickEventArgs e)
@@ -562,7 +569,7 @@ public sealed partial class AuthorDetailPage : Page
     }
 
     private void AssignUnclassified_Click(object sender, RoutedEventArgs e)
-        => UiEventGuard.Run(App.Services.GetRequiredService<IAppLogger>(), "AuthorDetail.AssignUnclassified", async () =>
+        => UiEventGuard.Run(_logger, "AuthorDetail.AssignUnclassified", async () =>
         {
             if (App.Services.GetService<AuthorPostService>() is { } postService)
                 await ShowAssignUnclassifiedDialogAsync(postService);
@@ -662,7 +669,7 @@ public sealed partial class AuthorDetailPage : Page
             }
             catch (Exception ex)
             {
-                App.Services.GetRequiredService<IAppLogger>()
+                _logger
                     .LogError("AuthorDetail.AssignUnclassified", ex, artworkIdBox.Text);
                 error.Text = ex.Message;
                 error.Visibility = Visibility.Visible;
@@ -677,7 +684,7 @@ public sealed partial class AuthorDetailPage : Page
             }
         };
 
-        await App.Services.GetRequiredService<IDialogService>().ShowAsync(dialog, "AuthorDetail.AssignUnclassified");
+        await _dialogs.ShowAsync(dialog, "AuthorDetail.AssignUnclassified");
     }
 
     private void PostImage_ItemClick(object sender, ItemClickEventArgs e)
@@ -685,13 +692,13 @@ public sealed partial class AuthorDetailPage : Page
         if (e.ClickedItem is not LocalImagePreview preview) return;
 
         var path = preview.FilePath;
-        var scene = App.Services.GetRequiredService<GalleryViewModel>().Cards.FirstOrDefault(c => c.FilePath == path);
+        var scene = _scenes.Cards.FirstOrDefault(c => c.FilePath == path);
         if (scene is not null) { SetRestoreSelectedTabOnBack(PostsTabIndex); Frame.Navigate(typeof(CardViewerPage), CreateScopedParameter(scene)); return; }
 
-        var character = App.Services.GetRequiredService<CharacterGalleryViewModel>().Cards.FirstOrDefault(c => c.FilePath == path);
+        var character = _characters.Cards.FirstOrDefault(c => c.FilePath == path);
         if (character is not null) { SetRestoreSelectedTabOnBack(PostsTabIndex); Frame.Navigate(typeof(CardViewerPage), CreateScopedParameter(character)); return; }
 
-        var coordinate = App.Services.GetRequiredService<CoordinateGalleryViewModel>().Cards.FirstOrDefault(c => c.FilePath == path);
+        var coordinate = _coordinates.Cards.FirstOrDefault(c => c.FilePath == path);
         if (coordinate is not null) { SetRestoreSelectedTabOnBack(PostsTabIndex); Frame.Navigate(typeof(CardViewerPage), CreateScopedParameter(coordinate)); return; }
     }
 
