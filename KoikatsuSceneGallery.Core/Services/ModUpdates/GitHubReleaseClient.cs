@@ -92,11 +92,12 @@ public sealed class GitHubReleaseClient : IDisposable
         _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue(AssetsAccept));
     }
 
-    private static HttpMessageHandler CreateHandler() => new SocketsHttpHandler
+    private static HttpMessageHandler CreateHandler() => new HttpsOnlyRedirectHandler(new SocketsHttpHandler
     {
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         AutomaticDecompression = DecompressionMethods.All,
-    };
+        AllowAutoRedirect = false,
+    });
 
     /// <summary>Releases this client's <see cref="HttpClient"/>. The handler passed to the internal ctor is disposed too.</summary>
     public void Dispose() => _client.Dispose();

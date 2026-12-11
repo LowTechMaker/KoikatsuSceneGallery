@@ -40,9 +40,9 @@ public sealed class HttpDirectorySourceReader : IModUpdateSourceReader
         CancellationToken ct)
     {
         if (!Uri.TryCreate(source.Location, UriKind.Absolute, out var start)
-            || (start.Scheme != Uri.UriSchemeHttp && start.Scheme != Uri.UriSchemeHttps))
+            || !HttpsOnlyRedirectHandler.IsHttps(start))
             return new SourceScanResult(source.Id, [], new SourceFailure(SourceFailureKind.SchemaError,
-                $"The source location '{source.Location}' is not an absolute http(s) URL."));
+                $"The source location '{source.Location}' is not an absolute https:// URL."));
         if (!start.AbsoluteUri.EndsWith('/')) start = new Uri(start.AbsoluteUri + "/");
 
         progress?.Report(new ModUpdateProgress(source.Id, $"Listing {source.Location}…", null));

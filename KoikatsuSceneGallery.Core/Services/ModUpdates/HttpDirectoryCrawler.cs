@@ -40,6 +40,10 @@ public sealed class HttpDirectoryCrawler
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(cache);
 
+        if (!HttpsOnlyRedirectHandler.IsHttps(start))
+            return new DirectoryCrawlResult([], new SourceFailure(SourceFailureKind.SchemaError,
+                $"The source location '{start}' must use HTTPS."));
+
         if (!start.AbsoluteUri.EndsWith('/'))
             start = new Uri(start.AbsoluteUri + "/");
         var prefix = start.AbsolutePath;

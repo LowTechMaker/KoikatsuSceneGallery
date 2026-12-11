@@ -350,8 +350,8 @@ public class SettingsService
         public string ModInstallFolderName { get; set; } = "SceneGallery";
 
         // ── Plugin and zipmod updates ───────────────────────────────
-        /// <summary>Check the update sources on their own once a day (the updates page also has a button).</summary>
-        public bool ModUpdateAutoCheck { get; set; } = true;
+        /// <summary>Check the update sources on their own once a day; off by default so the app stays offline until opted in or checked manually.</summary>
+        public bool ModUpdateAutoCheck { get; set; } = false;
         /// <summary>Whether the built-in IllusionMods source is checked; it cannot be removed, only switched off.</summary>
         public bool ModUpdateBuiltInEnabled { get; set; } = true;
         /// <summary>The sources the user added (GitHub owners or repositories, web directory listings).</summary>

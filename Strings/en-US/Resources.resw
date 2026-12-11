@@ -627,7 +627,7 @@
     <value>Open Plugins Folder</value>
   </data>
   <data name="Plugins_RiskWarning.Message" xml:space="preserve">
-    <value>Plugins may access external services on your behalf. This could result in account suspension, IP bans, or other restrictions from those services. By installing and loading any plugin, you acknowledge and accept these risks.</value>
+    <value>Plugins run with your full user permissions (not sandboxed) and may access external services on your behalf, which could lead to account suspension, IP bans, or other restrictions. Only install plugins from sources you trust. By installing and loading any plugin, you acknowledge and accept these risks.</value>
   </data>
   <data name="Plugins_RestartNote.Text" xml:space="preserve">
     <value>Changes to plugins take effect after restarting the app.</value>
@@ -2828,7 +2828,7 @@
   <data name="ModUpdates_List.AutomationProperties.Name" xml:space="preserve"><value>Available updates</value></data>
   <data name="ModUpdates_Install.Content" xml:space="preserve"><value>Download and install</value></data>
   <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>Update sources</value></data>
-  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>IllusionMods on GitHub is checked unless switched off. Higher sources take strict priority; drag or use the up/down buttons to reorder. Add a GitHub owner or repository (owner/repo or a github.com link) or a web folder listing mods (an http(s) link).</value></data>
+  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>IllusionMods on GitHub is checked unless switched off. Higher sources take strict priority; drag or use the up/down buttons to reorder. Add a GitHub owner or repository (owner/repo or a github.com link) or a web folder listing mods (an https:// link).</value></data>
   <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>Check daily</value></data>
   <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>Remove source</value></data>
   <data name="ModUpdates_MoveUp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Move up</value></data>
@@ -2910,7 +2910,7 @@
   <data name="ModUpdates_Refused_Stopping" xml:space="preserve"><value>The app is closing.</value></data>
   <data name="ModUpdates_Installed" xml:space="preserve"><value>{0} updates installed.</value></data>
   <data name="ModUpdates_FailedTitle" xml:space="preserve"><value>{0} updates could not be installed</value></data>
-  <data name="ModUpdates_SourceInvalid" xml:space="preserve"><value>Not a GitHub owner, repository or web link.</value></data>
+  <data name="ModUpdates_SourceInvalid" xml:space="preserve"><value>Not a GitHub owner, repository or HTTPS link.</value></data>
   <data name="ModUpdates_SourceExists" xml:space="preserve"><value>That source is already in the list.</value></data>
   <data name="Activity_ModUpdateCheck" xml:space="preserve"><value>Checking plugin and mod updates</value></data>
   <data name="Activity_ModUpdateInstall" xml:space="preserve"><value>Installing plugin and mod updates</value></data>

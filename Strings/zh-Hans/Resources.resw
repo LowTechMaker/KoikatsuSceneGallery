@@ -627,7 +627,7 @@
     <value>打开插件文件夹</value>
   </data>
   <data name="Plugins_RiskWarning.Message" xml:space="preserve">
-    <value>插件可能会以您的身份访问外部服务，这可能导致账号封禁、IP 封锁或其他限制。安装并加载任何插件即视为您已了解并接受这些风险。</value>
+    <value>插件会以您当前用户的完整权限运行（并非安全沙盒），且可能会以您的身份访问外部服务，这可能导致账号封禁、IP 封锁或其他限制。请仅安装来自可信来源的插件；安装并加载任何插件即视为您已了解并接受这些风险。</value>
   </data>
   <data name="Plugins_RestartNote.Text" xml:space="preserve">
     <value>插件更改需重启应用后生效。</value>
@@ -2828,7 +2828,7 @@
   <data name="ModUpdates_List.AutomationProperties.Name" xml:space="preserve"><value>可用的更新</value></data>
   <data name="ModUpdates_Install.Content" xml:space="preserve"><value>下载并安装</value></data>
   <data name="ModUpdates_SourcesHeader.Text" xml:space="preserve"><value>更新来源</value></data>
-  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>默认会检查 GitHub 上的 IllusionMods（可关闭）。越靠上的来源优先级越高，可拖拽或点击上下键调整顺序。可以添加 GitHub 所有者或仓库（owner/repo 或 github.com 链接），或列出模组文件的网页文件夹（http(s) 链接）。</value></data>
+  <data name="ModUpdates_SourcesDesc.Text" xml:space="preserve"><value>默认会检查 GitHub 上的 IllusionMods（可关闭）。越靠上的来源优先级越高，可拖拽或点击上下键调整顺序。可以添加 GitHub 所有者或仓库（owner/repo 或 github.com 链接），或列出模组文件的网页文件夹（https:// 链接）。</value></data>
   <data name="ModUpdates_AutoCheck.Header" xml:space="preserve"><value>每日自动检查</value></data>
   <data name="ModUpdates_RemoveSource.AutomationProperties.Name" xml:space="preserve"><value>移除来源</value></data>
   <data name="ModUpdates_MoveUp.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上移</value></data>
@@ -2910,7 +2910,7 @@
   <data name="ModUpdates_Refused_Stopping" xml:space="preserve"><value>程序正在关闭。</value></data>
   <data name="ModUpdates_Installed" xml:space="preserve"><value>已安装 {0} 个更新。</value></data>
   <data name="ModUpdates_FailedTitle" xml:space="preserve"><value>{0} 个更新无法安装</value></data>
-  <data name="ModUpdates_SourceInvalid" xml:space="preserve"><value>不是有效的 GitHub 所有者、仓库或网页链接。</value></data>
+  <data name="ModUpdates_SourceInvalid" xml:space="preserve"><value>不是有效的 GitHub 所有者、仓库或 HTTPS 链接。</value></data>
   <data name="ModUpdates_SourceExists" xml:space="preserve"><value>这个来源已在列表中。</value></data>
   <data name="Activity_ModUpdateCheck" xml:space="preserve"><value>检查插件与模组更新</value></data>
   <data name="Activity_ModUpdateInstall" xml:space="preserve"><value>安装插件与模组更新</value></data>

@@ -41,7 +41,8 @@ public sealed class ModUpdateEngine : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(handler);
         _options = options;
-        _client = new HttpClient(handler, disposeHandler: true)
+        var transport = new HttpsOnlyRedirectHandler(handler);
+        _client = new HttpClient(transport, disposeHandler: true)
         {
             Timeout = Timeout.InfiniteTimeSpan,
         };
@@ -49,7 +50,7 @@ public sealed class ModUpdateEngine : IDisposable
 
         _gitHub = new GitHubReleaseClient(
             new GitHubReleaseClientOptions(options.GitHubToken, options.UserAgent, options.RequestTimeout),
-            handler: new NonDisposingHandler(handler));
+            handler: new NonDisposingHandler(transport));
         var inspector = new RemoteArchiveInspector(_client, options.MaxWholeDownloadBytes, options.RequestTimeout);
         var crawler = new HttpDirectoryCrawler(_client, options.RequestTimeout);
         _gitHubReader = new GitHubSourceReader(_gitHub, inspector);
@@ -61,7 +62,7 @@ public sealed class ModUpdateEngine : IDisposable
     {
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         AutomaticDecompression = System.Net.DecompressionMethods.All,
-        AllowAutoRedirect = true,
+        AllowAutoRedirect = false,
     };
 
     /// <summary>Lets the engine dispose the shared handler once, rather than the GitHub client doing it too.</summary>

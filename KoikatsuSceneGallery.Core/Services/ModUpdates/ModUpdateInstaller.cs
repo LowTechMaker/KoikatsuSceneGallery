@@ -127,6 +127,8 @@ public sealed class ModUpdateInstaller
     private async Task DownloadToFileAsync(RemoteLocation location, string path, IProgress<double>? progress, CancellationToken ct)
     {
         var url = new Uri(location.Url);
+        if (!HttpsOnlyRedirectHandler.IsHttps(url))
+            throw new NotSupportedException($"Refusing non-HTTPS mod download URL '{url}'.");
         await AtomicFileReplace.WriteAsync(path, async (stream, token) =>
         {
             if (location.EntryPath is null)

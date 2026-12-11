@@ -88,6 +88,8 @@ public sealed class RemoteArchiveInspector
         try
         {
             var url = new Uri(assetUrl);
+            if (!HttpsOnlyRedirectHandler.IsHttps(url))
+                throw new NotSupportedException($"Refusing non-HTTPS mod URL '{url}'.");
             if (fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             {
                 var bytes = await DownloadWholeAsync(url, ct).ConfigureAwait(false);
@@ -183,7 +185,10 @@ public sealed class RemoteArchiveInspector
     private async Task<InspectedAsset?> WholeDownloadFallbackAsync(
         string assetUrl, string fileName, ModGame? assetGame, InstalledInventory inventory, string signature, CancellationToken ct)
     {
-        var bytes = await DownloadWholeAsync(new Uri(assetUrl), ct).ConfigureAwait(false);
+        var url = new Uri(assetUrl);
+        if (!HttpsOnlyRedirectHandler.IsHttps(url))
+            throw new NotSupportedException($"Refusing non-HTTPS mod URL '{url}'.");
+        var bytes = await DownloadWholeAsync(url, ct).ConfigureAwait(false);
         var mods = new List<InspectedMod>();
         if (fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
         {

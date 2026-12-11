@@ -276,7 +276,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     // ── Plugin and zipmod updates ───────────────────────────────
     /// <summary>See <see cref="SettingsService.ConfigData.ModUpdateAutoCheck"/>.</summary>
     [ObservableProperty]
-    public partial bool ModUpdateAutoCheck { get; set; } = true;
+    public partial bool ModUpdateAutoCheck { get; set; } = false;
 
     /// <summary>See <see cref="SettingsService.ConfigData.ModUpdateBuiltInEnabled"/>.</summary>
     [ObservableProperty]
