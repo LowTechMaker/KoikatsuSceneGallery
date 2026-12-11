@@ -74,10 +74,8 @@ function SiteLayout() {
       setCurrentPage(parsePageFromHash());
     };
     window.addEventListener('hashchange', syncFromHash);
-    window.addEventListener('popstate', syncFromHash);
     return () => {
       window.removeEventListener('hashchange', syncFromHash);
-      window.removeEventListener('popstate', syncFromHash);
     };
   }, []);
 
@@ -87,7 +85,7 @@ function SiteLayout() {
     const isPageChanged = page !== currentPage;
 
     if (window.location.hash !== targetHash) {
-      window.history.pushState(null, '', targetHash);
+      window.location.hash = targetHash;
     }
     setCurrentPage(page);
 

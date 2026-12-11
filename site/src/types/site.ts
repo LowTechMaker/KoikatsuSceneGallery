@@ -13,6 +13,7 @@ export interface FeatureSlot {
   summary: LocalizedText;
   description: LocalizedText;
   screenshot: Record<'light' | 'dark', string>;
+  screenshotSize: { width: number; height: number };
   screenshotAlt: LocalizedText;
   /** Architecture node IDs highlighted when this feature is active */
   linkedNodeIds: string[];

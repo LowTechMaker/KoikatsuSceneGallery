@@ -1,14 +1,14 @@
 /// <reference types="vite/client" />
 
 import type { ChallengeSlot, FeatureSlot, LocalizedText } from '../types/site';
-import galleryLight from '../assets/screenshots/gallery-light.png';
-import galleryDark from '../assets/screenshots/gallery-dark.png';
-import importLight from '../assets/screenshots/import-light.png';
-import importDark from '../assets/screenshots/import-dark.png';
-import launcherLight from '../assets/screenshots/launcher-light.png';
-import launcherDark from '../assets/screenshots/launcher-dark.png';
-import pluginsLight from '../assets/screenshots/plugins-light.png';
-import pluginsDark from '../assets/screenshots/plugins-dark.png';
+import galleryLight from '../assets/screenshots/gallery-light.webp';
+import galleryDark from '../assets/screenshots/gallery-dark.webp';
+import importLight from '../assets/screenshots/import-light.webp';
+import importDark from '../assets/screenshots/import-dark.webp';
+import launcherLight from '../assets/screenshots/launcher-light.webp';
+import launcherDark from '../assets/screenshots/launcher-dark.webp';
+import pluginsLight from '../assets/screenshots/plugins-light.webp';
+import pluginsDark from '../assets/screenshots/plugins-dark.webp';
 
 /**
  * Navigation labels shared across the site.
@@ -36,6 +36,7 @@ export const FEATURE_SLOTS: FeatureSlot[] = [
       en: 'Choose a library folder to scan scene cards and build thumbnails. Narrow the gallery by keyword, game version, or rating, then open a card to view its details.',
     },
     screenshot: { light: galleryLight, dark: galleryDark },
+    screenshotSize: { width: 1424, height: 745 },
     screenshotAlt: { 'zh-Hant': '圖庫的場景搜尋結果與進階篩選面板', en: 'Scene search results with the advanced filters open' },
     linkedNodeIds: ['winui-shell', 'library-engine', 'thumbnail-pipeline', 'core-library'],
     linkedFlowId: 'flow-scan-thumb',
@@ -52,6 +53,7 @@ export const FEATURE_SLOTS: FeatureSlot[] = [
       en: 'Add local files or use a source supported by an installed plugin. After analysis, review and adjust individual items before importing.',
     },
     screenshot: { light: importLight, dark: importDark },
+    screenshotSize: { width: 1424, height: 745 },
     screenshotAlt: { 'zh-Hant': '匯入頁面的檔案放置區與三步驟流程', en: 'The import file drop area and three-step workflow' },
     linkedNodeIds: ['winui-shell', 'import-pipeline', 'plugin-runtime', 'external-plugins'],
     linkedFlowId: 'flow-import',
@@ -68,6 +70,7 @@ export const FEATURE_SLOTS: FeatureSlot[] = [
       en: 'Set the Koikatsu or Koikatsu Sunshine installation path to open the game or Studio from the launcher. Mod analysis can show which Zipmods a scene requires.',
     },
     screenshot: { light: launcherLight, dark: launcherDark },
+    screenshotSize: { width: 1426, height: 746 },
     screenshotAlt: { 'zh-Hant': '實際啟動器畫面，含遊戲版本切換與 Studio、啟動遊戲按鈕', en: 'The launcher with the game version switcher, Studio and Start game buttons' },
     linkedNodeIds: ['mod-launcher', 'core-library', 'infra-resilience'],
   },
@@ -83,6 +86,7 @@ export const FEATURE_SLOTS: FeatureSlot[] = [
       en: 'Source plugins add site-specific analysis and import capabilities. The app’s plugin manager lists detected plugins, versions, and load status.',
     },
     screenshot: { light: pluginsLight, dark: pluginsDark },
+    screenshotSize: { width: 1424, height: 745 },
     screenshotAlt: { 'zh-Hant': '已安裝外掛的名稱、版本與載入狀態', en: 'Installed plugins with versions and load status' },
     linkedNodeIds: ['plugin-runtime', 'plugin-core', 'external-plugins'],
     linkedFlowId: 'flow-plugin-lifecycle',

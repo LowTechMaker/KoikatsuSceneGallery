@@ -22,15 +22,9 @@ export const REPOSITORY_INFO = {
   } satisfies LocalizedText,
   summary: {
     'zh-Hant':
-      '包含 WinUI 3 主程式、純 net10.0 核心庫、SDK 2.x／PluginCore 插件平台與 2,190+* 項自動化測試。',
+      '包含 WinUI 3 主程式、純 net10.0 核心庫、SDK 2.x／PluginCore 插件平台，以及完整的離線單元與 Windows 整合測試。',
     en:
-      'Includes the WinUI 3 desktop host, pure net10.0 core library, SDK 2.x / PluginCore platform, and 2,190+* automated tests.',
-  } satisfies LocalizedText,
-  testCountFootnote: {
-    'zh-Hant':
-      '* 統計為主程式 xUnit 離線自動化測試（1,872 項純 .NET 單元測試 ＋ 322 項 Windows 整合測試，共 2,194 項）；不含 6 個獨立外掛各自測試，亦不代表人工 UI 驗收。',
-    en:
-      '* Offline xUnit tests in the main repo (1,872 pure .NET unit tests + 322 Windows integration tests = 2,194 total); excludes the 6 standalone plugin repos and does not represent manual UI acceptance.',
+      'Includes the WinUI 3 desktop host, pure net10.0 core library, SDK 2.x / PluginCore platform, and automated headless unit and Windows integration tests.',
   } satisfies LocalizedText,
 };
 
@@ -72,7 +66,7 @@ export const REPO_DOC_LINKS: RepoLink[] = [
       'zh-Hant': '卡片相容性驗證結果與尚未完成的人工驗收項目',
       en: 'Card format parity evidence and remaining manual verification items',
     },
-    path: 'ACCEPTANCE.md',
-    href: 'https://github.com/LowTechMaker/KoikatsuSceneGallery/blob/master/ACCEPTANCE.md',
+    path: 'docs/ACCEPTANCE.md',
+    href: 'https://github.com/LowTechMaker/KoikatsuSceneGallery/blob/master/docs/ACCEPTANCE.md',
   },
 ];

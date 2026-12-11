@@ -14,8 +14,12 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 function readInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'zh-Hant';
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored === 'zh-Hant' || stored === 'en') return stored;
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored === 'zh-Hant' || stored === 'en') return stored;
+  } catch {
+    // Ignore storage errors in restricted browsing modes.
+  }
   return navigator.language.toLowerCase().startsWith('zh') ? 'zh-Hant' : 'en';
 }
 
@@ -24,7 +28,11 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    window.localStorage.setItem(STORAGE_KEY, locale);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, locale);
+    } catch {
+      // Ignore storage errors in restricted browsing modes.
+    }
   }, [locale]);
 
   const setLocale = (next: Locale) => setLocaleState(next);

@@ -361,6 +361,10 @@ export function FeatureFlowPage({
                       >
                         <img
                           src={activeScreenshotSrc}
+                          width={selectedNode.screenshot.width}
+                          height={selectedNode.screenshot.height}
+                          loading="lazy"
+                          decoding="async"
                           alt={
                             selectedNode.screenshot.alt
                               ? t(selectedNode.screenshot.alt)

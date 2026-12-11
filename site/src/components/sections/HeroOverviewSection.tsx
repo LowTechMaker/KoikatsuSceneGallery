@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowRight, Sparkles } from 'lucide-react';
-import heroLight from '../../assets/screenshots/hero-light.png';
-import heroDark from '../../assets/screenshots/hero-dark.png';
+import heroLight from '../../assets/screenshots/hero-light.webp';
+import heroDark from '../../assets/screenshots/hero-dark.webp';
 import { useLocale } from '../../context/LocaleContext';
 import { useTheme } from '../../context/ThemeContext';
 import { HERO_CONTENT, OVERVIEW_CARDS } from '../../data/overview';
@@ -69,6 +69,7 @@ export function HeroOverviewSection() {
                 src={heroScreenshot}
                 width={1424}
                 height={745}
+                decoding="async"
                 alt={
                   isChinese
                     ? 'Koikatsu Scene Gallery 的本機場景圖庫畫面'

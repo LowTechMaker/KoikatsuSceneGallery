@@ -73,7 +73,10 @@ export function FeaturesSection({
             >
               <img
                 src={activeFeature.screenshot[resolvedTheme]}
+                width={activeFeature.screenshotSize.width}
+                height={activeFeature.screenshotSize.height}
                 loading="lazy"
+                decoding="async"
                 alt={activeFeature.screenshotAlt[locale]}
                 className="h-auto w-full border-b border-slate-200 dark:border-slate-800"
               />

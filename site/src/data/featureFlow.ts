@@ -1,21 +1,21 @@
-import pluginsLight from '../assets/screenshots/plugins-light.png';
-import pluginsDark from '../assets/screenshots/plugins-dark.png';
-import importDropLight from '../assets/screenshots/import-light.png';
-import importDropDark from '../assets/screenshots/import-dark.png';
-import importReviewLight from '../assets/screenshots/flow/03-import-review-light.png';
-import importReviewDark from '../assets/screenshots/flow/03-import-review-dark.png';
-import galleryLight from '../assets/screenshots/gallery-light.png';
-import galleryDark from '../assets/screenshots/gallery-dark.png';
-import authorsTagsLight from '../assets/screenshots/flow/05-authors-tags-light.png';
-import authorsTagsDark from '../assets/screenshots/flow/05-authors-tags-dark.png';
-import discoveryLight from '../assets/screenshots/flow/06-discovery-light.png';
-import discoveryDark from '../assets/screenshots/flow/06-discovery-dark.png';
-import cardViewerLight from '../assets/screenshots/flow/07-card-viewer-light.png';
-import cardViewerDark from '../assets/screenshots/flow/07-card-viewer-dark.png';
-import launcherLight from '../assets/screenshots/launcher-light.png';
-import launcherDark from '../assets/screenshots/launcher-dark.png';
-import updatesLight from '../assets/screenshots/flow/09-analytics-mods-light.png';
-import updatesDark from '../assets/screenshots/flow/09-analytics-mods-dark.png';
+import pluginsLight from '../assets/screenshots/plugins-light.webp';
+import pluginsDark from '../assets/screenshots/plugins-dark.webp';
+import importDropLight from '../assets/screenshots/import-light.webp';
+import importDropDark from '../assets/screenshots/import-dark.webp';
+import importReviewLight from '../assets/screenshots/flow/03-import-review-light.webp';
+import importReviewDark from '../assets/screenshots/flow/03-import-review-dark.webp';
+import galleryLight from '../assets/screenshots/gallery-light.webp';
+import galleryDark from '../assets/screenshots/gallery-dark.webp';
+import authorsTagsLight from '../assets/screenshots/flow/05-authors-tags-light.webp';
+import authorsTagsDark from '../assets/screenshots/flow/05-authors-tags-dark.webp';
+import discoveryLight from '../assets/screenshots/flow/06-discovery-light.webp';
+import discoveryDark from '../assets/screenshots/flow/06-discovery-dark.webp';
+import cardViewerLight from '../assets/screenshots/flow/07-card-viewer-light.webp';
+import cardViewerDark from '../assets/screenshots/flow/07-card-viewer-dark.webp';
+import launcherLight from '../assets/screenshots/launcher-light.webp';
+import launcherDark from '../assets/screenshots/launcher-dark.webp';
+import updatesLight from '../assets/screenshots/flow/09-analytics-mods-light.webp';
+import updatesDark from '../assets/screenshots/flow/09-analytics-mods-dark.webp';
 import type { LocalizedText } from '../types/site';
 
 export interface DualThemeScreenshot {
@@ -23,6 +23,8 @@ export interface DualThemeScreenshot {
   darkPath: string;
   lightSrc?: string;
   darkSrc?: string;
+  width: number;
+  height: number;
   alt?: LocalizedText;
 }
 
@@ -72,10 +74,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['plugin-runtime', 'plugin-core', 'external-plugins'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/plugins-light.png',
-      darkPath: 'src/assets/screenshots/plugins-dark.png',
+      lightPath: 'src/assets/screenshots/plugins-light.webp',
+      darkPath: 'src/assets/screenshots/plugins-dark.webp',
       lightSrc: pluginsLight,
       darkSrc: pluginsDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': '已安裝來源外掛的版本及載入狀態', en: 'Installed source plugins with versions and load status' },
     },
   },
@@ -104,10 +108,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['import-pipeline', 'core-library'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/import-light.png',
-      darkPath: 'src/assets/screenshots/import-dark.png',
+      lightPath: 'src/assets/screenshots/import-light.webp',
+      darkPath: 'src/assets/screenshots/import-dark.webp',
       lightSrc: importDropLight,
       darkSrc: importDropDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': '拖放檔案區與三階段匯入流程', en: 'File drop area and three-stage import workflow' },
     },
   },
@@ -136,10 +142,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['mvvm-viewmodels', 'import-pipeline', 'infra-resilience'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/flow/03-import-review-light.png',
-      darkPath: 'src/assets/screenshots/flow/03-import-review-dark.png',
+      lightPath: 'src/assets/screenshots/flow/03-import-review-light.webp',
+      darkPath: 'src/assets/screenshots/flow/03-import-review-dark.webp',
       lightSrc: importReviewLight,
       darkSrc: importReviewDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': '待審核的角色與服裝卡片及分級', en: 'Character and outfit cards awaiting review, with their ratings' },
     },
   },
@@ -168,10 +176,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['winui-shell', 'library-engine', 'thumbnail-pipeline'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/gallery-light.png',
-      darkPath: 'src/assets/screenshots/gallery-dark.png',
+      lightPath: 'src/assets/screenshots/gallery-light.webp',
+      darkPath: 'src/assets/screenshots/gallery-dark.webp',
       lightSrc: galleryLight,
       darkSrc: galleryDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': '室內場景的縮圖牆與進階篩選', en: 'Interior scene thumbnails and advanced filters' },
     },
   },
@@ -200,10 +210,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['library-engine', 'plugin-runtime'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/flow/05-authors-tags-light.png',
-      darkPath: 'src/assets/screenshots/flow/05-authors-tags-dark.png',
+      lightPath: 'src/assets/screenshots/flow/05-authors-tags-light.webp',
+      darkPath: 'src/assets/screenshots/flow/05-authors-tags-dark.webp',
       lightSrc: authorsTagsLight,
       darkSrc: authorsTagsDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': 'BepisDB 的作者卡片，顯示名稱、頭像與場景、角色及服裝卡片數量', en: 'BepisDB author cards with names, avatars, and counts of scene, character, and outfit cards' },
     },
   },
@@ -232,10 +244,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['winui-shell', 'library-engine'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/flow/06-discovery-light.png',
-      darkPath: 'src/assets/screenshots/flow/06-discovery-dark.png',
+      lightPath: 'src/assets/screenshots/flow/06-discovery-light.webp',
+      darkPath: 'src/assets/screenshots/flow/06-discovery-dark.webp',
       lightSrc: discoveryLight,
       darkSrc: discoveryDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': '隨機探索抽出的 G 級室內場景', en: 'A hand of general-audience interior scenes in Random Discovery' },
     },
   },
@@ -264,10 +278,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['core-library', 'mod-launcher'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/flow/07-card-viewer-light.png',
-      darkPath: 'src/assets/screenshots/flow/07-card-viewer-dark.png',
+      lightPath: 'src/assets/screenshots/flow/07-card-viewer-light.webp',
+      darkPath: 'src/assets/screenshots/flow/07-card-viewer-dark.webp',
       lightSrc: cardViewerLight,
       darkSrc: cardViewerDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': '場景大圖、下方縮圖列及展開的右側詳情，顯示作者、卡片資訊與 Mod 相依檢查結果', en: 'An enlarged scene, thumbnail strip, and open details pane showing the author, card information, and mod dependency check' },
     },
   },
@@ -296,10 +312,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['mod-launcher', 'winui-shell'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/launcher-light.png',
-      darkPath: 'src/assets/screenshots/launcher-dark.png',
+      lightPath: 'src/assets/screenshots/launcher-light.webp',
+      darkPath: 'src/assets/screenshots/launcher-dark.webp',
       lightSrc: launcherLight,
       darkSrc: launcherDark,
+      width: 1426,
+      height: 746,
       alt: { 'zh-Hant': '實際啟動器畫面，含遊戲版本切換與 Studio、啟動遊戲按鈕', en: 'The launcher with the game version switcher, Studio and Start game buttons' },
     },
   },
@@ -328,10 +346,12 @@ export const FEATURE_FLOW_NODES: FeatureFlowNode[] = [
     },
     linkedArchNodeIds: ['library-engine', 'mod-launcher'],
     screenshot: {
-      lightPath: 'src/assets/screenshots/flow/09-analytics-mods-light.png',
-      darkPath: 'src/assets/screenshots/flow/09-analytics-mods-dark.png',
+      lightPath: 'src/assets/screenshots/flow/09-analytics-mods-light.webp',
+      darkPath: 'src/assets/screenshots/flow/09-analytics-mods-dark.webp',
       lightSrc: updatesLight,
       darkSrc: updatesDark,
+      width: 1424,
+      height: 745,
       alt: { 'zh-Hant': '外掛與模組的可用更新清單', en: 'Available plugin and mod updates' },
     },
   },

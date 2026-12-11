@@ -52,10 +52,6 @@ export function RepoFooterSection({
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                 {t(REPOSITORY_INFO.summary)}
               </p>
-
-              <p className="text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
-                {t(REPOSITORY_INFO.testCountFootnote)}
-              </p>
             </div>
 
             <div className="flex flex-wrap gap-3 lg:col-span-5 lg:justify-end">
