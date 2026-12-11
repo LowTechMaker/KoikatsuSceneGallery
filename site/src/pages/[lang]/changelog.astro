@@ -1,0 +1,56 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LOCALES, UI, isLocale } from '../../i18n';
+import type { Locale } from '../../types/site';
+import { REPOSITORY_INFO } from '../../data/repository';
+import { getReleases } from '../../data/releases';
+
+export function getStaticPaths() {
+  return LOCALES.map((lang) => ({ params: { lang } }));
+}
+
+const lang = Astro.params.lang as Locale;
+if (!isLocale(lang)) throw new Error(`Unsupported locale: ${lang}`);
+
+const releases = await getReleases();
+const fmt = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'zh-TW', { dateStyle: 'long' });
+
+const copy = {
+  'zh-Hant': { eyebrow: '更新日誌', title: '版本更新紀錄', lead: '每個版本的變更內容，直接取自 GitHub Releases。', empty: '目前無法取得版本紀錄。', noNotes: '此版本沒有附上說明。' },
+  en: { eyebrow: 'Changelog', title: 'Release history', lead: 'What changed in each version, pulled straight from GitHub Releases.', empty: 'Release history is unavailable right now.', noNotes: 'No release notes were provided.' },
+}[lang];
+---
+
+<Base lang={lang} page="changelog" title={copy.title} description={copy.lead}>
+  <section class="page-hero">
+    <div class="container">
+      <span class="eyebrow">{copy.eyebrow}</span>
+      <h1>{copy.title}</h1>
+      <p class="section-lead">{copy.lead}</p>
+    </div>
+  </section>
+
+  <section class="section" style="border-top:0">
+    <div class="container">
+      {releases.length === 0 ? (
+        <div class="empty-state">
+          <p>{copy.empty}</p>
+          <div class="btn-row"><a class="btn btn-primary" href={REPOSITORY_INFO.releasesUrl}>{UI.common.allReleases[lang]}</a></div>
+        </div>
+      ) : (
+        <div class="timeline">
+          {releases.map((r) => (
+            <article class="release reveal" id={r.tag}>
+              <header>
+                <h2><a href={r.url} style="color:inherit">{r.name}</a></h2>
+                {r.prerelease && <span class="chip chip-accent">pre-release</span>}
+                {r.date && <time datetime={r.date}>{fmt.format(new Date(r.date))}</time>}
+              </header>
+              {r.html.trim() ? <div class="prose" set:html={r.html} /> : <p class="prose">{copy.noNotes}</p>}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  </section>
+</Base>

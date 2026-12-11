@@ -1,0 +1,108 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LOCALES, UI, pageUrl, isLocale } from '../../i18n';
+import type { Locale } from '../../types/site';
+import { REPOSITORY_INFO } from '../../data/repository';
+import { getReleases, formatSize } from '../../data/releases';
+
+export function getStaticPaths() {
+  return LOCALES.map((lang) => ({ params: { lang } }));
+}
+
+const lang = Astro.params.lang as Locale;
+if (!isLocale(lang)) throw new Error(`Unsupported locale: ${lang}`);
+
+const releases = await getReleases();
+const latest = releases.find((r) => !r.prerelease) ?? releases[0];
+const fmt = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'zh-TW', { dateStyle: 'long' });
+
+const plugins = [
+  { name: 'Pixiv', desc: { 'zh-Hant': '作者與貼文資料、標籤字典', en: 'Authors, posts and tag dictionary' } },
+  { name: 'Fanbox', desc: { 'zh-Hant': 'Fanbox 貼文來源（WebView2 登入）', en: 'Fanbox post source (WebView2 sign-in)' } },
+  { name: 'Patreon', desc: { 'zh-Hant': 'Patreon 貼文來源', en: 'Patreon post source' } },
+  { name: 'BepisDB', desc: { 'zh-Hant': '卡片來源反查', en: 'Card source lookup' } },
+  { name: 'MEGA Links', desc: { 'zh-Hant': '解析 MEGA 連結的檔案資訊', en: 'Resolves MEGA link file info' } },
+  { name: 'GitHub Release Update', desc: { 'zh-Hant': '版本更新通知', en: 'Release update notifications' } },
+];
+
+const copy = {
+  'zh-Hant': {
+    eyebrow: '下載',
+    title: '下載 KoikatsuSceneGallery',
+    lead: '免費、開源，資料與帳號設定都只留在你的電腦。',
+    latest: '最新版本',
+    noRelease: '目前無法在建置時取得版本資訊，請直接前往 GitHub Releases 下載。',
+    reqTitle: '系統需求',
+    req: ['Windows 10 / 11（x64）', 'Koikatsu 或 Koikatsu Sunshine（啟動器功能需要）', '外掛皆為選用，依需要自行安裝'],
+    pluginsTitle: '來源外掛',
+    pluginsLead: '外掛是獨立發布的選用元件，在設定頁的外掛管理中查看狀態與版本。',
+    assets: '下載檔案',
+    notes: '更新內容',
+  },
+  en: {
+    eyebrow: 'Download',
+    title: 'Get KoikatsuSceneGallery',
+    lead: 'Free and open source. Your data and sign-ins stay on your machine.',
+    latest: 'Latest release',
+    noRelease: 'Release info could not be fetched at build time. Please download directly from GitHub Releases.',
+    reqTitle: 'Requirements',
+    req: ['Windows 10 / 11 (x64)', 'Koikatsu or Koikatsu Sunshine (for launcher features)', 'Plugins are optional; install only what you need'],
+    pluginsTitle: 'Source plugins',
+    pluginsLead: 'Plugins are optional, separately released components. Check their status and version in the app’s plugin manager.',
+    assets: 'Downloads',
+    notes: 'Release notes',
+  },
+}[lang];
+---
+
+<Base lang={lang} page="download" title={copy.title} description={copy.lead}>
+  <section class="page-hero">
+    <div class="container">
+      <span class="eyebrow">{copy.eyebrow}</span>
+      <h1>{copy.title}</h1>
+      <p class="section-lead">{copy.lead}</p>
+    </div>
+  </section>
+
+  <section class="section" style="border-top:0">
+    <div class="container">
+      <div class="card dl-card">
+        <div>
+          <span class="eyebrow">{copy.latest}</span>
+          <h2 style="margin-top:10px">{latest ? latest.name : REPOSITORY_INFO.version}</h2>
+          {latest && latest.date && <p class="meta">{fmt.format(new Date(latest.date))}{latest.prerelease && ' · pre-release'}</p>}
+          {!latest && <p class="meta">{copy.noRelease}</p>}
+
+          {latest && latest.assets.length > 0 && (
+            <div class="asset-list" aria-label={copy.assets}>
+              {latest.assets.map((a) => (
+                <a class="asset" href={a.url}><span>{a.name}</span><small>{formatSize(a.size)}</small></a>
+              ))}
+            </div>
+          )}
+          <div class="btn-row" style="margin-top:22px">
+            <a class="btn btn-primary" href={latest ? latest.url : REPOSITORY_INFO.releasesUrl}>{UI.common.download[lang]}</a>
+            <a class="btn" href={pageUrl(lang, 'changelog')}>{UI.nav.changelog[lang]}</a>
+          </div>
+        </div>
+        <div>
+          <h3 style="margin-bottom:16px">{copy.reqTitle}</h3>
+          <ul class="req-list">{copy.req.map((r) => <li>{r}</li>)}</ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Plugins</span>
+        <h2 class="section-title">{copy.pluginsTitle}</h2>
+        <p class="section-lead">{copy.pluginsLead}</p>
+      </div>
+      <div class="plugin-grid">
+        {plugins.map((p) => <div class="card reveal"><b>{p.name}</b><span>{p.desc[lang]}</span></div>)}
+      </div>
+    </div>
+  </section>
+</Base>

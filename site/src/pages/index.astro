@@ -1,0 +1,26 @@
+---
+import { withBase } from '../i18n';
+const target = withBase('zh-Hant/');
+const en = withBase('en/');
+---
+
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KoikatsuSceneGallery</title>
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <link rel="canonical" href={target} />
+    <meta name="robots" content="noindex" />
+    <script is:inline define:vars={{ target, en }}>
+      var saved = null;
+      try { saved = localStorage.getItem('ksg-locale'); } catch (e) {}
+      var wantsEn = saved ? saved === 'en' : !/^zh/i.test(navigator.language || '');
+      location.replace(wantsEn ? en : target);
+    </script>
+  </head>
+  <body style="background:#120d14;color:#f4ecf0;font-family:system-ui,sans-serif">
+    <p style="padding:24px"><a href={target} style="color:#ffa88c">繁體中文</a> · <a href={en} style="color:#ffa88c">English</a></p>
+  </body>
+</html>

@@ -1,0 +1,187 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LOCALES, UI, isLocale } from '../../i18n';
+import type { Locale } from '../../types/site';
+import { ARCH_LAYERS, ARCH_NODES, DATA_FLOWS } from '../../data/architecture';
+import { TECH_STACK_CATEGORIES } from '../../data/techStack';
+import { THIRTY_K_CHALLENGE } from '../../data/overview';
+import { REPO_DOC_LINKS } from '../../data/repository';
+
+export function getStaticPaths() {
+  return LOCALES.map((lang) => ({ params: { lang } }));
+}
+
+const lang = Astro.params.lang as Locale;
+if (!isLocale(lang)) throw new Error(`Unsupported locale: ${lang}`);
+
+const copy = {
+  'zh-Hant': {
+    eyebrow: '工程與架構',
+    title: '一個可以長期維護的桌面應用程式',
+    lead: '純 net10.0 核心、WinUI 3 展示層，以及把外部網站變動隔離在主程式之外的外掛平台。',
+    layers: '分層架構',
+    layersLead: '點開任一模組查看職責與關鍵檔案。依賴方向由上而下，並由自動化架構測試把關。',
+    responsibilities: '職責',
+    files: '關鍵檔案',
+    flows: '資料流程',
+    flowsLead: '三條最重要的執行路徑，逐步看資料怎麼走。',
+    stack: '技術堆疊',
+    challenge: '工程專題',
+  },
+  en: {
+    eyebrow: 'Engineering',
+    title: 'A desktop app built to be maintained',
+    lead: 'A pure net10.0 core, a WinUI 3 presentation layer, and a plugin platform that keeps external-site churn out of the host.',
+    layers: 'Layered architecture',
+    layersLead: 'Open any module for its responsibilities and key files. Dependencies point downward and are enforced by automated architecture tests.',
+    responsibilities: 'Responsibilities',
+    files: 'Key files',
+    flows: 'Data flows',
+    flowsLead: 'The three most important execution paths, step by step.',
+    stack: 'Tech stack',
+    challenge: 'Case study',
+  },
+}[lang];
+---
+
+<Base lang={lang} page="architecture" title={copy.title} description={copy.lead}>
+  <section class="page-hero">
+    <div class="container">
+      <span class="eyebrow">{copy.eyebrow}</span>
+      <h1>{copy.title}</h1>
+      <p class="section-lead">{copy.lead}</p>
+      <div class="toc">
+        <a class="chip" href="#layers">{copy.layers}</a>
+        <a class="chip" href="#flows">{copy.flows}</a>
+        <a class="chip" href="#stack">{copy.stack}</a>
+        <a class="chip" href="#challenge">{copy.challenge}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="layers">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">01</span>
+        <h2 class="section-title">{copy.layers}</h2>
+        <p class="section-lead">{copy.layersLead}</p>
+      </div>
+      {[...ARCH_LAYERS].sort((a, b) => a.order - b.order).map((layer) => (
+        <div class="layer reveal" data-accent={layer.accent}>
+          <div class="layer-head">
+            <h3>{layer.label[lang]}</h3>
+            <p>{layer.subtitle[lang]}</p>
+          </div>
+          <div class="node-grid">
+            {ARCH_NODES.filter((n) => n.layer === layer.id).map((n) => (
+              <details class="node" id={n.id}>
+                <summary>
+                  <strong>{n.title[lang]}</strong>
+                  <small>{n.shortTag}</small>
+                </summary>
+                <div class="node-body">
+                  <p class="summary-text">{n.summary[lang]}</p>
+                  <div>
+                    <h4>{copy.responsibilities}</h4>
+                    <ul>{n.responsibilities[lang].map((r) => <li>{r}</li>)}</ul>
+                  </div>
+                  <div>
+                    <h4>{copy.files}</h4>
+                    <div class="files">{n.keyFiles.map((f) => <code>{f}</code>)}</div>
+                  </div>
+                </div>
+              </details>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="section" id="flows">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">02</span>
+        <h2 class="section-title">{copy.flows}</h2>
+        <p class="section-lead">{copy.flowsLead}</p>
+      </div>
+      <div class="flows">
+        {DATA_FLOWS.map((f) => (
+          <article class="card flow-card reveal" id={f.id}>
+            <span class="code">{f.code}</span>
+            <h3>{f.title[lang]}</h3>
+            <p>{f.subtitle[lang]}</p>
+            <ol class="steps">
+              {f.steps.map((s) => (
+                <li>
+                  <b>{s.title[lang]}</b>
+                  <span>{s.detail[lang]}</span>
+                  <em>→ {s.artifact[lang]}</em>
+                </li>
+              ))}
+            </ol>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="stack">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">03</span>
+        <h2 class="section-title">{copy.stack}</h2>
+      </div>
+      <div class="stack-grid">
+        {TECH_STACK_CATEGORIES.map((c) => (
+          <article class="card stack-card reveal">
+            <h3>{c.title[lang]}</h3>
+            <p>{c.description[lang]}</p>
+            <ul>
+              {c.items.map((i) => (
+                <li>
+                  <b>{i.name}{i.version && <small>{i.version}</small>}</b>
+                  <span>{i.role[lang]}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="challenge">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">{THIRTY_K_CHALLENGE.eyebrow[lang]}</span>
+        <h2 class="section-title">{THIRTY_K_CHALLENGE.title[lang]}</h2>
+        <p class="section-lead">{THIRTY_K_CHALLENGE.subtitle[lang]}</p>
+      </div>
+      <div class="metrics reveal">
+        {THIRTY_K_CHALLENGE.metrics.map((m) => (
+          <div class="metric"><strong>{m.value}</strong><span>{m.label[lang]}</span></div>
+        ))}
+      </div>
+      <div class="case">
+        {[THIRTY_K_CHALLENGE.problem, THIRTY_K_CHALLENGE.solution, THIRTY_K_CHALLENGE.result].map((block) => (
+          <article class="card reveal">
+            <h3>{block.title[lang]}</h3>
+            <ul>{block.points[lang].map((p) => <li>{p}</li>)}</ul>
+          </article>
+        ))}
+      </div>
+      {lang === 'en' && (<>
+      <h3 style="margin-top:56px;font-size:20px">{UI.common.docs[lang]}</h3>
+      <div class="doc-links">
+        {[...THIRTY_K_CHALLENGE.result.links.map((l) => ({ title: l.label, desc: undefined, href: l.href })), ...REPO_DOC_LINKS.map((l) => ({ title: l.label, desc: l.description, href: l.href }))].map((l) => (
+          <a href={l.href}>
+            <b>{l.title[lang]}</b>
+            {l.desc && <span>{l.desc[lang]}</span>}
+          </a>
+        ))}
+      </div>
+      </>)}
+    </div>
+  </section>
+</Base>

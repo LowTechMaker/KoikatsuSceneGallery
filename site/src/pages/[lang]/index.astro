@@ -1,0 +1,161 @@
+---
+import Base from '../../layouts/Base.astro';
+import Shot from '../../components/Shot.astro';
+import { LOCALES, UI, pageUrl, isLocale } from '../../i18n';
+import type { Locale } from '../../types/site';
+import { HERO_CONTENT, OVERVIEW_CARDS, THIRTY_K_CHALLENGE } from '../../data/overview';
+import { FUNCTIONAL_DOMAINS } from '../../data/functionalArchitecture';
+import { FEATURE_SLOTS } from '../../data/slots';
+import { REPOSITORY_INFO } from '../../data/repository';
+import { getReleases } from '../../data/releases';
+import heroDark from '../../assets/screenshots/hero-dark.webp';
+import heroLight from '../../assets/screenshots/hero-light.webp';
+
+export function getStaticPaths() {
+  return LOCALES.map((lang) => ({ params: { lang } }));
+}
+
+const lang = Astro.params.lang as Locale;
+if (!isLocale(lang)) throw new Error(`Unsupported locale: ${lang}`);
+
+const releases = await getReleases();
+const version = releases[0]?.tag ?? REPOSITORY_INFO.version;
+const badge = HERO_CONTENT.badge[lang].replace(/v\d+\.\d+\.\d+/, version);
+
+const copy = {
+  'zh-Hant': {
+    description: 'KoikatsuSceneGallery：為 Koikatsu 場景卡打造的 Windows 桌面圖庫。三萬張卡片也能流暢捲動、拖放匯入並自動去重、一鍵啟動遊戲與 Studio。',
+    storyEyebrow: '為什麼做這個',
+    storyTitle: '收藏越多，越找不到',
+    domainsEyebrow: '核心能力',
+    domainsTitle: '五個面向，解決整套收藏流程',
+    showcaseEyebrow: '實際畫面',
+    showcaseTitle: '真正的介面，沒有示意圖',
+    seeAll: '看完整功能流程',
+    caseTitle: '三萬張卡片的效能',
+    caseMore: '閱讀工程細節',
+    ctaTitle: '把收藏交給它整理',
+    ctaLead: '免費、開源、完全在本機執行。',
+  },
+  en: {
+    description: 'KoikatsuSceneGallery is a Windows desktop gallery for Koikatsu scene cards: smooth scrolling across 30,000+ cards, drag-and-drop import with de-duplication, and one-click game and Studio launch.',
+    storyEyebrow: 'Why this exists',
+    storyTitle: 'The bigger the collection, the harder to find anything',
+    domainsEyebrow: 'Capabilities',
+    domainsTitle: 'Five areas that cover the whole collecting workflow',
+    showcaseEyebrow: 'In the app',
+    showcaseTitle: 'Real screenshots, no mock-ups',
+    seeAll: 'See the full workflow',
+    caseTitle: 'Performance at 30,000 cards',
+    caseMore: 'Read the engineering details',
+    ctaTitle: 'Let it organize your collection',
+    ctaLead: 'Free, open source, and runs entirely on your machine.',
+  },
+}[lang];
+---
+
+<Base lang={lang} page="home" title={`KoikatsuSceneGallery — ${HERO_CONTENT.tagline[lang]}`} description={copy.description}>
+  <section class="hero">
+    <div class="container">
+      <div class="hero-copy">
+        <span class="hero-badge">{badge}</span>
+        <h1><span class="grad">Koikatsu</span>SceneGallery</h1>
+        <p class="hero-tagline">{HERO_CONTENT.tagline[lang]}</p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href={pageUrl(lang, 'download')}>{UI.common.download[lang]}</a>
+          <a class="btn" href={pageUrl(lang, 'features')}>{HERO_CONTENT.ctaPrimary[lang]}</a>
+          <a class="btn" href={REPOSITORY_INFO.repoUrl}>{UI.common.github[lang]}</a>
+        </div>
+      </div>
+      <div class="hero-shot">
+        <Shot light={heroLight} dark={heroDark} alt={FEATURE_SLOTS[0].screenshotAlt[lang]} eager widths={[800, 1200, 1424]} sizes="(min-width: 1180px) 1140px, 100vw" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">{copy.storyEyebrow}</span>
+        <h2 class="section-title">{copy.storyTitle}</h2>
+      </div>
+      <div class="story-grid">
+        {OVERVIEW_CARDS.map((card, i) => (
+          <article class:list={['card', 'story-card', 'reveal', { final: i === OVERVIEW_CARDS.length - 1 }]}>
+            <span class="eyebrow">{card.eyebrow[lang]}</span>
+            <h3>{card.title[lang]}</h3>
+            <p>{card.body[lang]}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">{copy.domainsEyebrow}</span>
+        <h2 class="section-title">{copy.domainsTitle}</h2>
+      </div>
+      <div class="domain-grid">
+        {FUNCTIONAL_DOMAINS.map((d) => (
+          <article class="card domain-card reveal">
+            <span class="domain-code">{d.code}</span>
+            <h3>{d.title[lang]}</h3>
+            <p class="value">{d.userValue[lang]}</p>
+            <ul>{d.subFeatures.map((s) => <li>{s.label[lang]}</li>)}</ul>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">{copy.showcaseEyebrow}</span>
+        <h2 class="section-title">{copy.showcaseTitle}</h2>
+      </div>
+      <div class="showcase">
+        {FEATURE_SLOTS.map((f, i) => (
+          <article class="showcase-item reveal">
+            <div class="showcase-copy">
+              <span class="eyebrow">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{f.title[lang]}</h3>
+              <p>{f.description[lang]}</p>
+            </div>
+            <Shot light={f.screenshot.light} dark={f.screenshot.dark} alt={f.screenshotAlt[lang]} />
+          </article>
+        ))}
+      </div>
+      <p style="margin-top:48px"><a class="btn" href={pageUrl(lang, 'features')}>{copy.seeAll} →</a></p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">{THIRTY_K_CHALLENGE.eyebrow[lang]}</span>
+        <h2 class="section-title">{THIRTY_K_CHALLENGE.title[lang]}</h2>
+        <p class="section-lead">{THIRTY_K_CHALLENGE.subtitle[lang]}</p>
+      </div>
+      <div class="metrics reveal">
+        {THIRTY_K_CHALLENGE.metrics.map((m) => (
+          <div class="metric"><strong>{m.value}</strong><span>{m.label[lang]}</span></div>
+        ))}
+      </div>
+      <p style="margin-top:32px"><a class="btn" href={`${pageUrl(lang, 'architecture')}#challenge`}>{copy.caseMore} →</a></p>
+    </div>
+  </section>
+
+  <section class="section cta-band">
+    <div class="container reveal">
+      <h2 class="section-title">{copy.ctaTitle}</h2>
+      <p class="section-lead">{copy.ctaLead}</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href={pageUrl(lang, 'download')}>{UI.common.download[lang]}</a>
+        <a class="btn" href={REPOSITORY_INFO.repoUrl}>{UI.common.github[lang]}</a>
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,6 +1,4 @@
-/// <reference types="vite/client" />
-
-import type { ChallengeSlot, FeatureSlot, LocalizedText } from '../types/site';
+import type { FeatureSlot } from '../types/site';
 import galleryLight from '../assets/screenshots/gallery-light.webp';
 import galleryDark from '../assets/screenshots/gallery-dark.webp';
 import importLight from '../assets/screenshots/import-light.webp';
@@ -9,19 +7,6 @@ import launcherLight from '../assets/screenshots/launcher-light.webp';
 import launcherDark from '../assets/screenshots/launcher-dark.webp';
 import pluginsLight from '../assets/screenshots/plugins-light.webp';
 import pluginsDark from '../assets/screenshots/plugins-dark.webp';
-
-/**
- * Navigation labels shared across the site.
- */
-export const NAV_ITEMS: { id: string; code: string; label: LocalizedText }[] = [
-  { id: 'hero', code: '01', label: { 'zh-Hant': 'Overview', en: 'Overview' } },
-  { id: 'features', code: '02', label: { 'zh-Hant': 'Features', en: 'Features' } },
-  { id: 'architecture', code: '03', label: { 'zh-Hant': 'Architecture', en: 'Architecture' } },
-  { id: 'flowchart', code: '04', label: { 'zh-Hant': 'Flowchart', en: 'Flowchart' } },
-  { id: 'tech-stack', code: '05', label: { 'zh-Hant': 'Tech Stack', en: 'Tech Stack' } },
-  { id: 'challenges', code: '06', label: { 'zh-Hant': 'Challenges', en: 'Challenges' } },
-  { id: 'repository', code: '07', label: { 'zh-Hant': 'GitHub', en: 'GitHub' } },
-];
 
 export const FEATURE_SLOTS: FeatureSlot[] = [
   {
@@ -91,13 +76,4 @@ export const FEATURE_SLOTS: FeatureSlot[] = [
     linkedNodeIds: ['plugin-runtime', 'plugin-core', 'external-plugins'],
     linkedFlowId: 'flow-plugin-lifecycle',
   },
-];
-
-/**
- * Placeholder slots for Section 05 (Engineering Challenges).
- */
-export const CHALLENGE_SLOTS: ChallengeSlot[] = [
-  { id: 'challenge-01', code: '01', slotKey: 'CHALLENGE_01' },
-  { id: 'challenge-02', code: '02', slotKey: 'CHALLENGE_02' },
-  { id: 'challenge-03', code: '03', slotKey: 'CHALLENGE_03' },
 ];

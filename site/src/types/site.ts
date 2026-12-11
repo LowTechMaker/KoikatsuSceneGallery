@@ -12,7 +12,7 @@ export interface FeatureSlot {
   title: LocalizedText;
   summary: LocalizedText;
   description: LocalizedText;
-  screenshot: Record<'light' | 'dark', string>;
+  screenshot: Record<'light' | 'dark', ImageMetadata>;
   screenshotSize: { width: number; height: number };
   screenshotAlt: LocalizedText;
   /** Architecture node IDs highlighted when this feature is active */

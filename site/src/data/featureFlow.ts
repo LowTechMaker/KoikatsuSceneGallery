@@ -21,8 +21,8 @@ import type { LocalizedText } from '../types/site';
 export interface DualThemeScreenshot {
   lightPath: string;
   darkPath: string;
-  lightSrc?: string;
-  darkSrc?: string;
+  lightSrc?: ImageMetadata;
+  darkSrc?: ImageMetadata;
   width: number;
   height: number;
   alt?: LocalizedText;

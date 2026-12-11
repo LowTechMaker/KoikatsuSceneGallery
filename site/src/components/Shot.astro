@@ -1,0 +1,22 @@
+---
+import { Image } from 'astro:assets';
+
+interface Props {
+  light: ImageMetadata;
+  dark: ImageMetadata;
+  alt: string;
+  title?: string;
+  eager?: boolean;
+  widths?: number[];
+  sizes?: string;
+}
+
+const { light, dark, alt, title = 'KoikatsuSceneGallery', eager = false, widths = [640, 960, 1424], sizes = '(min-width: 1000px) 700px, 100vw' } = Astro.props;
+const common = { alt, widths, sizes, format: 'webp' as const, loading: eager ? ('eager' as const) : ('lazy' as const), decoding: 'async' as const };
+---
+
+<figure class="window" style="margin:0">
+  <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>{title}</span></div>
+  <Image src={dark} class="only-dark" {...common} />
+  <Image src={light} class="only-light" {...common} loading="lazy" />
+</figure>
