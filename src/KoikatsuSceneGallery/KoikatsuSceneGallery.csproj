@@ -61,7 +61,7 @@
   <ItemGroup>
     <!-- Plugin contracts: loaded in the default ALC; plugins resolve their
          SceneGallery.PluginSdk reference to this copy. -->
-    <ProjectReference Include="..\..\PluginSdk\SceneGallery.PluginSdk.csproj" />
+    <ProjectReference Include="..\SceneGallery.PluginSdk\SceneGallery.PluginSdk.csproj" />
     <ProjectReference Include="..\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
   </ItemGroup>
 
@@ -113,10 +113,10 @@
     shadow it. Same-named types in two different assemblies do not clash.
   -->
   <ItemGroup>
-    <Compile Include="..\..\PluginCore\AtomicFileWriter.cs" Link="PluginCore\AtomicFileWriter.cs" />
-    <Compile Include="..\..\PluginCore\DebouncedDiskPersistence.cs" Link="PluginCore\DebouncedDiskPersistence.cs" />
-    <Compile Include="..\..\PluginCore\DpapiSecretProtector.cs" Link="PluginCore\DpapiSecretProtector.cs" />
-    <Compile Include="..\..\PluginCore\DisposalDeadline.cs" Link="PluginCore\DisposalDeadline.cs" />
+    <Compile Include="..\SceneGallery.PluginCore\AtomicFileWriter.cs" Link="PluginCore\AtomicFileWriter.cs" />
+    <Compile Include="..\SceneGallery.PluginCore\DebouncedDiskPersistence.cs" Link="PluginCore\DebouncedDiskPersistence.cs" />
+    <Compile Include="..\SceneGallery.PluginCore\DpapiSecretProtector.cs" Link="PluginCore\DpapiSecretProtector.cs" />
+    <Compile Include="..\SceneGallery.PluginCore\DisposalDeadline.cs" Link="PluginCore\DisposalDeadline.cs" />
   </ItemGroup>
 
   <!-- Debug builds also build the sibling plugin repos into bin\...\Plugins. -->

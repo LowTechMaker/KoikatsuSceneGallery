@@ -7,7 +7,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery", "src
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PluginSdk", "PluginSdk", "{A07DB2B5-4410-D2CA-8760-35CAF8C552BA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SceneGallery.PluginSdk", "PluginSdk\SceneGallery.PluginSdk.csproj", "{301079C9-9384-41CF-9B69-8FA88ADFB437}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SceneGallery.PluginSdk", "src\SceneGallery.PluginSdk\SceneGallery.PluginSdk.csproj", "{301079C9-9384-41CF-9B69-8FA88ADFB437}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery.Core", "src\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj", "{574B0AE2-7070-4D64-94E5-E0CC57226C08}"
 EndProject
@@ -15,7 +15,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery.Tests"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PluginCore", "PluginCore", "{548D4DA3-807E-9EEE-B05D-DAD17AA51848}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SceneGallery.PluginCore", "PluginCore\SceneGallery.PluginCore.csproj", "{51D79021-2003-4B36-AA13-D2933E8D2134}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SceneGallery.PluginCore", "src\SceneGallery.PluginCore\SceneGallery.PluginCore.csproj", "{51D79021-2003-4B36-AA13-D2933E8D2134}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

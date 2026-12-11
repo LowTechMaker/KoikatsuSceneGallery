@@ -7,13 +7,13 @@
 1. **禁止裸呼 `ContentDialog.ShowAsync()`**：一律透過 DI 的 `IDialogService.ShowAsync(...)` 開啟並處理 `null` 回傳；全專案僅 `src/KoikatsuSceneGallery/Services/Infrastructure/DialogService.cs` 允許裸呼，且 `DialogGate`/`DialogService` 禁用 `ConfigureAwait(false)`。
 2. **背景工作推播化**：耗時或可取消工作一律透過 DI `IBackgroundActivityCenter.Begin(...)` / `Report(...)` 回報（`MainWindow.Activity.cs` 僅為純消費者，禁止硬編碼訂閱服務事件或漏退訂）；`Changed` 事件必須在 lock 外觸發，分塊 I/O 須檢查 `CancellationToken` 並清理半成品。
 3. **生命週期與優雅關閉**：持有佇列、計時器、`FileSystemWatcher`、`SemaphoreSlim` 或背景任務的服務須實作 `StopAsync()`/`FlushAsync()` 與 `IDisposable` 並註冊進 `App.xaml.cs` 的 `ShutdownCoordinator`（或於 `MainWindow.Closed` 明確 `Dispose()`）；用 `AsyncOperationDrain` 追蹤進行中操作，終態發布須在資源／`CancellationTokenSource` 釋放（`End(cts)`）之後；啟動期背景任務一律傳入 `App.AppShutdownToken`（`Closed` 只 `SignalShutdown()`，不提前 `Dispose` CTS）。
-4. **原子寫入與防抖落盤**：整檔寫入一律使用 `AtomicFileReplace` / `AtomicJsonFile` / `AtomicTextFile`（GUID 暫存檔 + `WriteThrough` + 暫時性失敗退避重試），禁止固定 `*.tmp` 與無重試 `File.Move`；高頻存檔一律經 `AsyncDebouncedSaver` 合併並接軌 `FlushAsync()`，禁用 `.GetAwaiter().GetResult()` 同步阻塞寫檔；非明確要求勿改動 `PluginCore/`。
+4. **原子寫入與防抖落盤**：整檔寫入一律使用 `AtomicFileReplace` / `AtomicJsonFile` / `AtomicTextFile`（GUID 暫存檔 + `WriteThrough` + 暫時性失敗退避重試），禁止固定 `*.tmp` 與無重試 `File.Move`；高頻存檔一律經 `AsyncDebouncedSaver` 合併並接軌 `FlushAsync()`，禁用 `.GetAwaiter().GetResult()` 同步阻塞寫檔；非明確要求勿改動 `src/SceneGallery.PluginCore/`。
 5. **分層與非同步事件安全**：`KoikatsuSceneGallery.Core` 及純 `net10.0` 基礎設施禁止引用 UI（`Microsoft.UI.*`、`Windows.*`、`UiText`、`App.Services`）；`*.xaml.cs`/`Controls` 禁做同步磁碟 I/O；`async void` 須包 `UiEventGuard.Run`，fire-and-forget 須呼叫 `.Observe(_logger, op)`；事件訂閱於 `Closed`/`OnNavigatedFrom` 成對退訂，`TryEnqueue` 內再檢釋放狀態。
 6. **三語資源與換行符**：UI 字串異動須同步更新 `src/KoikatsuSceneGallery/Strings/{en-US,zh-Hant,zh-Hans}/Resources.resw`（受 `ResourceParityTests` 把關）；所有專案文字檔一律保持 CRLF（`\r\n`）。
 7. **目錄結構規則**：
-   - `src/` 放置本專案（GPL-3.0）主產品程式碼：`src/KoikatsuSceneGallery`（WinUI App）與 `src/KoikatsuSceneGallery.Core`（純 `net10.0` 核心邏輯）。
-   - `tests/` 放置所有測試專案：`tests/KoikatsuSceneGallery.Tests`、`tests/KoikatsuSceneGallery.IntegrationTests` 與 `tests/PluginCore.Tests`。
-   - `PluginSdk/` 與 `PluginCore/` 刻意維持在 repo 根目錄：兩者是獨立的 MIT 授權 NuGet 套件根目錄（配合獨立 `LICENSE`、Dependabot `/PluginSdk` 與 `PluginCore/` 不隨意變動原則），不放入 `src/`。
+   - `src/` 放置所有產品程式碼：主產品（GPL-3.0）`src/KoikatsuSceneGallery`（WinUI App）與 `src/KoikatsuSceneGallery.Core`（純 `net10.0` 核心邏輯），以及外掛平台套件（MIT 授權，各自保留獨立 `LICENSE` 與 NuGet 打包流程）`src/SceneGallery.PluginSdk` 與 `src/SceneGallery.PluginCore`。
+   - `tests/` 放置所有測試專案：`tests/KoikatsuSceneGallery.Tests`、`tests/KoikatsuSceneGallery.IntegrationTests` 與 `tests/SceneGallery.PluginCore.Tests`。
+   - 目錄名稱與 `.csproj` 同名對應；`src/SceneGallery.PluginCore/` 仍須遵守不隨意異動原則，且兩套 NuGet 套件的 `PackageId`、`AssemblyName` 與 `RootNamespace` 維持不變。
 8. **測試與提交前驗證門檻**：新增機制或修補競態須補單元／整合測試（禁依賴非決定性列舉順序）；按關注點拆分獨立 commit；完成前必過：
    - `rg -n "\.ShowAsync\(" . -g "*.cs" -g "!**/bin/**" -g "!**/obj/**"`（僅 `DialogService.cs`）
    - `dotnet build KoikatsuSceneGallery.sln -p:Platform=x64 -p:BuildLocalPlugins=false`（0 錯誤）

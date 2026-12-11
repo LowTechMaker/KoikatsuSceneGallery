@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
-    <ProjectReference Include="..\..\PluginSdk\SceneGallery.PluginSdk.csproj" />
+    <ProjectReference Include="..\..\src\SceneGallery.PluginSdk\SceneGallery.PluginSdk.csproj" />
     <Compile Include="..\..\src\KoikatsuSceneGallery\Helpers\Shell\Glyphs.cs" Link="Helpers\Glyphs.cs" />
     <Compile Include="..\..\src\KoikatsuSceneGallery\Models\ImportItem.cs" Link="Models\ImportItem.cs" />
     <Compile Include="..\..\src\KoikatsuSceneGallery\Models\ImportAnalysisOptions.cs" Link="Models\ImportAnalysisOptions.cs" />

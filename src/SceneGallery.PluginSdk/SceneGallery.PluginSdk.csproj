@@ -37,7 +37,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="..\PluginPackages.README.md" Pack="true" PackagePath="README.md" />
+    <None Include="..\..\PluginPackages.README.md" Pack="true" PackagePath="README.md" />
     <!-- Generates plugin.json in every plugin that references this package. -->
     <None Include="build\SceneGallery.PluginSdk.targets" Pack="true" PackagePath="build\" />
   </ItemGroup>

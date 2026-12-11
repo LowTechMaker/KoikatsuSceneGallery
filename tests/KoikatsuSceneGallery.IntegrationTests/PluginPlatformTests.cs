@@ -172,7 +172,7 @@ public sealed class PluginPlatformTests : IDisposable
         // plugin.json's requires.sdk comes from the SDK package's build targets;
         // it must name the version the host reports, or a plugin built against
         // this SDK would be refused by this host.
-        var targets = File.ReadAllText(Path.Combine(FindRepoRoot(), "PluginSdk", "build", "SceneGallery.PluginSdk.targets"));
+        var targets = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SceneGallery.PluginSdk", "build", "SceneGallery.PluginSdk.targets"));
         Assert.Contains(
             $"<SceneGalleryPluginSdkVersion>{PluginService.HostSdkVersion.ToString(2)}</SceneGalleryPluginSdkVersion>",
             targets,
@@ -183,10 +183,10 @@ public sealed class PluginPlatformTests : IDisposable
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "PluginSdk", "SceneGallery.PluginSdk.csproj")))
+            if (File.Exists(Path.Combine(dir.FullName, "src", "SceneGallery.PluginSdk", "SceneGallery.PluginSdk.csproj")))
                 return dir.FullName;
         }
-        throw new DirectoryNotFoundException("Repository root with PluginSdk/ not found above the test output.");
+        throw new DirectoryNotFoundException("Repository root with src/SceneGallery.PluginSdk/ not found above the test output.");
     }
 
     // ── Core ───────────────────────────────────────────────────────────────────

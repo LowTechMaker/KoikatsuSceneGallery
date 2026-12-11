@@ -75,11 +75,11 @@ function Invoke-PackagePack {
 }
 
 Invoke-PackagePack `
-    -Project (Join-Path $repoRoot "PluginSdk\SceneGallery.PluginSdk.csproj") `
+    -Project (Join-Path $repoRoot "src\SceneGallery.PluginSdk\SceneGallery.PluginSdk.csproj") `
     -Version $SdkVersion `
     -FileVersion $sdkFileVersion
 Invoke-PackagePack `
-    -Project (Join-Path $repoRoot "PluginCore\SceneGallery.PluginCore.csproj") `
+    -Project (Join-Path $repoRoot "src\SceneGallery.PluginCore\SceneGallery.PluginCore.csproj") `
     -Version $CoreVersion
 
 Write-Host "Plugin packages written to $OutputDirectory"

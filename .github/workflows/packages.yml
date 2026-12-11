@@ -70,7 +70,7 @@ jobs:
           "file_version=$fileVersion" >> $env:GITHUB_OUTPUT
 
       - name: Test shared plugin lifecycle before packaging
-        run: dotnet test tests/PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release
+        run: dotnet test tests/SceneGallery.PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release
 
       - name: Validate SDK and Core package contracts
         shell: pwsh
@@ -80,7 +80,7 @@ jobs:
         if: steps.package.outputs.package == 'sdk'
         shell: pwsh
         run: >-
-          dotnet pack PluginSdk/SceneGallery.PluginSdk.csproj
+          dotnet pack src/SceneGallery.PluginSdk/SceneGallery.PluginSdk.csproj
           --configuration Release
           --output artifacts/packages
           --nologo
@@ -93,7 +93,7 @@ jobs:
         if: steps.package.outputs.package == 'core'
         shell: pwsh
         run: >-
-          dotnet pack PluginCore/SceneGallery.PluginCore.csproj
+          dotnet pack src/SceneGallery.PluginCore/SceneGallery.PluginCore.csproj
           --configuration Release
           --output artifacts/packages
           --nologo

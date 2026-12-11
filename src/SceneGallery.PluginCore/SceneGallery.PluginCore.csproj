@@ -43,7 +43,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="..\PluginPackages.README.md" Pack="true" PackagePath="README.md" />
+    <None Include="..\..\PluginPackages.README.md" Pack="true" PackagePath="README.md" />
     <InternalsVisibleTo Include="SceneGallery.PluginCore.Tests" />
   </ItemGroup>
 

@@ -49,7 +49,7 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - name: Test PluginCore
-        run: dotnet test KoikatsuSceneGallery/tests/PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release
+        run: dotnet test KoikatsuSceneGallery/tests/SceneGallery.PluginCore.Tests/SceneGallery.PluginCore.Tests.csproj -c Release
 
       - name: Test Core
         run: dotnet test KoikatsuSceneGallery/tests/KoikatsuSceneGallery.Tests/KoikatsuSceneGallery.Tests.csproj -c Release

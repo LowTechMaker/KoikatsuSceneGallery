@@ -25,7 +25,7 @@ updates:
           - "CommunityToolkit.WinUI*"
 
   - package-ecosystem: "nuget"
-    directory: "/PluginSdk"
+    directory: "/src/SceneGallery.PluginSdk"
     schedule:
       interval: "weekly"
       day: "monday"

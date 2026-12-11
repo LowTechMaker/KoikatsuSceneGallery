@@ -17,6 +17,6 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\PluginCore\SceneGallery.PluginCore.csproj" />
+    <ProjectReference Include="..\..\src\SceneGallery.PluginCore\SceneGallery.PluginCore.csproj" />
   </ItemGroup>
 </Project>

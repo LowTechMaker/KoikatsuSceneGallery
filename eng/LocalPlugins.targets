@@ -135,7 +135,7 @@
           Condition="'$(BuildLocalPlugins)' == 'true'">
 
     <PropertyGroup>
-      <_LocalPluginCoreProject>$(MSBuildThisFileDirectory)..\PluginCore\SceneGallery.PluginCore.csproj</_LocalPluginCoreProject>
+      <_LocalPluginCoreProject>$(MSBuildThisFileDirectory)..\src\SceneGallery.PluginCore\SceneGallery.PluginCore.csproj</_LocalPluginCoreProject>
       <_LocalPluginCoreFolder>$(MSBuildProjectDirectory)\$(OutDir)Plugins\SceneGallery.PluginCore</_LocalPluginCoreFolder>
     </PropertyGroup>
 

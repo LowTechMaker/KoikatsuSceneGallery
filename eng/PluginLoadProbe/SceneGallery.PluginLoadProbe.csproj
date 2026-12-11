@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../PluginSdk/SceneGallery.PluginSdk.csproj" />
+    <ProjectReference Include="../../src/SceneGallery.PluginSdk/SceneGallery.PluginSdk.csproj" />
     <Compile Include="../../src/KoikatsuSceneGallery/Services/Plugins/PluginLoadContext.cs" Link="Host/PluginLoadContext.cs" />
   </ItemGroup>
 </Project>

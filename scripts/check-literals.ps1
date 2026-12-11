@@ -31,7 +31,7 @@ param([string]$Root = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 
 # Folders that are not the app's own code.
-$skipDirs = '\\(obj|bin|artifacts|docs|tests|\.trail|\.git|PluginCore|PluginCore\.Tests|KoikatsuSceneGallery\.Tests|KoikatsuSceneGallery\.IntegrationTests|SceneGallery\.PluginSdk)\\'
+$skipDirs = '\\(obj|bin|artifacts|docs|tests|\.trail|\.git|SceneGallery\.PluginCore|SceneGallery\.PluginCore\.Tests|PluginCore|PluginCore\.Tests|KoikatsuSceneGallery\.Tests|KoikatsuSceneGallery\.IntegrationTests|SceneGallery\.PluginSdk)\\'
 
 # Files that own their numbers, each documented where it is.
 $timeOwners = @(
