@@ -43,8 +43,6 @@ So I built **KoikatsuSceneGallery** so my entire collection can actually be seen
   Filter by creator, tags, posts, rating, Favorites, **Want to Try**, or **Played** without ever moving files around. Stuck deciding? Use the **Launcher** ("What to play today?") or **Random Discovery** to surface forgotten gems from your own library.
 - **One-click launcher**
   Jump straight into the right Koikatsu or Koikatsu Sunshine installation when you find what you want.
-- **Languages & themes**
-  Built-in **English**, **繁體中文**, and **简体中文**, with Light and Dark themes.
 
 ---
 
