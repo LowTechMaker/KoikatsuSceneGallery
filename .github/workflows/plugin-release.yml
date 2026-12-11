@@ -1,0 +1,186 @@
+name: Plugin Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.2.0)"
+        required: false
+        type: string
+        default: ""
+      verify_script:
+        description: "Relative path to the plugin verification script"
+        required: false
+        type: string
+        default: "./eng/Verify-Plugin.ps1"
+      tfm:
+        description: "Optional Release target framework folder under bin/Release/"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      NuGetPackageSourceCredentials_SceneGalleryGitHub: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }}"
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: "10.0.x"
+          dotnet-quality: "ga"
+
+      - name: Determine version tag
+        id: version
+        shell: pwsh
+        run: |
+          $rawTag = "${{ inputs.tag }}".Trim()
+          $tag = if ([string]::IsNullOrWhiteSpace($rawTag)) { "${{ github.ref_name }}".Trim() } else { $rawTag }
+          $version = if ($tag.StartsWith("v", [StringComparison]::OrdinalIgnoreCase)) { $tag.Substring(1) } else { $tag }
+          $semVerPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$'
+          if ($version -notmatch $semVerPattern) {
+            throw "Invalid release tag '$tag': expected a SemVer value such as v1.2.3 or 1.2.3."
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Verify plugin release candidate
+        shell: pwsh
+        run: |
+          $script = "${{ inputs.verify_script }}".Trim()
+          if ([string]::IsNullOrWhiteSpace($script)) {
+            $script = "./eng/Verify-Plugin.ps1"
+          }
+          & $script -Version "${{ steps.version.outputs.version }}"
+
+      - name: Package plugin zip and SHA256
+        id: package
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $ErrorActionPreference = "Stop"
+
+          $version = "${{ steps.version.outputs.version }}"
+          $tfm = "${{ inputs.tfm }}".Trim()
+
+          if (-not [string]::IsNullOrWhiteSpace($tfm)) {
+            $manifestCandidates = @(Get-Item -LiteralPath (Join-Path "bin/Release/$tfm" "plugin.json") -ErrorAction SilentlyContinue)
+          }
+          else {
+            $manifestCandidates = @(Get-ChildItem -LiteralPath "bin/Release" -Filter "plugin.json" -Recurse -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Directory.Parent.Name -ieq "Release" })
+          }
+
+          if ($manifestCandidates.Count -ne 1) {
+            $foundPaths = ($manifestCandidates | ForEach-Object FullName) -join ", "
+            throw "Expected exactly one Release plugin.json under bin/Release/<tfm>/; found $($manifestCandidates.Count) [$foundPaths]."
+          }
+
+          $manifestFile = $manifestCandidates[0]
+          $outputDir = $manifestFile.Directory.FullName
+          $manifest = Get-Content -LiteralPath $manifestFile.FullName -Raw -Encoding utf8 | ConvertFrom-Json
+
+          $id = [string]$manifest.id
+          $assembly = [string]$manifest.assembly
+          $manifestVersion = [string]$manifest.version
+          if ([string]::IsNullOrWhiteSpace($id) -or [string]::IsNullOrWhiteSpace($assembly)) {
+            throw "plugin.json must define non-empty 'id' and 'assembly'."
+          }
+          if ($id -match '[/\\]' -or $id -match '\.\.') {
+            throw "Unsafe plugin id '$id' in plugin.json."
+          }
+          if ($manifestVersion -ne $version) {
+            throw "plugin.json version '$manifestVersion' does not match release version '$version'."
+          }
+
+          $assemblyBase = [IO.Path]::GetFileNameWithoutExtension($assembly)
+          if ($assemblyBase.EndsWith("-$version", [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Plugin assembly filename '$assembly' must not include a version suffix."
+          }
+
+          $assemblySource = Join-Path $outputDir $assembly
+          if (-not (Test-Path -LiteralPath $assemblySource -PathType Leaf)) {
+            throw "Declared plugin assembly '$assembly' is missing from '$outputDir'."
+          }
+
+          $stageRoot = "artifacts/release-stage"
+          $pluginStageDir = Join-Path $stageRoot $id
+          if (Test-Path -LiteralPath $stageRoot) {
+            Remove-Item -LiteralPath $stageRoot -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $pluginStageDir -Force | Out-Null
+
+          Copy-Item -LiteralPath $manifestFile.FullName -Destination (Join-Path $pluginStageDir "plugin.json")
+          Copy-Item -LiteralPath $assemblySource -Destination (Join-Path $pluginStageDir $assembly)
+
+          $forbiddenDlls = @(
+            "SceneGallery.PluginSdk.dll",
+            "SceneGallery.PluginCore.dll",
+            "SceneGallery.PluginCommon.dll",
+            "SceneGallery.PluginCommon.Secrets.dll",
+            "Microsoft.Web.WebView2.Core.dll",
+            "KoikatsuSceneGallery.Core.dll",
+            "NetArchTest.Rules.dll",
+            "Mono.Cecil.dll"
+          )
+          foreach ($forbidden in $forbiddenDlls) {
+            if (Get-ChildItem -LiteralPath $pluginStageDir -Filter $forbidden -Recurse -File -ErrorAction SilentlyContinue) {
+              throw "Forbidden DLL found in staged plugin output: $forbidden"
+            }
+          }
+
+          $zipName = "$assemblyBase-v$version.zip"
+          $zipPath = Join-Path "artifacts" $zipName
+          if (Test-Path -LiteralPath $zipPath) {
+            Remove-Item -LiteralPath $zipPath -Force
+          }
+          Compress-Archive -Path $pluginStageDir -DestinationPath $zipPath
+
+          # Verify zip archive entries cleanly.
+          $expectedManifestEntry = "$id/plugin.json"
+          $expectedAssemblyEntry = "$id/$assembly"
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zipPath).Path)
+          try {
+            $entries = @($zip.Entries | ForEach-Object { $_.FullName -replace '\\', '/' })
+            if ($entries -notcontains $expectedManifestEntry) {
+              throw "Zip archive is missing '$expectedManifestEntry'. Entries: $($entries -join ', ')"
+            }
+            if ($entries -notcontains $expectedAssemblyEntry) {
+              throw "Zip archive is missing '$expectedAssemblyEntry'. Entries: $($entries -join ', ')"
+            }
+            foreach ($forbidden in $forbiddenDlls) {
+              if ($entries | Where-Object { $_ -imatch "(^|/)$([regex]::Escape($forbidden))$" }) {
+                throw "Zip archive contains forbidden DLL '$forbidden'."
+              }
+            }
+          }
+          finally {
+            $zip.Dispose()
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+          $shaPath = Join-Path "artifacts" "SHA256SUMS.txt"
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::WriteAllText((Join-Path $PWD $shaPath), "$hash  $zipName`n", $utf8NoBom)
+
+          "zip=$zipPath" >> $env:GITHUB_OUTPUT
+          "sha=$shaPath" >> $env:GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.package.outputs.zip }}
+            ${{ steps.package.outputs.sha }}

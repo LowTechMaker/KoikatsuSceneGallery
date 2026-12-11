@@ -63,7 +63,7 @@ internal static class PluginCatalog
             if (name.Equals(SdkAssemblyName, StringComparison.OrdinalIgnoreCase)
                 || name.Equals(CoreLoader.AssemblyName, StringComparison.OrdinalIgnoreCase))
                 continue;
-            found.Add(DescribeWithoutManifest(name, dll));
+            found.Add(DescribeLooseDll(name, dll));
         }
 
         return found;
@@ -92,12 +92,23 @@ internal static class PluginCatalog
     private static PluginCandidate DescribeWithoutManifest(string displayName, string assemblyPath)
         => new(displayName, assemblyPath, null, ProblemForSdkReference(ReadSdkReference(assemblyPath)));
 
-    /// <summary>Why a plugin without plugin.json cannot be loaded, in words for the plugin list.</summary>
+    private static PluginCandidate DescribeLooseDll(string displayName, string assemblyPath)
+        => new(displayName, assemblyPath, null, ProblemForLooseDll(ReadSdkReference(assemblyPath)));
+
+    /// <summary>Why a plugin folder without plugin.json cannot be loaded, in words for the plugin list.</summary>
     internal static string ProblemForSdkReference(Version? sdk) => sdk switch
     {
         { Major: < 2 } => "This plugin was built for SDK 1.x, which this version of the app no longer loads. Install the plugin's update for SDK 2.",
         null => "Not a SceneGallery plugin: no plugin.json and no reference to SceneGallery.PluginSdk.",
         _ => "plugin.json is missing from the plugin's folder.",
+    };
+
+    /// <summary>Why a loose .dll directly under Plugins\ cannot be loaded, in words for the plugin list.</summary>
+    internal static string ProblemForLooseDll(Version? sdk) => sdk switch
+    {
+        { Major: < 2 } => "Old single-DLL format (SDK 1.x) is no longer supported. Download the plugin's SDK 2 .zip release and extract its folder into Plugins\\.",
+        null => "Not a SceneGallery plugin: loose .dll with no plugin.json and no reference to SceneGallery.PluginSdk.",
+        _ => "Old single-DLL format is no longer supported. Download the plugin's .zip release and extract its folder (containing plugin.json and the .dll) into Plugins\\.",
     };
 
     /// <summary>The SceneGallery.PluginSdk version an assembly was compiled against, read from metadata only.</summary>

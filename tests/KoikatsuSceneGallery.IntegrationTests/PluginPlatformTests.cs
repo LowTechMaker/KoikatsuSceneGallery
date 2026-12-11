@@ -82,6 +82,12 @@ public sealed class PluginPlatformTests : IDisposable
         Assert.Contains("SDK 1.x", PluginCatalog.ProblemForSdkReference(new Version(1, 0, 0, 0)), StringComparison.Ordinal);
         Assert.Contains("plugin.json is missing", PluginCatalog.ProblemForSdkReference(new Version(2, 0, 0, 0)), StringComparison.Ordinal);
         Assert.Contains("Not a SceneGallery plugin", PluginCatalog.ProblemForSdkReference(null), StringComparison.Ordinal);
+
+        Assert.Contains("Old single-DLL format", PluginCatalog.ProblemForLooseDll(new Version(1, 7, 0)), StringComparison.Ordinal);
+        Assert.Contains(".zip", PluginCatalog.ProblemForLooseDll(new Version(1, 7, 0)), StringComparison.Ordinal);
+        Assert.Contains("Old single-DLL format", PluginCatalog.ProblemForLooseDll(new Version(2, 1, 0, 0)), StringComparison.Ordinal);
+        Assert.Contains(".zip", PluginCatalog.ProblemForLooseDll(new Version(2, 1, 0, 0)), StringComparison.Ordinal);
+        Assert.Contains("Not a SceneGallery plugin", PluginCatalog.ProblemForLooseDll(null), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -113,14 +119,19 @@ public sealed class PluginPlatformTests : IDisposable
         Directory.CreateDirectory(sdk1);
         File.Copy(typeof(PluginPlatformTests).Assembly.Location, Path.Combine(sdk1, "Old.dll"));
 
+        // A loose DLL directly inside Plugins\.
+        File.Copy(typeof(PluginPlatformTests).Assembly.Location, Path.Combine(plugins, "LoosePlugin.dll"));
+
         var candidates = PluginCatalog.Discover(plugins);
 
         var loaded = Assert.Single(candidates, c => c.Manifest is not null);
         Assert.Equal("example", loaded.Manifest!.Id);
 
         Assert.Contains(candidates, c => c.Problem?.Contains("not in the plugin's folder", StringComparison.Ordinal) == true);
-        // Compiled against 2.0 but with no plugin.json.
-        Assert.Contains(candidates, c => c.Problem?.Contains("plugin.json is missing", StringComparison.Ordinal) == true);
+        // Compiled against 2.0 in a folder with no plugin.json.
+        Assert.Contains(candidates, c => c.DisplayName == "Old" && c.Problem?.Contains("plugin.json is missing", StringComparison.Ordinal) == true);
+        // Loose DLL directly in Plugins\.
+        Assert.Contains(candidates, c => c.DisplayName == "LoosePlugin" && c.Problem?.Contains("Old single-DLL format", StringComparison.Ordinal) == true && c.Problem.Contains(".zip", StringComparison.Ordinal));
     }
 
     // ── SDK version ────────────────────────────────────────────────────────────

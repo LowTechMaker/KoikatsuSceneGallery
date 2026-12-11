@@ -615,10 +615,10 @@
     <value>安装教程</value>
   </data>
   <data name="Plugins_InstallStepDownload.Text" xml:space="preserve">
-    <value>1. 从插件的 GitHub Release 下载需要的单个 .dll 文件。</value>
+    <value>1. 从插件的 GitHub Release 下载对应的 .zip 压缩包。</value>
   </data>
   <data name="Plugins_InstallStepCopy.Text" xml:space="preserve">
-    <value>2. 点击“打开插件文件夹”，将 .dll 放入该 Plugins 文件夹。</value>
+    <value>2. 点击“打开插件文件夹”，将压缩包内的插件文件夹（内含 plugin.json 与 .dll）解压到该 Plugins 文件夹中。</value>
   </data>
   <data name="Plugins_InstallStepRestart.Text" xml:space="preserve">
     <value>3. 重启应用。成功加载后，相关功能会自动显示在界面中。</value>

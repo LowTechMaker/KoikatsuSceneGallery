@@ -615,10 +615,10 @@
     <value>安裝教學</value>
   </data>
   <data name="Plugins_InstallStepDownload.Text" xml:space="preserve">
-    <value>1. 從外掛的 GitHub Release 下載需要的單一 .dll 檔案。</value>
+    <value>1. 從外掛的 GitHub Release 下載對應的 .zip 壓縮檔。</value>
   </data>
   <data name="Plugins_InstallStepCopy.Text" xml:space="preserve">
-    <value>2. 按下「開啟外掛資料夾」，將 .dll 放入該 Plugins 資料夾。</value>
+    <value>2. 按下「開啟外掛資料夾」，將壓縮檔內的外掛資料夾（內含 plugin.json 與 .dll）解壓縮到該 Plugins 資料夾中。</value>
   </data>
   <data name="Plugins_InstallStepRestart.Text" xml:space="preserve">
     <value>3. 重新啟動應用程式。成功載入後，相關功能會自動出現在介面中。</value>

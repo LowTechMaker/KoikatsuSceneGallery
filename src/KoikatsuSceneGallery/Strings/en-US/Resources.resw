@@ -615,10 +615,10 @@
     <value>How to install</value>
   </data>
   <data name="Plugins_InstallStepDownload.Text" xml:space="preserve">
-    <value>1. Download the single .dll file you need from the plugin's GitHub Release.</value>
+    <value>1. Download the plugin's .zip archive from its GitHub Release.</value>
   </data>
   <data name="Plugins_InstallStepCopy.Text" xml:space="preserve">
-    <value>2. Select Open Plugins Folder, then place the .dll in that Plugins folder.</value>
+    <value>2. Select Open Plugins Folder, then extract the plugin's folder (containing plugin.json and the .dll) into that Plugins folder.</value>
   </data>
   <data name="Plugins_InstallStepRestart.Text" xml:space="preserve">
     <value>3. Restart the app. After the plugin loads, its related features appear automatically.</value>
