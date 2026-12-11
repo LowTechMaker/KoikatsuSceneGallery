@@ -119,6 +119,9 @@ You can drop standalone plugins into the app's plugins folder (accessible from *
 
 ## FAQ
 
+**Is this app safe?**\
+I used for like months and nothing happened wo my computer, so ¯\_(ツ)_/¯.
+
 **Will this move, rename, or modify my existing cards?**\
 No. Scanning your existing game folders is read-only. Files are only written when you explicitly use the Import flow — and even then, imports run as a rollback-safe transaction.
 
