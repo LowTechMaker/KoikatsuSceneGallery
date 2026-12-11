@@ -84,8 +84,9 @@ public sealed partial class CardViewerPage : Page
             return;
         }
         _context = BrowseContexts.From(e.Parameter);
+        var libraries = App.Services.GetRequiredService<LibraryRegistry>();
         // Neighbours as they are now: a card renamed or removed since is not offered.
-        var cards = _context.CurrentCards().ToList();
+        var cards = _context.CurrentCards(libraries).ToList();
         var index = cards.FindIndex(c => string.Equals(c.FilePath, card.FilePath, StringComparison.OrdinalIgnoreCase));
         if (index < 0)
         {
@@ -93,7 +94,7 @@ public sealed partial class CardViewerPage : Page
             index = 0;
         }
         // The filmstrip asks for thumbnails the gallery may have cancelled when it was left.
-        App.Services.GetRequiredService<LibraryRegistry>().ForCard(card).ViewModel.ActivateThumbnailRequests();
+        libraries.ForCard(card).ViewModel.ActivateThumbnailRequests();
         _loupe.Open(cards, index);
     }
 

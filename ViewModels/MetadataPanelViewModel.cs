@@ -7,9 +7,15 @@ namespace KoikatsuSceneGallery.ViewModels;
 
 public partial class MetadataPanelViewModel : ObservableObject
 {
+    private readonly IAppLogger _logger;
     private string? _path;
     private CancellationTokenSource? _load;
     private long _generation;
+
+    public MetadataPanelViewModel(IAppLogger logger)
+    {
+        _logger = logger;
+    }
     [ObservableProperty] public partial CardMetadataDocument? Document { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial string StatusText { get; set; } = "";
@@ -40,7 +46,7 @@ public partial class MetadataPanelViewModel : ObservableObject
         catch (Exception ex)
         {
             if (generation == _generation) StatusText = UiText.Get("Metadata_Failed");
-            App.Services.GetRequiredService<IAppLogger>().LogError("MetadataPanel.Load", ex, path);
+            _logger.LogError("MetadataPanel.Load", ex, path);
         }
         finally { if (generation == _generation) IsLoading = false; }
     }

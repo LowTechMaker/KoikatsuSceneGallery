@@ -15,6 +15,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ThumbnailCacheService _thumbnailCacheService;
     private readonly Func<MainWindow?> _getMainWindow;
     private readonly Func<GalleryViewModel?> _getGalleryViewModel;
+    private readonly Func<InstalledModService?>? _getInstalledModService;
     private readonly Lock _snapshotLock = new();
     private SettingsService.ConfigData? _pendingSnapshot;
     private readonly AsyncDebouncedSaver _saver;
@@ -233,7 +234,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         Func<MainWindow?> getMainWindow,
         Func<GalleryViewModel?> getGalleryViewModel,
         IAppLogger logger)
-        : this(settingsService, thumbnailCacheService, getMainWindow, getGalleryViewModel, logger, saveDebounce: null)
+        : this(settingsService, thumbnailCacheService, getMainWindow, getGalleryViewModel, logger, saveDebounce: null, getInstalledModService: null)
     {
     }
 
@@ -243,13 +244,26 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         Func<MainWindow?> getMainWindow,
         Func<GalleryViewModel?> getGalleryViewModel,
         IAppLogger logger,
-        TimeSpan? saveDebounce)
+        Func<InstalledModService?>? getInstalledModService)
+        : this(settingsService, thumbnailCacheService, getMainWindow, getGalleryViewModel, logger, saveDebounce: null, getInstalledModService)
+    {
+    }
+
+    internal SettingsViewModel(
+        SettingsService settingsService,
+        ThumbnailCacheService thumbnailCacheService,
+        Func<MainWindow?> getMainWindow,
+        Func<GalleryViewModel?> getGalleryViewModel,
+        IAppLogger logger,
+        TimeSpan? saveDebounce,
+        Func<InstalledModService?>? getInstalledModService = null)
     {
         _settingsService = settingsService;
         _thumbnailCacheService = thumbnailCacheService;
         _getMainWindow = getMainWindow;
         _getGalleryViewModel = getGalleryViewModel;
         _logger = logger;
+        _getInstalledModService = getInstalledModService;
         _saver = new AsyncDebouncedSaver(
             PersistLatestSnapshotAsync,
             saveDebounce ?? DefaultSaveDebounce,
@@ -539,7 +553,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RescanMods()
     {
-        var installed = App.Services.GetService<InstalledModService>();
+        var installed = _getInstalledModService?.Invoke();
         if (installed is null || IsRescanningMods) return;
         IsRescanningMods = true;
         try { await installed.RescanAsync(); }

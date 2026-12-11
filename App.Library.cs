@@ -69,7 +69,8 @@ public partial class App
             _thumbnailCacheService,
             () => _mainWindow,
             () => galleryViewModel,
-            _logger);
+            _logger,
+            getInstalledModService: () => Services.GetService<InstalledModService>());
         settingsViewModel.Load(config ?? new SettingsService.ConfigData());
         galleryViewModel = new GalleryViewModel(
             _sceneCardService,
@@ -93,7 +94,8 @@ public partial class App
             settingsViewModel,
             _thumbnailScheduler,
             _logger,
-            _thumbnailProbeScheduler);
+            _thumbnailProbeScheduler,
+            _characterAnnotations);
         var coordinateGalleryViewModel = new CoordinateGalleryViewModel(
             _coordinateCardService,
             _settingsService,

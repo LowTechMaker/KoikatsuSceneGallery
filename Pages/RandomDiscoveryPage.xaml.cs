@@ -208,7 +208,7 @@ public sealed partial class RandomDiscoveryPage : Page
         for (int i = _items.Count - 1; i >= 0; i--)
         {
             if (!_candidates.TryGetValue(_items[i].Card.FilePath, out var current)) _items.RemoveAt(i);
-            else if (!ReferenceEquals(_items[i].Card, current)) _items[i] = new(current, _items[i].Round);
+            else if (!ReferenceEquals(_items[i].Card, current)) _items[i] = new(current, _items[i].Round, _items[i].IsJoker, _settings.ShowFileNames);
         }
         if (_items.Count == 0 || (wasExhausted && _shuffle.Remaining > 0))
             Append(_settings.PokerHandEnabled ? CurrentHandSize : 40);
@@ -243,7 +243,7 @@ public sealed partial class RandomDiscoveryPage : Page
         // After the spread, never before: the joker is by definition an outlier
         // in file size, so spreading it afterwards would move it back out.
         int jokerSlot = poker ? DealJoker(cards) : -1;
-        for (int i = 0; i < cards.Count; i++) _items.Add(new(cards[i], _shuffle.Round, i == jokerSlot));
+        for (int i = 0; i < cards.Count; i++) _items.Add(new(cards[i], _shuffle.Round, i == jokerSlot, _settings.ShowFileNames));
         UpdateStatus();
         return cards.Count;
     }

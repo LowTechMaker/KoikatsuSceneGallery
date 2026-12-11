@@ -89,7 +89,8 @@ public partial class App
             capabilities,
             dispatcherQueue,
             _logger,
-            _activityCenter);
+            _activityCenter,
+            getInstalledModService: () => Services.GetService<InstalledModService>());
         importViewModel.Execution.FileCommittedRatings = (paths, items) => FileCommittedRatingsAsync(cardStates, paths, items);
 
         // Giving a library card its source later uses the import rules for

@@ -15,6 +15,7 @@ internal sealed class ImportModsViewModel
     private readonly IAppLogger _logger;
     private readonly Func<string, string?> _archiveNameOf;
     private readonly IBackgroundActivityCenter _activities;
+    private readonly Func<InstalledModService?>? _getInstalledModService;
     private readonly List<ModReviewItem> _mods = [];
     private CancellationTokenSource? _planCts;
 
@@ -22,13 +23,15 @@ internal sealed class ImportModsViewModel
         SettingsService settingsService,
         IAppLogger logger,
         Func<string, string?> archiveNameOf,
-        IBackgroundActivityCenter? activities = null)
+        IBackgroundActivityCenter? activities = null,
+        Func<InstalledModService?>? getInstalledModService = null)
     {
         _logger = logger;
         _archiveNameOf = archiveNameOf;
         _activities = activities ?? NullBackgroundActivityCenter.Instance;
+        _getInstalledModService = getInstalledModService;
         _modInstallService = new ModInstallService(settingsService.LoadConfigAsync, logger,
-            () => App.Services.GetService<InstalledModService>());
+            () => _getInstalledModService?.Invoke());
     }
 
     public IReadOnlyList<ModReviewItem> Items => _mods;
@@ -194,7 +197,7 @@ internal sealed class ImportModsViewModel
 
         // What the details pane calls missing is read from the mods folders: look again now they changed.
         if (outcomes.Any(outcome => outcome.Succeeded))
-            App.Services.GetService<InstalledModService>()?.RescanAsync().Observe(_logger, "Mods.Rescan");
+            _getInstalledModService?.Invoke()?.RescanAsync().Observe(_logger, "Mods.Rescan");
 
         var failures = outcomes.Where(outcome => !outcome.Succeeded)
             .Select(outcome => $"{outcome.Step.Candidate.FileName}: {outcome.Error}").ToList();

@@ -204,7 +204,8 @@ public partial class ImportViewModel : ObservableObject
         CapabilityRegistry capabilities,
         DispatcherQueue dispatcher,
         IAppLogger logger,
-        IBackgroundActivityCenter? activities = null)
+        IBackgroundActivityCenter? activities = null,
+        Func<InstalledModService?>? getInstalledModService = null)
     {
         var activityCenter = activities ?? NullBackgroundActivityCenter.Instance;
         _importService = importService;
@@ -242,7 +243,7 @@ public partial class ImportViewModel : ObservableObject
             importService, dispatcher, logger, Board, _settingsLoaded,
             StageModsAsync, OnBatchAnalyzedAsync, AfterBatchAsync, activityCenter, _resolutionCoordinator);
 
-        ModsPane = new ImportModsViewModel(settingsService, logger, path => Intake.ArchiveNameOf(path), activityCenter);
+        ModsPane = new ImportModsViewModel(settingsService, logger, path => Intake.ArchiveNameOf(path), activityCenter, getInstalledModService);
         ModsPane.ModsChanged += OnModsChanged;
         ModsPane.SelectionChanged += OnModSelectionChanged;
         ModsPane.StatusChanged += () =>

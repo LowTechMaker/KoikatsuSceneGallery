@@ -26,6 +26,7 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
     private readonly CharacterCardCacheService _cardCacheService;
     private readonly SettingsViewModel _settingsViewModel;
     private readonly IAppLogger _logger;
+    private readonly CharacterAnnotationStore? _annotationStore;
 
     private const string TimingLibrary = "characters";
 
@@ -55,6 +56,11 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
     public event Action<string>? VersionIndexChanged;
 
     public CharacterGalleryViewModel(CharacterCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CharacterMetadataService metadataService, CharacterCardCacheService cardCacheService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger, ThumbnailPriorityScheduler? cacheProbeScheduler = null)
+        : this(cardService, settingsService, thumbnailCacheService, metadataService, cardCacheService, settingsViewModel, thumbnailScheduler, logger, cacheProbeScheduler, annotationStore: null)
+    {
+    }
+
+    internal CharacterGalleryViewModel(CharacterCardService cardService, SettingsService settingsService, ThumbnailCacheService thumbnailCacheService, CharacterMetadataService metadataService, CharacterCardCacheService cardCacheService, SettingsViewModel settingsViewModel, ThumbnailPriorityScheduler thumbnailScheduler, IAppLogger logger, ThumbnailPriorityScheduler? cacheProbeScheduler, CharacterAnnotationStore? annotationStore)
         : base(new ObservableCollection<CharacterCard>(), thumbnailScheduler, cacheProbeScheduler)
     {
         Cards = (ObservableCollection<CharacterCard>)_cardsSource;
@@ -65,6 +71,7 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
         _cardCacheService = cardCacheService;
         _settingsViewModel = settingsViewModel;
         _logger = logger;
+        _annotationStore = annotationStore;
         _metadata = new(
             new MetadataScanCoordinator<CharacterCard, CharacterMetadata>(
                 card => card.MetadataLoaded,
@@ -151,7 +158,7 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
 
             var paths = config.CharacterFolderPaths;
             // A reload is the moment an edit made outside the app should show up.
-            App.Services.GetService<CharacterAnnotationStore>()?.ClearCache();
+            _annotationStore?.ClearCache();
             using (BeginBulkCardMutation())
             using (CardsView.DeferRefresh())
             {
@@ -424,9 +431,8 @@ public partial class CharacterGalleryViewModel : GalleryViewModelBase, IDisposab
     {
         ArgumentNullException.ThrowIfNull(card);
 
-        var store = App.Services.GetService<CharacterAnnotationStore>();
-        if (store is not null)
-            await store.UpdateAsync(card.FilePath, kind, superseded, note, groupKey).ConfigureAwait(true);
+        if (_annotationStore is not null)
+            await _annotationStore.UpdateAsync(card.FilePath, kind, superseded, note, groupKey).ConfigureAwait(true);
 
         RemoveFromVersionIndex(card);
         card.VersionKind = kind;

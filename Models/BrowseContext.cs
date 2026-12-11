@@ -16,9 +16,9 @@ public sealed class BrowseContext(string title, IEnumerable<CardBase> cards, boo
     /// filmstrip shows around the folder (darkened) and opens into.
     /// </summary>
     public BrowseContext? Outer { get; init; }
-    public IReadOnlyList<CardBase> CurrentCards()
+    internal IReadOnlyList<CardBase> CurrentCards(LibraryRegistry libraries)
     {
-        var live = App.Services.GetRequiredService<LibraryRegistry>().All.SelectMany(library => library.Cards)
+        var live = libraries.All.SelectMany(library => library.Cards)
             .DistinctBy(c => c.FilePath, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(c => c.FilePath, c => c, StringComparer.OrdinalIgnoreCase);
         return Cards.Where(c => live.ContainsKey(c.FilePath)).Select(c => live[c.FilePath]).ToArray();

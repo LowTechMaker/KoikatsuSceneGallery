@@ -12,7 +12,7 @@ public sealed class MetadataPanel : UserControl
     public static readonly DependencyProperty FilePathProperty = DependencyProperty.Register(
         nameof(FilePath), typeof(string), typeof(MetadataPanel), new PropertyMetadata(null, OnPathChanged));
     public string? FilePath { get => (string?)GetValue(FilePathProperty); set => SetValue(FilePathProperty, value); }
-    private readonly MetadataPanelViewModel _vm = new();
+    private readonly MetadataPanelViewModel _vm;
     private readonly Expander _expander = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private readonly TextBlock _basic = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
@@ -38,6 +38,7 @@ public sealed class MetadataPanel : UserControl
 
     public MetadataPanel()
     {
+        _vm = new MetadataPanelViewModel(App.Services.GetRequiredService<IAppLogger>());
         _expander.Header = UiText.Get("Metadata_Title");
         _json.Content = UiText.Get("Metadata_ExportJson");
         _csv.Content = UiText.Get("Metadata_ExportCsv");

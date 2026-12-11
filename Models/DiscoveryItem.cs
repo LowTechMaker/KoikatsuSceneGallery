@@ -7,7 +7,7 @@ namespace KoikatsuSceneGallery.Models;
 /// Set only in poker-hand mode, for the one card swapped in from the heaviest
 /// slice of the library.
 /// </param>
-public sealed record DiscoveryItem(SceneCard Card, int Round, bool IsJoker = false)
+public sealed record DiscoveryItem(SceneCard Card, int Round, bool IsJoker = false, bool ShowCaption = true)
 {
     public string JokerText => UiText.Get("Discovery_Joker");
 
@@ -16,7 +16,7 @@ public sealed record DiscoveryItem(SceneCard Card, int Round, bool IsJoker = fal
     /// switch, as the library's does (read when the tile is bound).
     /// </summary>
     public Microsoft.UI.Xaml.Visibility CaptionVisibility =>
-        App.Services.GetRequiredService<ViewModels.SettingsViewModel>().ShowFileNames
+        ShowCaption
             ? Microsoft.UI.Xaml.Visibility.Visible
             : Microsoft.UI.Xaml.Visibility.Collapsed;
 }
