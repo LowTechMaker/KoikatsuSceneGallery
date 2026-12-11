@@ -157,4 +157,35 @@ public sealed class CardFactsCacheTests
 
         Assert.Equal(new CardFacts(null, null, null), CardFactsCache.ReadFacts(path, true, true, CancellationToken.None));
     }
+
+    [Fact]
+    public void TheRealReaderExtractsHashAndModsInSinglePass()
+    {
+        using var directory = new TestDirectory();
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+        // Build a minimal UAR block: str8("com.bepis.sideloader.universalautoresolver"), [0, { "mapInfoGUID": "mod.map" }]
+        var uarKey = "com.bepis.sideloader.universalautoresolver"u8.ToArray();
+        var modKey = "mapInfoGUID"u8.ToArray();
+        var modVal = "mod.map"u8.ToArray();
+        byte[] payload =
+        [
+            .. Encoding.UTF8.GetBytes("【KStudio】"),
+            0xD9, (byte)uarKey.Length, .. uarKey,
+            0x92, 0x00, 0x81,
+            (byte)(0xA0 | modKey.Length), .. modKey,
+            (byte)(0xA0 | modVal.Length), .. modVal,
+            .. new byte[70_000] // cross buffer boundaries
+        ];
+        var path = directory.Write("scene.png", [.. png, .. payload]);
+
+        var withMods = CardFactsCache.ReadFacts(path, isCharacter: false, wantMods: true, CancellationToken.None);
+        var withoutMods = CardFactsCache.ReadFacts(path, isCharacter: false, wantMods: false, CancellationToken.None);
+
+        var expectedHash = CardPayloadHash.TryCompute(path);
+        Assert.Equal(expectedHash, withMods.Hash);
+        Assert.Equal(expectedHash, withoutMods.Hash);
+        Assert.Equal(["mod.map"], withMods.RequiredMods);
+        Assert.Null(withoutMods.RequiredMods);
+    }
 }

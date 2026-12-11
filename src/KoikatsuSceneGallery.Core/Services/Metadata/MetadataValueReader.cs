@@ -28,9 +28,24 @@ internal static class MetadataValueReader
         else r.Skip();
     }
     public static MetadataValue Read(byte[] bytes, CancellationToken token)
+        => Read(bytes.AsMemory(), token);
+
+    public static MetadataValue Read(ReadOnlyMemory<byte> bytes, CancellationToken token)
     {
         if (bytes.Length > MaxBlockBytes) throw new InvalidDataException("BlockSizeLimit");
         var reader = new MessagePackReader(bytes);
+        return ReadCore(ref reader, token);
+    }
+
+    public static MetadataValue Read(ReadOnlySequence<byte> bytes, CancellationToken token)
+    {
+        if (bytes.Length > MaxBlockBytes) throw new InvalidDataException("BlockSizeLimit");
+        var reader = new MessagePackReader(bytes);
+        return ReadCore(ref reader, token);
+    }
+
+    private static MetadataValue ReadCore(ref MessagePackReader reader, CancellationToken token)
+    {
         int nodes = 0;
         var value = Read(ref reader, 0, ref nodes, token);
         if (!reader.End) throw new InvalidDataException("TrailingData");

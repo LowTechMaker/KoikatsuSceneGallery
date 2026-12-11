@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Security.Cryptography;
 using System.Text.Json;
 using KoikatsuSceneGallery.Helpers;
 using KoikatsuSceneGallery.Models;
@@ -37,6 +39,7 @@ internal sealed class CardFactsCache
     private readonly string? _filePath;
     private readonly Func<string, bool, bool, CancellationToken, CardFacts> _read;
     private readonly Lock _gate = new();
+    private readonly Dictionary<string, string> _modPool = new(StringComparer.Ordinal);
     private Dictionary<string, CardFacts> _facts = new(StringComparer.Ordinal);
     private bool _loaded;
     private bool _dirty;
@@ -104,7 +107,7 @@ internal sealed class CardFactsCache
             var facts = _read(card.Path, card.IsCharacter, wantMods, cancellationToken);
             lock (_gate)
             {
-                _facts[key] = facts;
+                _facts[key] = InternMods(facts);
                 _dirty = true;
             }
             progress?.Invoke(index + 1, missing.Count);
@@ -150,7 +153,11 @@ internal sealed class CardFactsCache
                 var document = JsonSerializer.Deserialize<Document>(stream, JsonOptions);
                 // A cache: anything unreadable or from another schema is simply rebuilt.
                 if (document is { SchemaVersion: CurrentSchemaVersion, Facts: not null })
-                    _facts = new Dictionary<string, CardFacts>(document.Facts, StringComparer.Ordinal);
+                {
+                    _facts = new Dictionary<string, CardFacts>(document.Facts.Count, StringComparer.Ordinal);
+                    foreach (var (key, value) in document.Facts)
+                        _facts[key] = InternMods(value);
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -158,23 +165,126 @@ internal sealed class CardFactsCache
         }
     }
 
-    /// <summary>The real reader: the payload hash, a character's sex, and the UAR mod ids.</summary>
+    private CardFacts InternMods(CardFacts facts)
+    {
+        if (facts.RequiredMods is null) return facts;
+        if (facts.RequiredMods.Count == 0) return facts with { RequiredMods = [] };
+
+        var pooled = new string[facts.RequiredMods.Count];
+        for (int i = 0; i < pooled.Length; i++)
+        {
+            var id = facts.RequiredMods[i];
+            if (_modPool.TryGetValue(id, out var existing))
+            {
+                pooled[i] = existing;
+            }
+            else
+            {
+                if (_modPool.Count < 50_000) _modPool[id] = id;
+                pooled[i] = id;
+            }
+        }
+        return facts with { RequiredMods = pooled };
+    }
+
+    /// <summary>The real reader: single-pass hash, character sex, and UAR mod ids without LOH buffering.</summary>
     internal static CardFacts ReadFacts(string path, bool isCharacter, bool wantMods, CancellationToken cancellationToken)
     {
-        var hash = CardPayloadHash.TryCompute(path, cancellationToken);
-        if (hash is null) return new CardFacts(null, null, null);
-
-        int? sex = null;
-        if (isCharacter && CharacterCardParser.TryParse(path) is { Sex: CharacterMetadata.SexMale or CharacterMetadata.SexFemale } chara)
-            sex = chara.Sex;
-
-        IReadOnlyList<string>? mods = null;
-        if (wantMods)
+        try
         {
-            var required = CardModRequirementsReader.TryRead(path, cancellationToken) ?? CardModRequirements.None;
-            mods = required.Own.Concat(required.Embedded).Distinct(StringComparer.Ordinal).ToArray();
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                bufferSize: 1 << 16,
+                FileOptions.SequentialScan);
+
+            long pngEnd = PngEmbeddedData.GetPngSize(stream);
+            if (pngEnd <= 0 || pngEnd >= stream.Length)
+                return new CardFacts(null, null, null);
+
+            int? sex = isCharacter
+                ? CardMetadataReader.TryReadCharacterSex(stream, pngEnd, cancellationToken)
+                : null;
+
+            stream.Position = pngEnd;
+            using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using var hashingStream = new HashingReadStream(stream, hasher);
+
+            IReadOnlyList<string>? mods = null;
+            if (wantMods)
+            {
+                CardModRequirements? required = null;
+                if (stream.Length - pngEnd <= CardModRequirementsReader.MaxBytes)
+                {
+                    try { required = CardModRequirementsReader.ParseStream(hashingStream, cancellationToken); }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception) { required = null; }
+                }
+                required ??= CardModRequirements.None;
+                mods = required.Own.Count == 0 && required.Embedded.Count == 0
+                    ? []
+                    : required.Own.Concat(required.Embedded).Distinct(StringComparer.Ordinal).ToArray();
+            }
+
+            DrainToEnd(hashingStream, cancellationToken);
+            var hash = Convert.ToHexStringLower(hasher.GetHashAndReset());
+            return new CardFacts(hash, sex, mods);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return new CardFacts(null, null, null);
+        }
+    }
+
+    private static void DrainToEnd(Stream stream, CancellationToken cancellationToken)
+    {
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(1 << 16);
+        try
+        {
+            while (stream.Read(buffer, 0, buffer.Length) > 0)
+                cancellationToken.ThrowIfCancellationRequested();
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private sealed class HashingReadStream(Stream inner, IncrementalHash hasher) : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => inner.Length;
+        public override long Position
+        {
+            get => inner.Position;
+            set => throw new NotSupportedException();
         }
 
-        return new CardFacts(hash, sex, mods);
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int read = inner.Read(buffer, offset, count);
+            if (read > 0) hasher.AppendData(buffer, offset, read);
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            int read = inner.Read(buffer);
+            if (read > 0) hasher.AppendData(buffer[..read]);
+            return read;
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

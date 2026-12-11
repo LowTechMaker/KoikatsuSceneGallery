@@ -62,31 +62,137 @@ public sealed record CardModRequirements(
 public static class CardModRequirementsReader
 {
     private const string UarName = "com.bepis.sideloader.universalautoresolver";
-    private const long MaxBytes = 256L * 1024 * 1024;
+    internal const long MaxBytes = 256L * 1024 * 1024;
+    private const int MaxBlockBufferBytes = 32 * 1024 * 1024;
+    private const int DefaultStreamBufferBytes = 128 * 1024;
     private const int MaxEntries = 100_000;
 
     // A MessagePack str8 header (0xD9, length) followed by the key's UTF-8 bytes.
     private static readonly byte[] UarKey = [0xD9, (byte)UarName.Length, .. Encoding.ASCII.GetBytes(UarName)];
     private static readonly byte[] StudioToken = Encoding.UTF8.GetBytes("【KStudio】");
 
+    private enum ReadIdsStatus { Success, Invalid, NeedMoreData }
+
     /// <summary>The mods <paramref name="path"/> needs; null when it cannot be read as a card.</summary>
     public static CardModRequirements? TryRead(string path, CancellationToken token = default)
     {
         try
         {
-            byte[] tail;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            {
-                long pngEnd = PngEmbeddedData.GetPngSize(stream);
-                if (pngEnd <= 0 || stream.Length - pngEnd > MaxBytes) return null;
-                stream.Position = pngEnd;
-                tail = new byte[stream.Length - pngEnd];
-                stream.ReadExactly(tail);
-            }
-            return Parse(tail, token);
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                bufferSize: 1 << 16,
+                FileOptions.SequentialScan);
+            long pngEnd = PngEmbeddedData.GetPngSize(stream);
+            if (pngEnd <= 0 || stream.Length - pngEnd > MaxBytes) return null;
+            stream.Position = pngEnd;
+            return ParseStream(stream, token);
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (IsDataError(ex)) { return null; }
+    }
+
+    /// <summary>
+    /// Reads the mods from <paramref name="stream"/> starting at its current position (after the PNG),
+    /// using a pooled sliding buffer so large cards do not allocate on the LOH.
+    /// </summary>
+    internal static CardModRequirements? ParseStream(Stream stream, CancellationToken token = default, int initialBufferSize = DefaultStreamBufferBytes)
+    {
+        int overlap = Math.Max(UarKey.Length, StudioToken.Length) - 1;
+        int minBuffer = Math.Max(initialBufferSize, overlap + 1);
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(minBuffer);
+        int valid = 0;
+        bool eof = false;
+        bool seenStudio = false;
+        var beforeStudio = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+        var afterStudio = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+
+        void FillBuffer()
+        {
+            while (!eof && valid < buffer.Length)
+            {
+                token.ThrowIfCancellationRequested();
+                int read = stream.Read(buffer, valid, buffer.Length - valid);
+                if (read == 0) eof = true;
+                else valid += read;
+            }
+        }
+
+        void Consume(int count)
+        {
+            int remaining = valid - count;
+            if (remaining > 0) Buffer.BlockCopy(buffer, count, buffer, 0, remaining);
+            valid = remaining;
+        }
+
+        try
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                FillBuffer();
+                if (valid == 0) break;
+
+                int uarPos = buffer.AsSpan(0, valid).IndexOf(UarKey);
+                if (uarPos < 0)
+                {
+                    if (!seenStudio && buffer.AsSpan(0, valid).IndexOf(StudioToken) >= 0)
+                        seenStudio = true;
+                    if (eof) break;
+
+                    int keep = Math.Min(valid, overlap);
+                    Consume(valid - keep);
+                    continue;
+                }
+
+                if (!seenStudio && buffer.AsSpan(0, uarPos).IndexOf(StudioToken) >= 0)
+                    seenStudio = true;
+
+                bool isAfterStudio = seenStudio;
+                Consume(uarPos + UarKey.Length);
+                FillBuffer();
+
+                List<(string Guid, int? Slot)>? entries;
+                while (true)
+                {
+                    var status = TryReadIds(buffer.AsMemory(0, valid), token, out entries);
+                    if (status != ReadIdsStatus.NeedMoreData || eof || buffer.Length >= MaxBlockBufferBytes)
+                        break;
+
+                    int nextSize = Math.Min(buffer.Length * 2, MaxBlockBufferBytes);
+                    if (nextSize <= buffer.Length) break;
+                    var larger = ArrayPool<byte>.Shared.Rent(nextSize);
+                    Buffer.BlockCopy(buffer, 0, larger, 0, valid);
+                    ArrayPool<byte>.Shared.Return(buffer);
+                    buffer = larger;
+                    FillBuffer();
+                }
+
+                if (entries is not null)
+                {
+                    var target = isAfterStudio ? afterStudio : beforeStudio;
+                    foreach (var (guid, slot) in entries) Add(target, guid, slot);
+                }
+
+                if (buffer.Length > minBuffer && valid <= minBuffer)
+                {
+                    var smaller = ArrayPool<byte>.Shared.Rent(minBuffer);
+                    Buffer.BlockCopy(buffer, 0, smaller, 0, valid);
+                    ArrayPool<byte>.Shared.Return(buffer);
+                    buffer = smaller;
+                }
+            }
+
+            if (seenStudio)
+                return BuildResult(afterStudio, beforeStudio);
+            return BuildResult(beforeStudio, new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>The mods named in <paramref name="afterPng"/>, the bytes that follow a card's picture.</summary>
@@ -113,6 +219,13 @@ public static class CardModRequirementsReader
             }
         }
 
+        return BuildResult(own, embedded);
+    }
+
+    private static CardModRequirements BuildResult(
+        Dictionary<string, HashSet<int>> own,
+        Dictionary<string, HashSet<int>> embedded)
+    {
         var embeddedOnly = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
         foreach (var (guid, slots) in embedded)
         {
@@ -136,20 +249,24 @@ public static class CardModRequirementsReader
             embeddedDetails);
     }
 
-    /// <summary>The ids and slots in the value after the UAR key; null when it is not what it should be.</summary>
     private static List<(string Guid, int? Slot)>? ReadIds(ReadOnlyMemory<byte> value, CancellationToken token)
+        => TryReadIds(value, token, out var entries) == ReadIdsStatus.Success ? entries : null;
+
+    /// <summary>The ids and slots in the value after the UAR key; null when it is not what it should be.</summary>
+    private static ReadIdsStatus TryReadIds(ReadOnlyMemory<byte> value, CancellationToken token, out List<(string Guid, int? Slot)>? entries)
     {
+        entries = null;
         try
         {
             var reader = new MessagePackReader(value);
-            if (reader.NextMessagePackType != MessagePackType.Array || reader.ReadArrayHeader() < 2) return null;
+            if (reader.NextMessagePackType != MessagePackType.Array || reader.ReadArrayHeader() < 2) return ReadIdsStatus.Invalid;
             int nodes = 0;
             MetadataValueReader.Skip(ref reader, 1, ref nodes, token); // the UAR data version
-            if (reader.NextMessagePackType != MessagePackType.Map) return null;
+            if (reader.NextMessagePackType != MessagePackType.Map) return ReadIdsStatus.Invalid;
 
-            var entries = new List<(string Guid, int? Slot)>();
+            var list = new List<(string Guid, int? Slot)>();
             int pairs = reader.ReadMapHeader();
-            if (pairs > MaxEntries) return null;
+            if (pairs > MaxEntries) return ReadIdsStatus.Invalid;
             for (int i = 0; i < pairs; i++)
             {
                 token.ThrowIfCancellationRequested();
@@ -160,15 +277,15 @@ public static class CardModRequirementsReader
                 {
                     case MessagePackType.String when key.EndsWith("InfoGUID", StringComparison.Ordinal):
                         if (reader.ReadString() is { } str && !string.IsNullOrWhiteSpace(str))
-                            entries.Add((str.Trim(), null));
+                            list.Add((str.Trim(), null));
                         break;
                     case MessagePackType.Array:
                         int count = reader.ReadArrayHeader();
-                        if (count > MaxEntries) return null;
+                        if (count > MaxEntries) return ReadIdsStatus.Invalid;
                         for (int j = 0; j < count; j++)
                         {
                             if (reader.NextMessagePackType != MessagePackType.Binary) { MetadataValueReader.Skip(ref reader, 1, ref nodes, token); continue; }
-                            AddFromInfo(entries, reader.ReadBytes()!.Value.ToArray(), token);
+                            AddFromInfo(list, reader.ReadBytes()!.Value, token);
                         }
                         break;
                     default:
@@ -176,14 +293,21 @@ public static class CardModRequirementsReader
                         break;
                 }
             }
-            return entries;
+            entries = list;
+            return ReadIdsStatus.Success;
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) when (IsDataError(ex)) { return null; }
+        catch (EndOfStreamException) { return ReadIdsStatus.NeedMoreData; }
+        catch (MessagePackSerializationException ex) when (IsUnexpectedEnd(ex)) { return ReadIdsStatus.NeedMoreData; }
+        catch (Exception ex) when (IsDataError(ex)) { return ReadIdsStatus.Invalid; }
     }
 
+    private static bool IsUnexpectedEnd(MessagePackSerializationException ex)
+        => ex.InnerException is EndOfStreamException
+           || ex.Message.Contains("end of", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>One resolve info: its <c>ModID</c> + <c>Slot</c>, or the <c>GUID</c>s + <c>Slot</c>s of a pattern's resolve infos.</summary>
-    private static void AddFromInfo(List<(string Guid, int? Slot)> entries, byte[] bytes, CancellationToken token)
+    private static void AddFromInfo(List<(string Guid, int? Slot)> entries, ReadOnlySequence<byte> bytes, CancellationToken token)
     {
         try
         {

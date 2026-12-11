@@ -110,6 +110,64 @@ public static class CardMetadataReader
         catch (Exception ex) when (IsDataError(ex)) { return null; }
     }
 
+    /// <summary>
+    /// Reads only a character card's sex (<c>0</c> male, <c>1</c> female) from an already-open stream
+    /// positioned at <paramref name="pngEnd"/>, skipping <c>About</c> and <c>KKEx</c> blocks.
+    /// </summary>
+    internal static int? TryReadCharacterSex(Stream stream, long pngEnd, CancellationToken token = default)
+    {
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            if (pngEnd <= 0 || pngEnd >= stream.Length) return null;
+            stream.Position = pngEnd;
+            using var reader = new BinaryReader(stream, Encoding.UTF8, true);
+            _ = reader.ReadInt32();
+            string marker = ReadString(reader);
+            string cardType = marker.Trim('【', '】') switch
+            {
+                "KoiKatuChara" => "Koikatu",
+                "KoiKatuCharaS" => "KoikatsuParty",
+                "KoiKatuCharaSP" => "KoikatsuPartySpecialPatch",
+                "KoiKatuCharaSun" => "KoikatsuSunshine",
+                "KoiKatuClothes" => "KoikatuClothes",
+                _ => "Unknown"
+            };
+            if (cardType is "Unknown" or "KoikatuClothes") return null;
+
+            _ = ReadString(reader); // version
+            Skip(stream, reader.ReadInt32()); // embedded face PNG
+            var header = MetadataValueReader.Read(ReadBytes(reader, reader.ReadInt32()), token);
+            long dataLength = reader.ReadInt64();
+            long dataStart = stream.Position;
+            if (dataLength <= 0 || dataLength > stream.Length - dataStart) return null;
+
+            var descriptors = header.Field("lstInfo")?.Items;
+            if (descriptors is null) return null;
+
+            foreach (var entry in descriptors)
+            {
+                token.ThrowIfCancellationRequested();
+                if (entry.Field("name")?.Text() != "Parameter") continue;
+                long pos = entry.Field("pos")?.Integer() ?? -1;
+                long size = entry.Field("size")?.Integer() ?? -1;
+                if (pos < 0 || size <= 0 || size > MetadataValueReader.MaxBlockBytes || pos > dataLength || size > dataLength - pos)
+                    return null;
+
+                stream.Position = dataStart + pos;
+                byte[] bytes = new byte[(int)size];
+                stream.ReadExactly(bytes);
+                var data = MetadataValueReader.Read(bytes, token);
+                if (data.Kind != "map") return null;
+                return IntField(data, "sex") is 0 or 1 ? IntField(data, "sex") : null;
+            }
+
+            return null;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) when (IsDataError(ex)) { return null; }
+    }
+
     private static int? IntField(MetadataValue? node, string key)
         => node?.Field(key)?.Integer() is long n && n is >= int.MinValue and <= int.MaxValue ? (int)n : null;
 

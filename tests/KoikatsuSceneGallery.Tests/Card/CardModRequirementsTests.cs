@@ -214,6 +214,24 @@ public sealed class CardModRequirementsTests : IDisposable
         Assert.Equal([2], emb.Slots);
     }
 
+    [Fact]
+    public void ParseStream_HandlesChunkBoundariesAndBufferGrowth()
+    {
+        var embedded = CharacterBlock("hair.mod", "shared.mod");
+        var largeMods = Enumerable.Range(0, 30).Select(i => $"item.{i:00}.mod").ToArray();
+        var scene = SceneBlock(largeMods, map: "map.mod", pattern: "pattern.mod");
+        var padding = new byte[97];
+        var payload = Join(padding, embedded, padding, Token, padding, scene, padding);
+
+        using var stream = new MemoryStream(payload);
+        var streamed = CardModRequirementsReader.ParseStream(stream, initialBufferSize: 48);
+        var expected = CardModRequirementsReader.Parse(payload);
+
+        Assert.NotNull(streamed);
+        Assert.Equal(expected.Own, streamed.Own);
+        Assert.Equal(expected.Embedded, streamed.Embedded);
+    }
+
     private static byte[] Png()
     {
         byte[] Chunk(string type, int length) =>
