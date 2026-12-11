@@ -94,4 +94,10 @@ M1 只落地宿主與契約，尚未改動任何插件；第 1 節的「缺少�
 
 Loader probe 使用正式 PluginLoadContext，檢查 reflection discovery、capabilities、default-context SDK identity 和無參數建立/Dispose；不代表已驗證登入、API、真實 browser challenge 或 UI。
 
+## 信任模型（Trust Model）
+
+`PluginLoadContext`（`AssemblyLoadContext`）的用途是**依賴隔離與維持共享契約的唯一型別身分**，並**不是安全沙盒（Security Sandbox）**。所有已載入的插件組件都在主程式同一進程中以目前 Windows 使用者的完整權限執行。
+
+宿主提供的機制（如 DPAPI 密鑰儲存、獨立的 WebView2 profile 目錄與 SDK/Core 版本相容檢查）僅用於避免受信任插件之間互相干擾，無法隔離惡意程式碼。使用者必須僅從可信來源安裝插件，並已在文件與設定頁明確警示此風險。
+
 完整交接與尚未驗證範圍：[plugin-refactor-handoff](plugin-refactor-handoff.md)。

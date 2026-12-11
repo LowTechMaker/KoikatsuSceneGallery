@@ -8,4 +8,10 @@ SDK 2.1 adds `IAccountStatus`, which reports whether a browser-profile slot is s
 
 SDK 2.0 also generates `plugin.json` from project properties at build time; the app reads it instead of loading the assembly, which is what lets it list a plugin whose SDK or Core requirement is unmet.
 
+## License & Trust Model
+
+Both `SceneGallery.PluginSdk` and `SceneGallery.PluginCore` are licensed under the **MIT License**.
+
+**Trust model:** The host loads plugins into isolated `AssemblyLoadContext` instances for dependency and version separation, **not** as a security sandbox. Plugin code runs in-process with full user permissions; users should only install plugins from trusted sources.
+
 Source and release workflows are maintained in the [KoikatsuSceneGallery repository](https://github.com/LowTechMaker/KoikatsuSceneGallery).
