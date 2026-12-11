@@ -37,10 +37,10 @@ jobs:
           if ($tag -notmatch $semverTag) {
             throw "Release tag '$tag' must be a valid SemVer tag prefixed with 'v' (e.g. v0.5.0)."
           }
-          [xml]$csproj = Get-Content -LiteralPath "KoikatsuSceneGallery/KoikatsuSceneGallery.csproj" -Raw
+          [xml]$csproj = Get-Content -LiteralPath "KoikatsuSceneGallery/src/KoikatsuSceneGallery/KoikatsuSceneGallery.csproj" -Raw
           $csprojVersion = @($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) | Select-Object -First 1
           if ([string]::IsNullOrWhiteSpace($csprojVersion)) {
-            throw "Could not find <Version> in KoikatsuSceneGallery/KoikatsuSceneGallery.csproj."
+            throw "Could not find <Version> in KoikatsuSceneGallery/src/KoikatsuSceneGallery/KoikatsuSceneGallery.csproj."
           }
           $csprojVersion = $csprojVersion.Trim()
           if ("v$csprojVersion" -ne $tag) {
@@ -60,7 +60,7 @@ jobs:
       - name: Publish application x64
         shell: pwsh
         run: >
-          dotnet publish KoikatsuSceneGallery/KoikatsuSceneGallery.csproj
+          dotnet publish KoikatsuSceneGallery/src/KoikatsuSceneGallery/KoikatsuSceneGallery.csproj
           --configuration Release
           --runtime win-x64
           --self-contained true

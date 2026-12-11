@@ -142,7 +142,7 @@ Check out the [Feature Showcase](https://lowtechmaker.github.io/KoikatsuSceneGal
 
 - **KoikatsuSceneGallery (Desktop Application & Core):** Licensed under the [GNU General Public License v3.0](LICENSE).
 - **Plugin Packages (`SceneGallery.PluginSdk` & `SceneGallery.PluginCore`):** Licensed under the [MIT License](PluginSdk/LICENSE) ([PluginCore license](PluginCore/LICENSE)) so third-party plugin authors can choose their own licensing without GPL restrictions.
-- **Third-Party Assets:** Launcher game logos (`Assets/Launcher/KoikatsuLogo.png` and `Assets/Launcher/KoikatsuSunshineLogo.png`) are adapted from [IllusionMods/IllusionLaunchers](https://github.com/IllusionMods/IllusionLaunchers) (GPL-3.0). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for details.
+- **Third-Party Assets:** Launcher game logos (`src/KoikatsuSceneGallery/Assets/Launcher/KoikatsuLogo.png` and `src/KoikatsuSceneGallery/Assets/Launcher/KoikatsuSunshineLogo.png`) are adapted from [IllusionMods/IllusionLaunchers](https://github.com/IllusionMods/IllusionLaunchers) (GPL-3.0). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for details.
 
 ---
 

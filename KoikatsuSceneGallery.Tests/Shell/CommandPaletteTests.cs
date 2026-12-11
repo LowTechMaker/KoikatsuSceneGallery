@@ -131,7 +131,7 @@ public class SettingsSearchIndexTests
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "KoikatsuSceneGallery.sln"))) return dir.FullName;
+            if (File.Exists(Path.Combine(dir.FullName, "KoikatsuSceneGallery.sln"))) return Path.Combine(dir.FullName, "src", "KoikatsuSceneGallery");
         }
 
         throw new InvalidOperationException("Repository root not found.");

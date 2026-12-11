@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery", "KoikatsuSceneGallery.csproj", "{D9465E69-D32D-475C-941F-B5B7248724BB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KoikatsuSceneGallery", "src\KoikatsuSceneGallery\KoikatsuSceneGallery.csproj", "{D9465E69-D32D-475C-941F-B5B7248724BB}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PluginSdk", "PluginSdk", "{A07DB2B5-4410-D2CA-8760-35CAF8C552BA}"
 EndProject

@@ -5,15 +5,15 @@
 .DESCRIPTION
   The app keeps its values in one place per kind (user request, waves 1-3 of
   centralising values):
-    motion            Controls/CardMotion.cs (TagCloudMotion.cs for the tag cloud)
-    waits / timeouts  KoikatsuSceneGallery.Core/Helpers/AppTiming.cs
-    limits            KoikatsuSceneGallery.Core/Helpers/AppLimits.cs
-    file names        KoikatsuSceneGallery.Core/Services/AppFiles.cs
-    sizes / spacing   Controls/UiMetrics.cs and Styles/Tokens.xaml
-    colours           Styles/Tokens.xaml (or a system brush)
-    icons             Helpers/Glyphs.cs and the Glyph* strings in Tokens.xaml
-    rating labels     KoikatsuSceneGallery.Core/Helpers/RatingLabels.cs
-    on-screen text    Strings/*/Resources.resw
+    motion            src/KoikatsuSceneGallery/Controls/CardMotion.cs (TagCloudMotion.cs for the tag cloud)
+    waits / timeouts  KoikatsuSceneGallery.Core/Helpers/Infrastructure/AppTiming.cs
+    limits            KoikatsuSceneGallery.Core/Helpers/Infrastructure/AppLimits.cs
+    file names        KoikatsuSceneGallery.Core/Services/Infrastructure/AppFiles.cs
+    sizes / spacing   src/KoikatsuSceneGallery/Controls/UiMetrics.cs and src/KoikatsuSceneGallery/Styles/Tokens.xaml
+    colours           src/KoikatsuSceneGallery/Styles/Tokens.xaml (or a system brush)
+    icons             src/KoikatsuSceneGallery/Helpers/Shell/Glyphs.cs and the Glyph* strings in Tokens.xaml
+    rating labels     KoikatsuSceneGallery.Core/Helpers/Card/RatingLabels.cs
+    on-screen text    src/KoikatsuSceneGallery/Strings/*/Resources.resw
   This script catches the three slips that are easy to spot mechanically:
     1. a raw private-use character (an icon) in C# - use Glyphs.<Name>;
     2. TimeSpan.FromMilliseconds/FromSeconds/FromMinutes with a number in it
@@ -35,15 +35,15 @@ $skipDirs = '\\(obj|bin|artifacts|docs|\.trail|\.git|PluginCore|PluginCore\.Test
 
 # Files that own their numbers, each documented where it is.
 $timeOwners = @(
-    'Controls\CardMotion.cs',
-    'Controls\TagCloudMotion.cs',
-    'KoikatsuSceneGallery.Core\Helpers\AppTiming.cs',
-    'Helpers\AuthorTileLayout.cs'          # the layout-burst guard; see its remarks
+    'src\KoikatsuSceneGallery\Controls\CardMotion.cs',
+    'src\KoikatsuSceneGallery\Controls\TagCloudMotion.cs',
+    'KoikatsuSceneGallery.Core\Helpers\Infrastructure\AppTiming.cs',
+    'src\KoikatsuSceneGallery\Helpers\Author\AuthorTileLayout.cs'          # the layout-burst guard; see its remarks
 )
 $colourOwners = @(
-    'Styles\Tokens.xaml',
-    'Helpers\PlatformAccent.cs',           # the platforms' brand colours
-    'Helpers\HtmlDescriptionRenderer.cs'   # parses colours out of post HTML
+    'src\KoikatsuSceneGallery\Styles\Tokens.xaml',
+    'src\KoikatsuSceneGallery\Helpers\Platform\PlatformAccent.cs',           # the platforms' brand colours
+    'src\KoikatsuSceneGallery\Helpers\Post\HtmlDescriptionRenderer.cs'   # parses colours out of post HTML
 )
 
 function Get-Sources([string[]]$Extensions) {

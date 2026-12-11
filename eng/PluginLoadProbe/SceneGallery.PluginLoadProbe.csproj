@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../PluginSdk/SceneGallery.PluginSdk.csproj" />
-    <Compile Include="../../Services/Plugins/PluginLoadContext.cs" Link="Host/PluginLoadContext.cs" />
+    <Compile Include="../../src/KoikatsuSceneGallery/Services/Plugins/PluginLoadContext.cs" Link="Host/PluginLoadContext.cs" />
   </ItemGroup>
 </Project>

@@ -136,7 +136,7 @@ public sealed partial class ResourceParityTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(directory.FullName, "Strings", language, "Resources.resw");
+            var candidate = Path.Combine(directory.FullName, "src", "KoikatsuSceneGallery", "Strings", language, "Resources.resw");
             if (File.Exists(candidate))
                 return candidate;
 

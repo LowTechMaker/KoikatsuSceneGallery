@@ -23,40 +23,40 @@
   <ItemGroup>
     <ProjectReference Include="..\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
     <ProjectReference Include="..\PluginSdk\SceneGallery.PluginSdk.csproj" />
-    <Compile Include="..\Helpers\Shell\Glyphs.cs" Link="Helpers\Glyphs.cs" />
-    <Compile Include="..\Models\ImportItem.cs" Link="Models\ImportItem.cs" />
-    <Compile Include="..\Models\ImportAnalysisOptions.cs" Link="Models\ImportAnalysisOptions.cs" />
-    <Compile Include="..\ViewModels\ImportAuthorAssignment.cs" Link="ViewModels\ImportAuthorAssignment.cs" />
-    <Compile Include="..\ViewModels\ImportSearchResultAssignment.cs" Link="ViewModels\ImportSearchResultAssignment.cs" />
-    <Compile Include="..\ViewModels\ImportArtworkAssignment.cs" Link="ViewModels\ImportArtworkAssignment.cs" />
-    <Compile Include="..\ViewModels\ImportReviewEditService.cs" Link="ViewModels\ImportReviewEditService.cs" />
-    <Compile Include="..\Services\Post\PostMetadataMapper.cs" Link="Services\PostMetadataMapper.cs" />
-    <Compile Include="..\Services\Card\CardGroupingService.cs" Link="Services\CardGroupingService.cs" />
-    <Compile Include="..\Services\Import\ResolveDiagnosticCollector.cs" Link="Services\ResolveDiagnosticCollector.cs" />
-    <Compile Include="..\Services\Import\ResolveDiagnosticResult.cs" Link="Services\ResolveDiagnosticResult.cs" />
-    <Compile Include="..\Services\Import\ImportFileExecutor.cs" Link="Services\ImportFileExecutor.cs" />
-    <Compile Include="..\Services\Import\ImportDestinationResolver.cs" Link="Services\ImportDestinationResolver.cs" />
-    <Compile Include="..\Services\Import\ImportInspectionService.cs" Link="Services\ImportInspectionService.cs" />
-    <Compile Include="..\Services\Import\ImportRemoteLookupService.cs" Link="Services\ImportRemoteLookupService.cs" />
-    <Compile Include="..\Services\Import\ImportCommitService.cs" Link="Services\ImportCommitService.cs" />
-    <Compile Include="..\Services\TagCloud\ITagDictionaryLookup.cs" Link="Services\ITagDictionaryLookup.cs" />
-    <Compile Include="..\Services\TagCloud\TagArticleStore.cs" Link="Services\TagArticleStore.cs" />
-    <Compile Include="..\ViewModels\ImportManualAssignmentHistory.cs" Link="ViewModels\ImportManualAssignmentHistory.cs" />
-    <Compile Include="..\ViewModels\ImportItemReviewState.cs" Link="ViewModels\ImportItemReviewState.cs" />
-    <Compile Include="..\ViewModels\ImportReviewWorkspace.cs" Link="ViewModels\ImportReviewWorkspace.cs" />
-    <Compile Include="..\ViewModels\ImportReviewRow.cs" Link="ViewModels\ImportReviewRow.cs" />
-    <Compile Include="..\ViewModels\ImportReviewGroup.cs" Link="ViewModels\ImportReviewGroup.cs" />
-    <Compile Include="..\ViewModels\ImportGroupModels.cs" Link="ViewModels\ImportGroupModels.cs" />
-    <Compile Include="..\ViewModels\ImportConflict.cs" Link="ViewModels\ImportConflict.cs" />
-    <Compile Include="..\ViewModels\Import\ImportAuthorPickerModel.cs" Link="ViewModels\Import\ImportAuthorPickerModel.cs" />
-    <Compile Include="..\ViewModels\Import\ImportConflictDialogContent.cs" Link="ViewModels\Import\ImportConflictDialogContent.cs" />
-    <Compile Include="..\ViewModels\Import\ImportBoard.cs" Link="ViewModels\Import\ImportBoard.cs" />
-    <Compile Include="..\ViewModels\ModReviewItem.cs" Link="ViewModels\ModReviewItem.cs" />
-    <Compile Include="..\Services\Thumbnails\ThumbnailPriorityScheduler.cs" Link="Services\ThumbnailPriorityScheduler.cs" />
-    <Compile Include="..\Services\Infrastructure\IAppLogger.cs" Link="Services\IAppLogger.cs" />
-    <Compile Include="..\Services\Infrastructure\DialogGate.cs" Link="Services\DialogGate.cs" />
-    <Compile Include="..\Services\Launcher\LauncherService.cs" Link="Services\LauncherService.cs" />
-    <Compile Include="..\ViewModels\LauncherViewModel.cs" Link="ViewModels\LauncherViewModel.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Helpers\Shell\Glyphs.cs" Link="Helpers\Glyphs.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Models\ImportItem.cs" Link="Models\ImportItem.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Models\ImportAnalysisOptions.cs" Link="Models\ImportAnalysisOptions.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportAuthorAssignment.cs" Link="ViewModels\ImportAuthorAssignment.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportSearchResultAssignment.cs" Link="ViewModels\ImportSearchResultAssignment.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportArtworkAssignment.cs" Link="ViewModels\ImportArtworkAssignment.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportReviewEditService.cs" Link="ViewModels\ImportReviewEditService.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Post\PostMetadataMapper.cs" Link="Services\PostMetadataMapper.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Card\CardGroupingService.cs" Link="Services\CardGroupingService.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Import\ResolveDiagnosticCollector.cs" Link="Services\ResolveDiagnosticCollector.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Import\ResolveDiagnosticResult.cs" Link="Services\ResolveDiagnosticResult.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Import\ImportFileExecutor.cs" Link="Services\ImportFileExecutor.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Import\ImportDestinationResolver.cs" Link="Services\ImportDestinationResolver.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Import\ImportInspectionService.cs" Link="Services\ImportInspectionService.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Import\ImportRemoteLookupService.cs" Link="Services\ImportRemoteLookupService.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Import\ImportCommitService.cs" Link="Services\ImportCommitService.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\TagCloud\ITagDictionaryLookup.cs" Link="Services\ITagDictionaryLookup.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\TagCloud\TagArticleStore.cs" Link="Services\TagArticleStore.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportManualAssignmentHistory.cs" Link="ViewModels\ImportManualAssignmentHistory.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportItemReviewState.cs" Link="ViewModels\ImportItemReviewState.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportReviewWorkspace.cs" Link="ViewModels\ImportReviewWorkspace.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportReviewRow.cs" Link="ViewModels\ImportReviewRow.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportReviewGroup.cs" Link="ViewModels\ImportReviewGroup.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportGroupModels.cs" Link="ViewModels\ImportGroupModels.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ImportConflict.cs" Link="ViewModels\ImportConflict.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\Import\ImportAuthorPickerModel.cs" Link="ViewModels\Import\ImportAuthorPickerModel.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\Import\ImportConflictDialogContent.cs" Link="ViewModels\Import\ImportConflictDialogContent.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\Import\ImportBoard.cs" Link="ViewModels\Import\ImportBoard.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\ModReviewItem.cs" Link="ViewModels\ModReviewItem.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Thumbnails\ThumbnailPriorityScheduler.cs" Link="Services\ThumbnailPriorityScheduler.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Infrastructure\IAppLogger.cs" Link="Services\IAppLogger.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Infrastructure\DialogGate.cs" Link="Services\DialogGate.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\Services\Launcher\LauncherService.cs" Link="Services\LauncherService.cs" />
+    <Compile Include="..\src\KoikatsuSceneGallery\ViewModels\LauncherViewModel.cs" Link="ViewModels\LauncherViewModel.cs" />
   </ItemGroup>
 
 </Project>

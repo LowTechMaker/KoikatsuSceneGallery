@@ -4,7 +4,7 @@ KoikatsuSceneGallery includes or adapts the following third-party assets and lib
 
 ## Assets
 
-- **Launcher Game Logos (`Assets/Launcher/KoikatsuLogo.png`, `Assets/Launcher/KoikatsuSunshineLogo.png`)**
+- **Launcher Game Logos (`src/KoikatsuSceneGallery/Assets/Launcher/KoikatsuLogo.png`, `src/KoikatsuSceneGallery/Assets/Launcher/KoikatsuSunshineLogo.png`)**
   - Source: [IllusionMods/IllusionLaunchers](https://github.com/IllusionMods/IllusionLaunchers) (`src/Koikatsu*/images/Logo.png`)
   - License: GNU General Public License v3.0 (GPL-3.0)
 

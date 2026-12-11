@@ -14,12 +14,6 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!--
-      Supporting projects live in subfolders of this project's directory (the
-      repo root). Keep their sources out of this project's default globs or
-      they would be compiled twice.
-    -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;PluginSdk\**;PluginCore\**;PluginCore.Tests\**;templates\**;eng\PackageValidation\**;eng\PluginLoadProbe\**;KoikatsuSceneGallery.Core\**;KoikatsuSceneGallery.Tests\**;KoikatsuSceneGallery.IntegrationTests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!-- Keep local debugging independent of a machine-wide Windows App Runtime installation. -->
@@ -67,8 +61,8 @@
   <ItemGroup>
     <!-- Plugin contracts: loaded in the default ALC; plugins resolve their
          SceneGallery.PluginSdk reference to this copy. -->
-    <ProjectReference Include="PluginSdk\SceneGallery.PluginSdk.csproj" />
-    <ProjectReference Include="KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
+    <ProjectReference Include="..\..\PluginSdk\SceneGallery.PluginSdk.csproj" />
+    <ProjectReference Include="..\..\KoikatsuSceneGallery.Core\KoikatsuSceneGallery.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -119,12 +113,12 @@
     shadow it. Same-named types in two different assemblies do not clash.
   -->
   <ItemGroup>
-    <Compile Include="PluginCore\AtomicFileWriter.cs" />
-    <Compile Include="PluginCore\DebouncedDiskPersistence.cs" />
-    <Compile Include="PluginCore\DpapiSecretProtector.cs" />
-    <Compile Include="PluginCore\DisposalDeadline.cs" />
+    <Compile Include="..\..\PluginCore\AtomicFileWriter.cs" Link="PluginCore\AtomicFileWriter.cs" />
+    <Compile Include="..\..\PluginCore\DebouncedDiskPersistence.cs" Link="PluginCore\DebouncedDiskPersistence.cs" />
+    <Compile Include="..\..\PluginCore\DpapiSecretProtector.cs" Link="PluginCore\DpapiSecretProtector.cs" />
+    <Compile Include="..\..\PluginCore\DisposalDeadline.cs" Link="PluginCore\DisposalDeadline.cs" />
   </ItemGroup>
 
   <!-- Debug builds also build the sibling plugin repos into bin\...\Plugins. -->
-  <Import Project="eng\LocalPlugins.targets" />
+  <Import Project="..\..\eng\LocalPlugins.targets" />
 </Project>

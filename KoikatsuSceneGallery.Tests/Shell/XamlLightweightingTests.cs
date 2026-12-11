@@ -85,7 +85,7 @@ public sealed class XamlLightweightingTests
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "KoikatsuSceneGallery.sln")))
-                return Path.Combine([dir.FullName, .. parts]);
+                return Path.Combine([dir.FullName, "src", "KoikatsuSceneGallery", .. parts]);
         }
 
         throw new InvalidOperationException("Repository root not found.");

@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 
 $appRepo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $workspaceRoot = [IO.Path]::GetFullPath((Join-Path $appRepo ".."))
-$appProject = Join-Path $appRepo "KoikatsuSceneGallery.csproj"
+$appProject = Join-Path $appRepo "src\KoikatsuSceneGallery\KoikatsuSceneGallery.csproj"
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $appRepo "artifacts\release\$RuntimeIdentifier"
@@ -199,7 +199,7 @@ foreach ($plugin in $plugins) {
         "--self-contained", "false",
         "-p:Platform=$platform",
         "-p:DeployPluginToApp=false",
-        "-p:SceneGalleryAppDir=$appRepo",
+        "-p:SceneGalleryAppDir=$(Join-Path $appRepo 'src\KoikatsuSceneGallery')",
         "-o", $pluginOutput
     )
     Invoke-DotNet -Description "Publishing plugin $($plugin.Id)" -Arguments $pluginPublishArguments

@@ -252,8 +252,8 @@ public sealed partial class BugfixPropertyTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "KoikatsuSceneGallery.csproj")))
-                return directory.FullName;
+            if (File.Exists(Path.Combine(directory.FullName, "src", "KoikatsuSceneGallery", "KoikatsuSceneGallery.csproj")))
+                return Path.Combine(directory.FullName, "src", "KoikatsuSceneGallery");
             directory = directory.Parent;
         }
         throw new DirectoryNotFoundException("Could not locate KoikatsuSceneGallery.csproj.");
