@@ -68,6 +68,14 @@ jobs:
           -p:WindowsAppSDKSelfContained=true
           --output KoikatsuSceneGallery/artifacts/release/win-x64
 
+      - name: Stage shared PluginCore
+        shell: pwsh
+        run: ./KoikatsuSceneGallery/eng/Stage-PluginCore.ps1 -PublishDir KoikatsuSceneGallery/artifacts/release/win-x64 -Configuration Release
+
+      - name: Verify release layout and localization resources
+        shell: pwsh
+        run: ./KoikatsuSceneGallery/eng/Verify-ReleaseLayout.ps1 -PublishDir KoikatsuSceneGallery/artifacts/release/win-x64
+
       - name: Package zip
         shell: pwsh
         run: |

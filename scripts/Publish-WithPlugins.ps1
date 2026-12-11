@@ -175,6 +175,12 @@ $appPublishArguments += @(
 )
 Invoke-DotNet -Description "Publishing KoikatsuSceneGallery" -Arguments $appPublishArguments
 
+$stageCoreScript = Join-Path $appRepo "eng\Stage-PluginCore.ps1"
+& $stageCoreScript -PublishDir $publishDirectory -Configuration $Configuration -NoRestore:$NoRestore
+if ($LASTEXITCODE -ne 0) {
+    throw "Staging SceneGallery.PluginCore failed with exit code $LASTEXITCODE."
+}
+
 $pluginsDirectory = Join-Path $publishDirectory "Plugins"
 New-Item -ItemType Directory -Path $pluginsDirectory -Force | Out-Null
 
@@ -227,6 +233,12 @@ $manifest = [ordered]@{
 
 $manifestPath = Join-Path $publishDirectory "plugins.manifest.json"
 $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+
+$verifyLayoutScript = Join-Path $appRepo "eng\Verify-ReleaseLayout.ps1"
+& $verifyLayoutScript -PublishDir $publishDirectory
+if ($LASTEXITCODE -ne 0) {
+    throw "Release layout verification failed with exit code $LASTEXITCODE."
+}
 
 Write-Host "Published application and plugins to: $publishDirectory"
 Write-Host "Manifest: $manifestPath"
